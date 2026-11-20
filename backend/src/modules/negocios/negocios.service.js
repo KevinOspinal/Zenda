@@ -10,6 +10,7 @@ import { hashearContrasena } from '../../lib/contrasenas.js';
 import { AppError } from '../../lib/errors.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { crearSesion } from '../auth/auth.service.js';
+import { CAMPOS_SUSCRIPCION, presentarSuscripcion } from './suscripcion.js';
 
 /** @typedef {import('../../lib/tokens.js').DatosSesion} DatosSesion */
 
@@ -27,18 +28,26 @@ const DATOS_NEGOCIO = /** @type {const} */ ({
   pieRecibo: true,
   llaveBreB: true,
   qrBreB: true,
+  ...CAMPOS_SUSCRIPCION,
 });
 
 /** @typedef {import('../../config/impuestos.js').RegimenImpuesto} RegimenImpuesto */
+/** @typedef {import('./suscripcion.js').DatosSuscripcion} DatosSuscripcion */
 
 /**
- * Datos del negocio para el cliente del API, con si factura electrónicamente: uno no
- * responsable de IVA ni del impuesto al consumo no lo hace y entrega recibo de venta.
+ * Datos del negocio para el cliente del API:
+ * - si factura electrónicamente: uno no responsable de IVA ni del impuesto al consumo no lo
+ *   hace y entrega recibo de venta;
+ * - su suscripción a Zenda, con el estado ya calculado (ver suscripcion.js).
  * @template {{ regimenImpuesto: RegimenImpuesto }} T
- * @param {T} negocio
+ * @param {T & DatosSuscripcion} negocio
  */
-function presentarNegocio(negocio) {
-  return { ...negocio, facturaElectronica: facturaElectronica(negocio.regimenImpuesto) };
+export function presentarNegocio({ plan, cicloPago, venceEl, suspendida, ...negocio }) {
+  return {
+    ...negocio,
+    facturaElectronica: facturaElectronica(negocio.regimenImpuesto),
+    suscripcion: presentarSuscripcion({ plan, cicloPago, venceEl, suspendida }),
+  };
 }
 
 /**
@@ -96,9 +105,10 @@ export async function registrarNegocio({ negocio, cuenta }) {
         },
       });
 
-      // 3. La cuenta queda con la sesión iniciada para empezar a configurar el negocio.
+      // 3. La cuenta queda con la sesión iniciada para empezar a configurar el negocio. El
+      //    negocio empieza con 1 mes de prueba (valor por defecto de la base).
       const sesion = await crearSesion(tx, usuario);
-      return { negocio: creado, ...sesion };
+      return { negocio: presentarNegocio(creado), ...sesion };
     });
   } catch (error) {
     // El NIT es único en todo el sistema.

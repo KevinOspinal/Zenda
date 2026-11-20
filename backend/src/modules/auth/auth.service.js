@@ -12,6 +12,7 @@ import {
   hashearRefreshToken,
   negocioDelRefreshToken,
 } from '../../lib/tokens.js';
+import { CAMPOS_SUSCRIPCION, presentarSuscripcion } from '../negocios/suscripcion.js';
 
 /** @typedef {import('../../lib/negocio.js').TransaccionPrisma} TransaccionPrisma */
 /** @typedef {import('../../lib/tokens.js').Rol} Rol */
@@ -174,8 +175,16 @@ export async function obtenerPerfil({ usuarioId, tenantId }) {
     });
     const negocio = await tx.tenant.findUnique({
       where: { id: tenantId },
-      // La ciudad completa las direcciones de los domicilios al abrirlas en el mapa.
-      select: { id: true, nombre: true, nit: true, ciudad: true, regimenImpuesto: true },
+      // La ciudad completa las direcciones de los domicilios al abrirlas en el mapa. La
+      // suscripción decide los avisos de la app (prueba, por vencer, vencida).
+      select: {
+        id: true,
+        nombre: true,
+        nit: true,
+        ciudad: true,
+        regimenImpuesto: true,
+        ...CAMPOS_SUSCRIPCION,
+      },
     });
     return { usuario, negocio };
   });
@@ -187,7 +196,14 @@ export async function obtenerPerfil({ usuarioId, tenantId }) {
 
   // Se devuelven solo los datos públicos del usuario.
   const { id, nombre, email, rol } = perfil.usuario;
-  return { usuario: { id, nombre, email, rol }, negocio: perfil.negocio };
+  const { plan, cicloPago, venceEl, suspendida, ...negocio } = perfil.negocio;
+  return {
+    usuario: { id, nombre, email, rol },
+    negocio: {
+      ...negocio,
+      suscripcion: presentarSuscripcion({ plan, cicloPago, venceEl, suspendida }),
+    },
+  };
 }
 
 /**

@@ -55,3 +55,61 @@ export function diasEnRango(desde, hasta) {
     Math.round((inicioDelDia(hasta).getTime() - inicioDelDia(desde).getTime()) / UN_DIA_EN_MS) + 1
   );
 }
+
+// ─────────────── Fechas sin hora (columnas DATE, como el vencimiento del plan) ───────────────
+// Prisma entrega una columna DATE como un Date a las 00:00 UTC de ese día. Aquí se manejan
+// como texto AAAA-MM-DD, que es como se leen y se comparan sin líos de zona horaria.
+
+/**
+ * Fecha de una columna DATE en formato AAAA-MM-DD.
+ * @param {Date} fecha Como la entrega Prisma (00:00 UTC del día).
+ * @returns {string}
+ */
+export function textoDeFecha(fecha) {
+  return fecha.toISOString().slice(0, 10);
+}
+
+/**
+ * Fecha AAAA-MM-DD lista para guardar en una columna DATE.
+ * @param {string} fecha AAAA-MM-DD
+ * @returns {Date}
+ */
+export function fechaParaLaBase(fecha) {
+  return new Date(`${fecha}T00:00:00Z`);
+}
+
+/**
+ * Días de `desde` a `hasta`: 0 si son el mismo día, negativo si `hasta` ya pasó.
+ * @param {string} desde AAAA-MM-DD
+ * @param {string} hasta AAAA-MM-DD
+ */
+export function diasEntre(desde, hasta) {
+  return Math.round(
+    (fechaParaLaBase(hasta).getTime() - fechaParaLaBase(desde).getTime()) / UN_DIA_EN_MS,
+  );
+}
+
+/**
+ * Suma (o resta, si es negativo) días a una fecha.
+ * @param {string} fecha AAAA-MM-DD
+ * @param {number} dias
+ * @returns {string} AAAA-MM-DD
+ */
+export function sumarDias(fecha, dias) {
+  return textoDeFecha(new Date(fechaParaLaBase(fecha).getTime() + dias * UN_DIA_EN_MS));
+}
+
+/**
+ * Suma meses a una fecha, como en el calendario: del 19 de noviembre al 19 de diciembre. Si el
+ * mes de llegada es más corto, queda en su último día (31 de enero + 1 mes = 28 de febrero),
+ * igual que en PostgreSQL.
+ * @param {string} fecha AAAA-MM-DD
+ * @param {number} meses
+ * @returns {string} AAAA-MM-DD
+ */
+export function sumarMeses(fecha, meses) {
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  // El día 0 del mes siguiente es el último día del mes de llegada.
+  const ultimoDiaDelMes = new Date(Date.UTC(anio, mes - 1 + meses + 1, 0)).getUTCDate();
+  return textoDeFecha(new Date(Date.UTC(anio, mes - 1 + meses, Math.min(dia, ultimoDiaDelMes))));
+}

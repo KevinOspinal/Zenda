@@ -9,6 +9,31 @@ import { ID, TOKEN_EJEMPLO } from '../ejemplos.js';
 
 const ID_NEGOCIO_NUEVO = 'f0e1d2c3-b4a5-4697-8879-6a5b4c3d2e1f';
 
+/** Suscripción de un negocio con el plan Restaurante mensual, al día. */
+export const SUSCRIPCION_AL_DIA = {
+  plan: 'restaurante',
+  cicloPago: 'mensual',
+  venceEl: '2026-12-19',
+  graciaHasta: '2026-12-22',
+  diasRestantes: 29,
+  suspendidaAMano: false,
+  estado: 'al_dia',
+};
+
+/** Qué significa cada campo de `suscripcion`, para las descripciones. */
+export const EXPLICACION_SUSCRIPCION = `
+**Suscripción a Zenda** (\`suscripcion\`): la maneja solo el administrador de Zenda. La app
+muestra los avisos con estos datos.
+- \`plan\`: \`prueba\` (el primer mes, gratis), \`esencial\`, \`restaurante\` o \`pro\`.
+- \`cicloPago\`: \`mensual\` o \`anual\`; \`null\` en la prueba.
+- \`venceEl\`: último día pagado (fecha de Colombia). \`diasRestantes\`: 0 si vence hoy,
+  negativo si ya venció.
+- \`graciaHasta\`: último día en que funciona sin pagar (3 días después de \`venceEl\`).
+- \`estado\`: \`prueba\`, \`al_dia\`, \`por_vencer\` (faltan 7 días o menos), \`vencida\`
+  (en los días de gracia: todo funciona) o \`suspendida\` (nadie del negocio puede ingresar,
+  salvo el administrador de Zenda). \`suspendidaAMano\`: Zenda la suspendió aunque la fecha no
+  haya vencido.`;
+
 /** El negocio del demo, como lo entregan GET y PATCH /negocios/actual. */
 const NEGOCIO_ACTUAL = {
   id: ID.negocio,
@@ -26,6 +51,7 @@ const NEGOCIO_ACTUAL = {
   qrBreB: '00020101021126...6304A1B2',
   // Calculado: los no responsables de IVA ni del impuesto al consumo no facturan electrónicamente.
   facturaElectronica: true,
+  suscripcion: SUSCRIPCION_AL_DIA,
 };
 
 export const documentacionNegocios = {
@@ -50,7 +76,8 @@ de Zenda**; el dueño del restaurante se crea después con \`POST /usuarios\`.
 - El registro está **abierto en desarrollo y cerrado en producción** (403
   \`REGISTRO_DESHABILITADO\`). Se controla con la variable \`REGISTRO_HABILITADO\`.
 - El negocio empieza sugiriendo una **propina del 10 %**; el dueño la cambia con
-  \`PATCH /negocios/actual\`.`,
+  \`PATCH /negocios/actual\`.
+- Empieza con **1 mes de prueba gratis** (\`suscripcion.plan\`: \`prueba\`).`,
       cuerpo: cuerpo(esquemaRegistroNegocio, {
         ejemplo: {
           negocio: {
@@ -85,6 +112,15 @@ de Zenda**; el dueño del restaurante se crea después con \`POST /usuarios\`.
             ciudad: 'Medellín',
             regimenImpuesto: 'responsable_inc',
             propinaSugerida: '10',
+            suscripcion: {
+              plan: 'prueba',
+              cicloPago: null,
+              venceEl: '2026-12-19',
+              graciaHasta: '2026-12-22',
+              diasRestantes: 30,
+              suspendidaAMano: false,
+              estado: 'prueba',
+            },
           },
           tokenAcceso: TOKEN_EJEMPLO,
           refreshToken: `${ID_NEGOCIO_NUEVO}.Qm9vbGVhbnNBcmVGdW5CdXRUaGlzSXNKdXN0QW5FeGFtcGxl`,
@@ -116,7 +152,8 @@ de Zenda**; el dueño del restaurante se crea después con \`POST /usuarios\`.
 Datos y configuración del negocio con el que se inició sesión: nombre, NIT, ciudad,
 régimen de impuesto, **porcentaje de propina sugerida**, datos del recibo y **cobro por
 Bre-B** (llave y QR). Todos los roles lo ven: la caja y los meseros muestran la llave y el QR
-en la precuenta y en el cobro por transferencia.`,
+en la precuenta y en el cobro por transferencia.
+${EXPLICACION_SUSCRIPCION}`,
       respuestas: { 200: respuesta('El negocio.', NEGOCIO_ACTUAL) },
     }),
     patch: operacion({
@@ -124,7 +161,8 @@ en la precuenta y en el cobro por transferencia.`,
       resumen: 'Cambiar la configuración del negocio',
       roles: ['administrador_zenda', 'dueno'],
       descripcion: `
-Cambia la configuración del negocio. Envía solo lo que cambia.
+Cambia la configuración del negocio. Envía solo lo que cambia. La suscripción no se cambia
+aquí: el plan y la fecha los maneja el administrador de Zenda.
 
 **Régimen de impuestos** (\`regimenImpuesto\`). Solo lo cambia el **administrador de Zenda**
 (al dueño le responde 403). Decide si el negocio factura electrónicamente

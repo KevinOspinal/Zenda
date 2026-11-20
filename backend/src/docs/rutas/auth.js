@@ -7,6 +7,7 @@ import {
 } from '../../modules/auth/auth.schemas.js';
 import { TODOS, cuerpo, operacion, respuesta } from '../ayudantes.js';
 import { ID, TOKEN_EJEMPLO, USUARIO_CAJERO } from '../ejemplos.js';
+import { EXPLICACION_SUSCRIPCION, SUSCRIPCION_AL_DIA } from './negocios.js';
 
 const SESION_INICIADA = {
   tokenAcceso: TOKEN_EJEMPLO,
@@ -174,7 +175,8 @@ Si usas Swagger, vuelve a autorizar con el \`tokenAcceso\` nuevo.`,
       roles: TODOS,
       descripcion: `
 Devuelve quién es el dueño del token y a qué negocio pertenece. Útil para comprobar que
-el token funciona y para mostrar el nombre del usuario en la app.`,
+el token funciona y para mostrar el nombre del usuario en la app.
+${EXPLICACION_SUSCRIPCION}`,
       respuestas: {
         200: respuesta('Usuario y negocio.', {
           usuario: USUARIO_CAJERO,
@@ -184,6 +186,7 @@ el token funciona y para mostrar el nombre del usuario en la app.`,
             nit: '900111222',
             ciudad: 'Cali',
             regimenImpuesto: 'responsable_inc',
+            suscripcion: SUSCRIPCION_AL_DIA,
           },
         }),
       },

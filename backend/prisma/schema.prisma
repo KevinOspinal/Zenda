@@ -43,6 +43,25 @@ enum RegimenImpuesto {
   @@map("regimen_impuesto")
 }
 
+/// Plan de Zenda que tiene el negocio. Todo negocio empieza con 1 mes de prueba gratis.
+/// Por ahora el plan es solo el nombre: todos los planes tienen las mismas funciones.
+enum PlanSuscripcion {
+  prueba
+  esencial
+  restaurante
+  pro
+
+  @@map("plan_suscripcion")
+}
+
+/// Cada cuánto paga el negocio su plan.
+enum CicloPago {
+  mensual
+  anual
+
+  @@map("ciclo_pago")
+}
+
 enum EstadoMesa {
   libre
   ocupada
@@ -165,7 +184,16 @@ model Tenant {
   nombre          String
   nit             String          @unique @db.VarChar(20)
   ciudad          String?
-  plan            String          @default("demo")
+  // Suscripción a Zenda (ver src/modules/negocios/suscripcion.js). La maneja solo el
+  // administrador de Zenda; el estado (al día, por vencer, vencida, suspendida) se calcula
+  // con la fecha, no se guarda.
+  plan            PlanSuscripcion @default(prueba)
+  // Null mientras está en prueba.
+  cicloPago       CicloPago?      @map("ciclo_pago")
+  // Último día pagado (fecha de Colombia). Un negocio nuevo tiene 1 mes de prueba.
+  venceEl         DateTime        @default(dbgenerated("((timezone('America/Bogota'::text, now()))::date + '1 mon'::interval)")) @map("vence_el") @db.Date
+  // Zenda la suspendió a mano: nadie del negocio entra, aunque la fecha no haya vencido.
+  suspendida      Boolean         @default(false)
   // Define qué impuesto cobra el negocio: INC 8 %, IVA 19 % (franquicia) o ninguno.
   regimenImpuesto RegimenImpuesto @default(responsable_inc) @map("regimen_impuesto")
   // Porcentaje de propina que se le sugiere al cliente (Ley 1935 de 2018: máximo 10 %).
