@@ -15,7 +15,7 @@ import { CAMPOS_SUSCRIPCION, presentarSuscripcion } from './suscripcion.js';
 /** @typedef {import('../../lib/tokens.js').DatosSesion} DatosSesion */
 
 /** Datos del negocio que se entregan al cliente del API. */
-const DATOS_NEGOCIO = /** @type {const} */ ({
+export const DATOS_NEGOCIO = /** @type {const} */ ({
   id: true,
   nombre: true,
   nit: true,

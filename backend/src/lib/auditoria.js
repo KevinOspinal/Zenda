@@ -27,6 +27,9 @@ export const ACCIONES = Object.freeze({
   DAR_ACCESO_DOMICILIARIO: 'dar_acceso_domiciliario',
   QUITAR_ACCESO_DOMICILIARIO: 'quitar_acceso_domiciliario',
   LIQUIDAR_DOMICILIARIO: 'liquidar_domiciliario',
+  // La suscripción del negocio a Zenda: la maneja solo el administrador de Zenda.
+  REGISTRAR_PAGO_SUSCRIPCION: 'registrar_pago_suscripcion',
+  CAMBIAR_SUSCRIPCION: 'cambiar_suscripcion',
 });
 
 /**

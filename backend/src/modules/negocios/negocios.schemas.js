@@ -122,3 +122,33 @@ export const esquemaConfiguracionNegocio = alMenosUnCampo(
     })
     .partial(),
 );
+
+// ───────────────── Suscripción a Zenda (solo el administrador de Zenda) ─────────────────
+
+/** Ciclo de pago del plan. */
+const esquemaCicloPago = z.enum(['mensual', 'anual']);
+
+/** POST /negocios/actual/suscripcion/pagos: el negocio pagó un plan. */
+export const esquemaPagoSuscripcion = z.object({
+  // La prueba no se paga: el pago es de un plan.
+  plan: z.enum(['esencial', 'restaurante', 'pro']),
+  cicloPago: esquemaCicloPago,
+  // Para la auditoría: cómo y cuánto pagó, por ejemplo "Nequi, $139.000".
+  nota: z.string().trim().max(200, 'máximo 200 caracteres').optional(),
+});
+
+/**
+ * PATCH /negocios/actual/suscripcion: corrige el plan, el ciclo, el último día pagado o la
+ * suspensión a mano. Al menos un valor.
+ */
+export const esquemaAjusteSuscripcion = alMenosUnCampo(
+  z
+    .object({
+      plan: z.enum(['prueba', 'esencial', 'restaurante', 'pro']),
+      cicloPago: esquemaCicloPago,
+      // Último día pagado, en fecha de Colombia.
+      venceEl: z.iso.date('use el formato AAAA-MM-DD'),
+      suspendida: z.boolean(),
+    })
+    .partial(),
+);

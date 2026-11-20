@@ -271,3 +271,154 @@ describe('cuenta suspendida', () => {
     expect((await renovar(refreshToken)).status).toBe(200);
   });
 });
+
+describe('el administrador de Zenda maneja la suscripción', () => {
+  /** @type {import('./ayudantes.js').NegocioDePrueba} */
+  let negocio;
+
+  /**
+   * @param {string} encabezado
+   * @param {Record<string, unknown>} pago
+   */
+  function registrarPago(encabezado, pago) {
+    return request(app)
+      .post('/negocios/actual/suscripcion/pagos')
+      .set('Authorization', encabezado)
+      .send(pago);
+  }
+
+  /**
+   * @param {string} encabezado
+   * @param {Record<string, unknown>} cambios
+   */
+  function ajustar(encabezado, cambios) {
+    return request(app)
+      .patch('/negocios/actual/suscripcion')
+      .set('Authorization', encabezado)
+      .send(cambios);
+  }
+
+  /**
+   * Último registro de auditoría de una acción en el negocio.
+   * @param {string} accion
+   */
+  function ultimaAuditoria(accion) {
+    return conNegocio(negocio.tenantId, (tx) =>
+      tx.auditoria.findFirst({ where: { accion }, orderBy: { fecha: 'desc' } }),
+    );
+  }
+
+  beforeAll(async () => {
+    negocio = await crearNegocioDePrueba('960000003');
+  });
+
+  it('registra el pago en la prueba: el mes pagado empieza cuando termina la prueba', async () => {
+    const finDeLaPrueba = sumarMeses(hoyEnColombia(), 1);
+
+    const res = await registrarPago(negocio.encabezados.administrador_zenda, {
+      plan: 'restaurante',
+      cicloPago: 'mensual',
+      nota: 'Nequi, $139.000',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.suscripcion).toMatchObject({
+      plan: 'restaurante',
+      cicloPago: 'mensual',
+      venceEl: sumarMeses(finDeLaPrueba, 1),
+      estado: 'al_dia',
+    });
+    const auditoria = await ultimaAuditoria('registrar_pago_suscripcion');
+    expect(auditoria?.usuarioId).toBe(negocio.usuarios.administrador_zenda);
+    expect(auditoria?.detalle).toMatchObject({
+      anterior: { plan: 'prueba', cicloPago: null, venceEl: finDeLaPrueba },
+      nuevo: { plan: 'restaurante', cicloPago: 'mensual' },
+      nota: 'Nequi, $139.000',
+    });
+  });
+
+  it('si estaba suspendida, el año se cuenta desde hoy y se quita la suspensión a mano', async () => {
+    await prisma.tenant.update({
+      where: { id: negocio.tenantId },
+      data: { venceEl: fechaParaLaBase(sumarDias(hoyEnColombia(), -10)), suspendida: true },
+    });
+
+    const res = await registrarPago(negocio.encabezados.administrador_zenda, {
+      plan: 'pro',
+      cicloPago: 'anual',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.suscripcion).toMatchObject({
+      plan: 'pro',
+      cicloPago: 'anual',
+      venceEl: sumarMeses(hoyEnColombia(), 12),
+      suspendidaAMano: false,
+      estado: 'al_dia',
+    });
+  });
+
+  it('corrige la fecha y suspende la cuenta a mano, y queda en la auditoría', async () => {
+    const conFecha = await ajustar(negocio.encabezados.administrador_zenda, {
+      venceEl: '2027-03-01',
+    });
+    expect(conFecha.status).toBe(200);
+    expect(conFecha.body.suscripcion.venceEl).toBe('2027-03-01');
+
+    const suspendida = await ajustar(negocio.encabezados.administrador_zenda, {
+      suspendida: true,
+    });
+    expect(suspendida.body.suscripcion).toMatchObject({
+      venceEl: '2027-03-01',
+      suspendidaAMano: true,
+      estado: 'suspendida',
+    });
+    const auditoria = await ultimaAuditoria('cambiar_suscripcion');
+    expect(auditoria?.detalle).toMatchObject({
+      anterior: { suspendida: false },
+      nuevo: { suspendida: true, venceEl: '2027-03-01' },
+    });
+
+    const reactivada = await ajustar(negocio.encabezados.administrador_zenda, {
+      suspendida: false,
+    });
+    expect(reactivada.body.suscripcion.estado).toBe('al_dia');
+  });
+
+  it('pasar a prueba borra el ciclo, y un plan pagado necesita su ciclo', async () => {
+    const enPrueba = await ajustar(negocio.encabezados.administrador_zenda, { plan: 'prueba' });
+    expect(enPrueba.body.suscripcion).toMatchObject({ plan: 'prueba', cicloPago: null });
+
+    const sinCiclo = await ajustar(negocio.encabezados.administrador_zenda, { plan: 'pro' });
+    expect(sinCiclo.status).toBe(422);
+    expect(sinCiclo.body.error.code).toBe('FALTA_CICLO_DE_PAGO');
+
+    const conCiclo = await ajustar(negocio.encabezados.administrador_zenda, {
+      plan: 'pro',
+      cicloPago: 'anual',
+    });
+    expect(conCiclo.body.suscripcion).toMatchObject({ plan: 'pro', cicloPago: 'anual' });
+  });
+
+  it('nadie más puede registrar pagos ni corregir la suscripción, ni siquiera el dueño', async () => {
+    for (const rol of /** @type {const} */ (['dueno', 'administrador', 'cajero'])) {
+      const pago = await registrarPago(negocio.encabezados[rol], {
+        plan: 'pro',
+        cicloPago: 'anual',
+      });
+      expect(pago.status, rol).toBe(403);
+      const ajuste = await ajustar(negocio.encabezados[rol], { venceEl: '2030-01-01' });
+      expect(ajuste.status, rol).toBe(403);
+    }
+  });
+
+  it('valida el plan, el ciclo y la fecha', async () => {
+    const zenda = negocio.encabezados.administrador_zenda;
+
+    // La prueba no se paga.
+    expect((await registrarPago(zenda, { plan: 'prueba', cicloPago: 'mensual' })).status).toBe(400);
+    expect((await registrarPago(zenda, { plan: 'pro', cicloPago: 'semanal' })).status).toBe(400);
+    expect((await ajustar(zenda, { venceEl: '19/12/2026' })).status).toBe(400);
+    expect((await ajustar(zenda, {})).status).toBe(400);
+  });
+});

@@ -1,7 +1,9 @@
 // @ts-check
 // Documentación de /negocios.
 import {
+  esquemaAjusteSuscripcion,
   esquemaConfiguracionNegocio,
+  esquemaPagoSuscripcion,
   esquemaRegistroNegocio,
 } from '../../modules/negocios/negocios.schemas.js';
 import { TODOS, cuerpo, operacion, respuesta } from '../ayudantes.js';
@@ -218,6 +220,86 @@ mesa (es por el servicio a la mesa).
         }),
       },
       errores: ['400'],
+    }),
+  },
+
+  '/negocios/actual/suscripcion/pagos': {
+    post: operacion({
+      etiqueta: 'Negocios',
+      resumen: 'Registrar el pago del plan de Zenda',
+      roles: ['administrador_zenda'],
+      descripcion: `
+El negocio pagó su plan: se guarda el plan y el ciclo, y el último día pagado (\`venceEl\`) se
+corre **1 mes** (mensual) o **1 año** (anual).
+
+**Desde cuándo se cuenta**
+- Si la cuenta funciona (en prueba, al día, por vencer o vencida en los 3 días de gracia), se
+  suma al vencimiento: no pierde días de la prueba ni de lo que ya pagó, y su fecha de pago se
+  conserva (si vencía el 19, sigue venciendo el 19).
+- Si estaba **suspendida** por la fecha, se cuenta desde hoy: no se cobran los días en que no
+  pudo trabajar.
+- Si Zenda la había suspendido a mano, el pago la reactiva.
+
+Queda en la **auditoría** (\`registrar_pago_suscripcion\`) con la suscripción anterior, la
+nueva y la nota. El negocio puede volver a ingresar de inmediato.`,
+      cuerpo: cuerpo(esquemaPagoSuscripcion, {
+        ejemplo: { plan: 'restaurante', cicloPago: 'mensual', nota: 'Nequi, $139.000' },
+        descripciones: {
+          plan: '`esencial`, `restaurante` o `pro`.',
+          cicloPago: '`mensual` (1 mes) o `anual` (1 año).',
+          nota: 'Opcional, para la auditoría: cómo y cuánto pagó. Máximo 200 caracteres.',
+        },
+      }),
+      respuestas: {
+        200: respuesta('El negocio, con la suscripción al día.', {
+          ...NEGOCIO_ACTUAL,
+          suscripcion: {
+            ...SUSCRIPCION_AL_DIA,
+            venceEl: '2027-01-19',
+            graciaHasta: '2027-01-22',
+            diasRestantes: 60,
+          },
+        }),
+      },
+      errores: ['400'],
+    }),
+  },
+
+  '/negocios/actual/suscripcion': {
+    patch: operacion({
+      etiqueta: 'Negocios',
+      resumen: 'Corregir el plan, la fecha o suspender la cuenta',
+      roles: ['administrador_zenda'],
+      descripcion: `
+Corrige la suscripción a mano. Envía solo lo que cambia. Para un pago normal usa
+\`POST /negocios/actual/suscripcion/pagos\`, que calcula la fecha.
+
+- \`plan\`: \`prueba\`, \`esencial\`, \`restaurante\` o \`pro\`. Pasar a \`prueba\` borra
+  el ciclo de pago; un plan pagado necesita \`cicloPago\` (si no lo tiene, 422
+  \`FALTA_CICLO_DE_PAGO\`).
+- \`venceEl\`: último día pagado (AAAA-MM-DD, fecha de Colombia). Sirve para dar días de
+  cortesía o corregir un error.
+- \`suspendida\`: \`true\` suspende la cuenta aunque la fecha no haya vencido (nadie del
+  negocio entra, salvo el administrador de Zenda); \`false\` la reactiva si la fecha está al
+  día.
+
+Queda en la **auditoría** (\`cambiar_suscripcion\`) con la suscripción anterior y la nueva.`,
+      cuerpo: cuerpo(esquemaAjusteSuscripcion, {
+        ejemplo: { suspendida: true },
+        descripciones: {
+          plan: '`prueba`, `esencial`, `restaurante` o `pro`.',
+          cicloPago: '`mensual` o `anual`.',
+          venceEl: 'Último día pagado, AAAA-MM-DD.',
+          suspendida: '`true` suspende la cuenta; `false` quita la suspensión a mano.',
+        },
+      }),
+      respuestas: {
+        200: respuesta('El negocio con la suscripción corregida.', {
+          ...NEGOCIO_ACTUAL,
+          suscripcion: { ...SUSCRIPCION_AL_DIA, suspendidaAMano: true, estado: 'suspendida' },
+        }),
+      },
+      errores: ['400', '422'],
     }),
   },
 };
