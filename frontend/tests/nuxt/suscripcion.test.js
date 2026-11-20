@@ -3,6 +3,9 @@
 // vencida) y "Tu plan de Zenda" en la configuración.
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import FormularioAjusteSuscripcion from '~/components/admin/FormularioAjusteSuscripcion.vue';
+import FormularioPagoSuscripcion from '~/components/admin/FormularioPagoSuscripcion.vue';
+import SuscripcionDeZenda from '~/components/admin/SuscripcionDeZenda.vue';
 import AvisoDelPlan from '~/components/comunes/AvisoDelPlan.vue';
 import PaginaConfiguracion from '~/pages/admin/configuracion.vue';
 import { useSesionStore } from '~/stores/sesion.js';
@@ -46,6 +49,39 @@ function sesionComo(rol, conSuscripcion = suscripcion()) {
 beforeEach(() => {
   fetchFalso.mockReset();
   localStorage.clear();
+  document.body.querySelectorAll('[role="dialog"]').forEach((dialogo) => dialogo.remove());
+});
+
+/**
+ * Cuerpo que recibió el backend simulado en una ruta y método.
+ * @param {string} metodo
+ * @param {string} ruta
+ */
+const cuerpoEnviado = (metodo, ruta) =>
+  fetchFalso.mock.calls.find(([r, o]) => r === ruta && (o?.method ?? 'GET') === metodo)?.[1]?.body;
+
+/**
+ * El diálogo abierto que contiene un texto (los modales van al final del body).
+ * @param {string} texto
+ */
+const dialogoCon = (texto) =>
+  vi.waitFor(() => {
+    const dialogo = [...document.body.querySelectorAll('[role="dialog"]')].find((d) =>
+      d.textContent?.includes(texto),
+    );
+    expect(dialogo).toBeTruthy();
+    return /** @type {HTMLElement} */ (dialogo);
+  });
+
+/** Negocio como lo entrega GET /negocios/actual, con su suscripción. */
+const negocioCon = (conSuscripcion = suscripcion()) => ({
+  id: 'n1',
+  nombre: 'La Industria',
+  nit: '900111222',
+  regimenImpuesto: 'responsable_inc',
+  propinaSugerida: '10',
+  valorDomicilio: '3000',
+  suscripcion: conSuscripcion,
 });
 
 describe('aviso del plan', () => {
@@ -145,5 +181,106 @@ describe('tu plan en la configuración', () => {
     );
     // Lo que trae la configuración pone al día el aviso de arriba.
     expect(useSesionStore().negocio?.suscripcion).toEqual(alDia);
+  });
+});
+
+describe('el administrador de Zenda maneja el plan', () => {
+  it('solo el administrador de Zenda ve los botones para registrar pagos, corregir y suspender', async () => {
+    simularBackend(fetchFalso, { 'GET /negocios/actual': () => negocioCon() });
+
+    sesionComo('dueno');
+    const delDueno = await mountSuspended(PaginaConfiguracion);
+    await vi.waitFor(() => expect(delDueno.text()).toContain('Tu plan de Zenda'));
+    expect(delDueno.text()).not.toContain('Registrar pago');
+    expect(delDueno.text()).toContain('Elegir mi plan');
+
+    sesionComo('administrador_zenda');
+    const deZenda = await mountSuspended(PaginaConfiguracion);
+    await vi.waitFor(() => expect(deZenda.text()).toContain('Registrar pago'));
+    expect(deZenda.text()).toContain('Corregir plan o fecha');
+    expect(deZenda.text()).toContain('Suspender');
+    // A Zenda no le ofrece escribirse a sí mismo por WhatsApp.
+    expect(deZenda.find('a[href^="https://wa.me/"]').exists()).toBe(false);
+  });
+
+  it('registra el pago con el plan, el ciclo y la nota', async () => {
+    sesionComo('administrador_zenda');
+    simularBackend(fetchFalso, {
+      'POST /negocios/actual/suscripcion/pagos': () => negocioCon(),
+    });
+    const formulario = await mountSuspended(FormularioPagoSuscripcion, {
+      props: { suscripcion: suscripcion() },
+    });
+
+    // En prueba, propone Restaurante mensual y dice desde cuándo se cuenta.
+    expect(formulario.text()).toContain('Se suma al vencimiento actual, el 19 de diciembre.');
+    await formulario.find('button[role="radio"][value="pro"]').trigger('click');
+    await formulario.find('button[role="radio"][value="anual"]').trigger('click');
+    await formulario.find('input[maxlength="200"]').setValue('  Nequi, $2.190.000 ');
+    await formulario.find('form').trigger('submit');
+
+    await vi.waitFor(() =>
+      expect(cuerpoEnviado('POST', '/negocios/actual/suscripcion/pagos')).toEqual({
+        plan: 'pro',
+        cicloPago: 'anual',
+        nota: 'Nequi, $2.190.000',
+      }),
+    );
+    expect(formulario.emitted('guardado')).toHaveLength(1);
+  });
+
+  it('si estaba suspendida por la fecha, avisa que se cuenta desde hoy', async () => {
+    const formulario = await mountSuspended(FormularioPagoSuscripcion, {
+      props: {
+        suscripcion: suscripcion({
+          venceEl: '2020-01-01',
+          graciaHasta: '2020-01-04',
+          diasRestantes: -500,
+          estado: 'suspendida',
+        }),
+      },
+    });
+
+    expect(formulario.text()).toContain('el tiempo pagado se cuenta desde hoy');
+  });
+
+  it('al corregir, envía solo lo que cambió', async () => {
+    simularBackend(fetchFalso, { 'PATCH /negocios/actual/suscripcion': () => negocioCon() });
+    const formulario = await mountSuspended(FormularioAjusteSuscripcion, {
+      props: { suscripcion: suscripcion() },
+    });
+
+    await formulario.find('input[type="date"]').setValue('2027-01-15');
+    await formulario.find('form').trigger('submit');
+
+    await vi.waitFor(() =>
+      expect(cuerpoEnviado('PATCH', '/negocios/actual/suscripcion')).toEqual({
+        venceEl: '2027-01-15',
+      }),
+    );
+  });
+
+  it('suspende la cuenta después de confirmar, y avisa', async () => {
+    const suspendida = negocioCon(suscripcion({ suspendidaAMano: true, estado: 'suspendida' }));
+    simularBackend(fetchFalso, { 'PATCH /negocios/actual/suscripcion': () => suspendida });
+    const acciones = await mountSuspended(SuscripcionDeZenda, {
+      props: { negocio: negocioCon() },
+    });
+
+    const suspender = acciones.findAll('button').find((boton) => boton.text() === 'Suspender');
+    await suspender?.trigger('click');
+    const dialogo = await dialogoCon('¿Suspender la cuenta?');
+    expect(dialogo.textContent).toContain('Nadie del negocio podrá ingresar');
+    // Antes de confirmar no se envía nada.
+    expect(cuerpoEnviado('PATCH', '/negocios/actual/suscripcion')).toBeUndefined();
+
+    [...dialogo.querySelectorAll('button')]
+      .find((boton) => boton.textContent?.includes('Sí, suspender'))
+      ?.click();
+
+    await vi.waitFor(() =>
+      expect(cuerpoEnviado('PATCH', '/negocios/actual/suscripcion')).toEqual({ suspendida: true }),
+    );
+    await vi.waitFor(() => expect(acciones.emitted('guardado')?.[0]).toEqual([suspendida]));
   });
 });

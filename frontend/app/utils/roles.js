@@ -80,6 +80,7 @@ export const PERMISOS = Object.freeze({
   configurarFacturacion: SOLO_ZENDA, // el régimen de impuestos (el dueño lo ve, no lo cambia)
   verAuditoria: DUENOS,
   verSuscripcion: DUENOS, // el plan de Zenda y sus avisos (prueba, por vencer, vencida)
+  gestionarSuscripcion: SOLO_ZENDA, // registrar pagos, corregir el plan o la fecha, suspender
   verReportes: GERENCIA,
 });
 

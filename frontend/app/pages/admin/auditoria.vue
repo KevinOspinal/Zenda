@@ -60,18 +60,22 @@ const NOMBRES_DETALLE = Object.freeze({
   precioNuevo: 'Precio ahora',
   productosActualizados: 'Productos ajustados',
   opcionesActualizadas: 'Opciones ajustadas',
+  nota: 'Nota',
 });
 
 /**
- * Datos del registro listos para mostrar (los objetos anidados se omiten).
+ * Datos del registro listos para mostrar. Los objetos anidados se omiten, salvo el plan de
+ * Zenda de antes y de ahora, que se resume en una línea.
  * @param {Record<string, unknown> | null} detalle
  */
 function lineasDeDetalle(detalle) {
   return Object.entries(detalle ?? {})
-    .filter(([, valor]) => valor !== null && typeof valor !== 'object')
+    .filter(
+      ([, valor]) => valor !== null && (typeof valor !== 'object' || esSuscripcionGuardada(valor)),
+    )
     .map(([clave, valor]) => ({
       nombre: NOMBRES_DETALLE[/** @type {keyof typeof NOMBRES_DETALLE} */ (clave)] ?? clave,
-      valor: String(valor),
+      valor: esSuscripcionGuardada(valor) ? resumenDeSuscripcion(valor) : String(valor),
     }));
 }
 </script>

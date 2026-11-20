@@ -162,3 +162,25 @@ export function enlaceWhatsAppZenda(negocio, motivo) {
   };
   return `https://wa.me/${WHATSAPP_ZENDA.numero}?text=${encodeURIComponent(mensajes[motivo])}`;
 }
+
+/**
+ * Indica si un dato de la auditoría es una suscripción guardada (registrar_pago_suscripcion y
+ * cambiar_suscripcion guardan la de antes y la de ahora).
+ * @param {unknown} valor
+ * @returns {valor is { plan: Suscripcion['plan'], cicloPago: Suscripcion['cicloPago'], venceEl: string, suspendida?: boolean }}
+ */
+export function esSuscripcionGuardada(valor) {
+  return typeof valor === 'object' && valor !== null && 'plan' in valor && 'venceEl' in valor;
+}
+
+/**
+ * Una suscripción en una línea, para la auditoría: "Restaurante mensual, hasta el 19 de enero
+ * de 2027" o "Prueba gratis, hasta el 19 de diciembre, suspendida".
+ * @param {{ plan: Suscripcion['plan'], cicloPago: Suscripcion['cicloPago'], venceEl: string, suspendida?: boolean }} datos
+ * @param {string} [hoy] AAAA-MM-DD en Colombia. Por defecto, hoy.
+ */
+export function resumenDeSuscripcion(datos, hoy = diaEnColombia()) {
+  const ciclo = datos.cicloPago ? ` ${NOMBRES_CICLO[datos.cicloPago].toLowerCase()}` : '';
+  const suspendida = datos.suspendida ? ', suspendida' : '';
+  return `${NOMBRES_PLAN[datos.plan]}${ciclo}, hasta el ${formatearFechaDelPlan(datos.venceEl, hoy)}${suspendida}`;
+}

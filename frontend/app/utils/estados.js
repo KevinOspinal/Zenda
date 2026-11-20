@@ -210,6 +210,17 @@ export const ACCIONES_AUDITORIA = Object.freeze({
     color: 'warning',
     icono: 'i-lucide-user-x',
   },
+  // El plan de Zenda del negocio: solo lo maneja el administrador de Zenda.
+  registrar_pago_suscripcion: {
+    etiqueta: 'Pago del plan de Zenda',
+    color: 'success',
+    icono: 'i-lucide-badge-dollar-sign',
+  },
+  cambiar_suscripcion: {
+    etiqueta: 'Plan de Zenda corregido',
+    color: 'warning',
+    icono: 'i-lucide-calendar-cog',
+  },
   liquidar_domiciliario: {
     etiqueta: 'Domiciliario liquidado',
     color: 'info',

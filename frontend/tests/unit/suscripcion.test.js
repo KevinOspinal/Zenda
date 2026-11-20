@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 import {
   avisoDeSuscripcion,
   enlaceWhatsAppZenda,
+  esSuscripcionGuardada,
   formatearFechaDelPlan,
+  resumenDeSuscripcion,
 } from '../../app/utils/suscripcion.js';
 
 const HOY = '2026-11-20';
@@ -111,6 +113,26 @@ describe('enlace de WhatsApp de Zenda', () => {
     const enlace = enlaceWhatsAppZenda({ nit: '900111222' }, 'reactivar');
     expect(decodeURIComponent(enlace.split('text=')[1])).toBe(
       'Hola, soy del negocio con NIT 900111222 y quiero reactivar la cuenta en Zenda.',
+    );
+  });
+});
+
+describe('el plan en la auditoría', () => {
+  it('resume la suscripción de antes y la de ahora en una línea', () => {
+    const anterior = { plan: 'prueba', cicloPago: null, venceEl: '2026-12-19', suspendida: false };
+    const nuevo = {
+      plan: 'restaurante',
+      cicloPago: 'mensual',
+      venceEl: '2027-01-19',
+      suspendida: true,
+    };
+
+    expect(esSuscripcionGuardada(anterior)).toBe(true);
+    expect(esSuscripcionGuardada('Nequi')).toBe(false);
+    expect(esSuscripcionGuardada({ llave: 'x' })).toBe(false);
+    expect(resumenDeSuscripcion(anterior, HOY)).toBe('Prueba gratis, hasta el 19 de diciembre');
+    expect(resumenDeSuscripcion(nuevo, HOY)).toBe(
+      'Restaurante mensual, hasta el 19 de enero de 2027, suspendida',
     );
   });
 });

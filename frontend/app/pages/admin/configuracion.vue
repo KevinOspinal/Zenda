@@ -8,7 +8,8 @@
     negocio, pero no la cambia.
   - El nombre y el NIT se ven pero no se editan aquí.
   - "Tu plan de Zenda": el plan, hasta cuándo está pagado y su estado. El dueño lo ve y le
-    escribe a Zenda para renovarlo.
+    escribe a Zenda para renovarlo; el administrador de Zenda registra los pagos, lo corrige o
+    suspende la cuenta.
 -->
 <script setup>
 definePageMeta({ seccion: 'configuracion' });
@@ -16,6 +17,7 @@ definePageMeta({ seccion: 'configuracion' });
 const toast = useToast();
 const sesion = useSesionStore();
 const cambiaLaFacturacion = computed(() => puede(sesion.rol, 'configurarFacturacion'));
+const manejaLaSuscripcion = computed(() => puede(sesion.rol, 'gestionarSuscripcion'));
 
 const negocio = ref(/** @type {any} */ (null));
 const cargando = ref(true);
@@ -153,7 +155,11 @@ async function guardar() {
         </dl>
       </section>
 
-      <PlanDelNegocio v-if="negocio.suscripcion" :negocio="negocio" />
+      <PlanDelNegocio v-if="negocio.suscripcion" :negocio="negocio">
+        <template v-if="manejaLaSuscripcion" #acciones>
+          <SuscripcionDeZenda :negocio="negocio" @guardado="(guardado) => (negocio = guardado)" />
+        </template>
+      </PlanDelNegocio>
 
       <FacturacionDelNegocio
         v-if="cambiaLaFacturacion"
