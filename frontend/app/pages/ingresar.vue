@@ -3,7 +3,8 @@
   El negocio se recuerda en el dispositivo: la segunda vez saluda ("¡Hola de nuevo!") y solo
   pide correo y contraseña. Al entrar, el botón confirma con el nombre de la persona; si los
   datos no coinciden, el formulario se sacude y la contraseña se borra. Si hay demasiados
-  intentos, una cuenta regresiva dice cuánto esperar.
+  intentos, una cuenta regresiva dice cuánto esperar. Si la cuenta del negocio está suspendida
+  (no pagó su plan), el aviso trae un botón para escribirle a Zenda por WhatsApp.
 -->
 <script setup>
 import { z } from 'zod';
@@ -30,6 +31,8 @@ const datos = reactive({ nit: sesion.nitRecordado, email: '', password: '' });
 // Con un negocio recordado se muestra su nombre en lugar del campo del NIT.
 const cambiandoNegocio = ref(!sesion.nitRecordado);
 const error = ref('');
+/** Código del último error, para ofrecer la acción que corresponde. */
+const codigoError = ref('');
 /** Primer nombre de quien acaba de entrar: el botón lo saluda antes de seguir. */
 const bienvenida = ref('');
 /** Sacude el formulario cuando los datos no coinciden (solo si se permite el movimiento). */
@@ -73,6 +76,7 @@ async function ingresar(evento) {
   // Ya entró y está por pasar a su pantalla: un segundo toque no vuelve a enviar.
   if (bienvenida.value) return;
   error.value = '';
+  codigoError.value = '';
   try {
     await sesion.ingresar(evento.data);
     // 1. El envío termina (el botón deja de cargar) y saluda: se nota que entró.
@@ -81,12 +85,14 @@ async function ingresar(evento) {
     setTimeout(irAlInicio, PAUSA_BIENVENIDA_MS);
   } catch (fallo) {
     error.value = fallo instanceof ErrorApi ? fallo.message : MENSAJE_ERROR_GENERICO;
+    codigoError.value = fallo instanceof ErrorApi ? fallo.codigo : '';
     if (fallo instanceof ErrorApi && fallo.reintentarEnSegundos) {
       esperar(fallo.reintentarEnSegundos);
     }
     // Por seguridad, la contraseña no se deja escrita después de un intento fallido.
     datos.password = '';
-    sacudir();
+    // Una cuenta suspendida no es un error al escribir: no se sacude.
+    if (codigoError.value !== 'CUENTA_SUSPENDIDA') sacudir();
   }
 }
 
@@ -98,8 +104,29 @@ async function reintentarSesion() {
   reintentando.value = false;
   if (recuperada) await irAlInicio();
 }
-const accionesDelAviso = computed(() =>
-  sesion.motivoCierre === MENSAJE_SIN_CONEXION
+
+/** Botón para pedirle a Zenda que reactive la cuenta, con el negocio en el mensaje. */
+const escribirleAZenda = computed(() => [
+  {
+    label: 'Escribir a Zenda por WhatsApp',
+    icon: 'i-lucide-message-circle',
+    to: enlaceWhatsAppZenda(
+      {
+        nit: datos.nit,
+        // El nombre recordado solo si es el mismo negocio.
+        nombre: datos.nit === sesion.nitRecordado ? sesion.negocioRecordado : undefined,
+      },
+      'reactivar',
+    ),
+    target: '_blank',
+    color: /** @type {const} */ ('error'),
+    variant: /** @type {const} */ ('outline'),
+  },
+]);
+
+const accionesDelAviso = computed(() => {
+  if (sesion.motivoCierre === MENSAJES_DE_ERROR.CUENTA_SUSPENDIDA) return escribirleAZenda.value;
+  return sesion.motivoCierre === MENSAJE_SIN_CONEXION
     ? [
         {
           label: 'Reintentar',
@@ -110,8 +137,8 @@ const accionesDelAviso = computed(() =>
           onClick: reintentarSesion,
         },
       ]
-    : [],
-);
+    : [];
+});
 
 /** Texto del botón: espera, bienvenida o "Ingresar". */
 const textoDelBoton = computed(() => {
@@ -192,6 +219,7 @@ const textoDelBoton = computed(() => {
         variant="subtle"
         icon="i-lucide-circle-alert"
         :title="error"
+        :actions="codigoError === 'CUENTA_SUSPENDIDA' ? escribirleAZenda : []"
         role="alert"
       />
 

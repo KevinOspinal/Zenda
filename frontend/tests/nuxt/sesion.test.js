@@ -155,6 +155,25 @@ describe('useApi', () => {
     expect(localStorage.getItem('zenda:refresh-token')).toBeNull();
   });
 
+  it('si la cuenta del negocio se suspendió, la cierra y el ingreso dice cómo reactivarla', async () => {
+    await conSesionActiva({
+      'POST /auth/refresh': () => {
+        throw errorDelApi(403, 'CUENTA_SUSPENDIDA');
+      },
+      'GET /mesas': () => {
+        throw errorDelApi(401, 'TOKEN_EXPIRADO');
+      },
+    });
+    const sesion = useSesionStore();
+
+    await expect(useApi().get('/mesas')).rejects.toMatchObject({ codigo: 'CUENTA_SUSPENDIDA' });
+
+    expect(sesion.activa).toBe(false);
+    expect(sesion.motivoCierre).toBe(
+      'La cuenta de este negocio está suspendida. Escríbenos por WhatsApp al 313 797 7250 y la activamos apenas recibamos el pago.',
+    );
+  });
+
   it('sin conexión, el error dice que no hay conexión', async () => {
     await conSesionActiva({
       'GET /mesas': () => {

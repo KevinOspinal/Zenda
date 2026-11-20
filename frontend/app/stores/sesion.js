@@ -15,7 +15,7 @@
 /** @typedef {{ id: string, nombre: string, email: string, rol: Rol }} Usuario */
 /**
  * @typedef {{ id: string, nombre: string, nit: string, ciudad?: string | null,
- *   regimenImpuesto?: string }} Negocio
+ *   regimenImpuesto?: string, suscripcion?: import('~/utils/suscripcion.js').Suscripcion }} Negocio
  */
 /**
  * Respuesta del login, del refresh, del registro y del cambio de contraseña.
@@ -86,7 +86,10 @@ export const useSesionStore = defineStore('sesion', () => {
     negocioRecordado.value = datos.nombre;
   }
 
-  /** Trae el usuario y el negocio de la sesión. */
+  /**
+   * Trae el usuario y el negocio de la sesión. También sirve para poner al día la suscripción
+   * (los avisos del plan) en un dispositivo que lleva días con la app abierta.
+   */
   async function cargarPerfil() {
     const perfil = await peticionAlApi('/auth/yo', { token: tokenAcceso.value });
     usuario.value = perfil.usuario;
@@ -164,9 +167,16 @@ export const useSesionStore = defineStore('sesion', () => {
         );
       } catch (error) {
         // El backend rechazó el refresh token (4xx, menos "demasiados intentos"): la sesión
-        // terminó. Sin conexión o con un error del servidor, la sesión se conserva.
+        // terminó. Si fue porque la cuenta del negocio se suspendió, el ingreso lo dice. Sin
+        // conexión o con un error del servidor, la sesión se conserva.
         if (error instanceof ErrorApi && error.status >= 400 && error.status < 500) {
-          if (error.status !== 429) limpiar(MENSAJES_DE_ERROR.REFRESH_INVALIDO);
+          if (error.status !== 429) {
+            limpiar(
+              error.codigo === 'CUENTA_SUSPENDIDA'
+                ? MENSAJES_DE_ERROR.CUENTA_SUSPENDIDA
+                : MENSAJES_DE_ERROR.REFRESH_INVALIDO,
+            );
+          }
         }
         throw error;
       } finally {
@@ -243,6 +253,7 @@ export const useSesionStore = defineStore('sesion', () => {
     iniciarConRegistro,
     renovar,
     restaurar,
+    cargarPerfil,
     cambiarContrasena,
     salir,
   };

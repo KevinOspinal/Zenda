@@ -7,6 +7,8 @@
   - La facturación solo la cambia el administrador de Zenda: el dueño la ve en los datos del
     negocio, pero no la cambia.
   - El nombre y el NIT se ven pero no se editan aquí.
+  - "Tu plan de Zenda": el plan, hasta cuándo está pagado y su estado. El dueño lo ve y le
+    escribe a Zenda para renovarlo.
 -->
 <script setup>
 definePageMeta({ seccion: 'configuracion' });
@@ -23,9 +25,16 @@ const guardando = ref(false);
 /** Valor del domicilio por defecto, como lo escribe CampoDinero ("3000"). */
 const valorDomicilio = ref('');
 
-// Lo que se guarda aquí lo usan la precuenta y el cobro: se les pasa al instante.
+// Lo que se guarda aquí lo usan la precuenta y el cobro: se les pasa al instante. La
+// suscripción, al aviso del plan de arriba, para que muestre lo mismo que esta página.
 const negocioStore = useNegocioStore();
-watch(negocio, (actual) => actual && negocioStore.actualizar(actual));
+watch(negocio, (actual) => {
+  if (!actual) return;
+  negocioStore.actualizar(actual);
+  if (sesion.negocio && actual.suscripcion) {
+    sesion.negocio = { ...sesion.negocio, suscripcion: actual.suscripcion };
+  }
+});
 
 async function cargar() {
   error.value = '';
@@ -143,6 +152,8 @@ async function guardar() {
           </div>
         </dl>
       </section>
+
+      <PlanDelNegocio v-if="negocio.suscripcion" :negocio="negocio" />
 
       <FacturacionDelNegocio
         v-if="cambiaLaFacturacion"

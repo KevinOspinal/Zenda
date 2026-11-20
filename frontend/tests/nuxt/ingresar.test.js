@@ -4,6 +4,7 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PaginaIngresar from '~/pages/ingresar.vue';
 import { useSesionStore } from '~/stores/sesion.js';
+import { MENSAJES_DE_ERROR } from '~/utils/errores.js';
 import { NEGOCIO, USUARIO, errorDelApi, sesionDelApi, simularBackend } from './ayudantes.js';
 
 // $fetch y navigateTo son importaciones automáticas de Nuxt: se reemplazan en las pruebas.
@@ -105,6 +106,35 @@ describe('pantalla de ingreso', () => {
     );
     const contrasena = pagina.find('input[autocomplete="current-password"]').element;
     expect(/** @type {HTMLInputElement} */ (contrasena).value).toBe('');
+  });
+
+  it('con la cuenta del negocio suspendida, lo dice y ofrece escribirle a Zenda', async () => {
+    simularBackend(fetchFalso, {
+      'POST /auth/login': () => {
+        throw errorDelApi(403, 'CUENTA_SUSPENDIDA');
+      },
+    });
+    const pagina = await mountSuspended(PaginaIngresar);
+
+    await enviarCredenciales(pagina);
+
+    await vi.waitFor(() =>
+      expect(pagina.text()).toContain('La cuenta de este negocio está suspendida.'),
+    );
+    const enlace = pagina.find('a[href^="https://wa.me/573137977250"]');
+    expect(enlace.text()).toContain('Escribir a Zenda por WhatsApp');
+    // El mensaje lleva el negocio recordado en este dispositivo.
+    expect(decodeURIComponent(enlace.attributes('href') ?? '')).toContain(
+      'soy de La Industria (NIT 900111222) y quiero reactivar la cuenta',
+    );
+  });
+
+  it('si la sesión se cerró porque la cuenta se suspendió, el aviso ofrece escribirle a Zenda', async () => {
+    useSesionStore().motivoCierre = MENSAJES_DE_ERROR.CUENTA_SUSPENDIDA;
+    const pagina = await mountSuspended(PaginaIngresar);
+
+    expect(pagina.text()).toContain('La cuenta de este negocio está suspendida.');
+    expect(pagina.find('a[href^="https://wa.me/573137977250"]').exists()).toBe(true);
   });
 
   it('con demasiados intentos, bloquea el botón con una cuenta regresiva', async () => {

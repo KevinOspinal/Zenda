@@ -79,6 +79,7 @@ export const PERMISOS = Object.freeze({
   configurarNegocio: DUENOS, // propina, domicilio, recibo y Bre-B
   configurarFacturacion: SOLO_ZENDA, // el régimen de impuestos (el dueño lo ve, no lo cambia)
   verAuditoria: DUENOS,
+  verSuscripcion: DUENOS, // el plan de Zenda y sus avisos (prueba, por vencer, vencida)
   verReportes: GERENCIA,
 });
 

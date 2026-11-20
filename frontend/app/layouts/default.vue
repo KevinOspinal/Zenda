@@ -53,6 +53,8 @@ useHead(() => ({ title: titulo.value === 'Zenda' ? 'Zenda' : `${titulo.value} ·
 
       <!-- Espacio abajo en el celular para que la navegación no tape el contenido. -->
       <main class="flex-1 px-4 pt-6 pb-28 lg:px-8 lg:pb-10">
+        <!-- Prueba gratis, plan por vencer o vencido: solo para el dueño y Zenda. -->
+        <AvisoDelPlan class="mb-6" />
         <slot />
       </main>
     </div>

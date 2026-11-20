@@ -6,6 +6,8 @@
 // tabla. Si un código no está aquí y es un error 4xx, se usa el mensaje del backend (son
 // frases en español pensadas para personas). Un error 5xx nunca se muestra tal cual.
 
+import { WHATSAPP_ZENDA } from './suscripcion.js';
+
 /** Mensaje para errores inesperados del servidor. */
 export const MENSAJE_ERROR_GENERICO = 'Algo salió mal de nuestro lado. Intenta de nuevo.';
 
@@ -35,6 +37,8 @@ export const MENSAJES_DE_ERROR = Object.freeze({
   TOKEN_INVALIDO: SESION_TERMINADA,
   TOKEN_EXPIRADO: SESION_TERMINADA,
   REFRESH_INVALIDO: SESION_TERMINADA,
+  // El negocio no pagó su plan (o Zenda lo suspendió): nadie del negocio puede ingresar.
+  CUENTA_SUSPENDIDA: `La cuenta de este negocio está suspendida. Escríbenos por WhatsApp al ${WHATSAPP_ZENDA.visible} y la activamos apenas recibamos el pago.`,
 
   // Permisos
   SIN_PERMISO: 'Tu rol no permite esta acción.',
