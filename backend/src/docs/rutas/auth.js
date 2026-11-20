@@ -9,6 +9,17 @@ import { TODOS, cuerpo, operacion, respuesta } from '../ayudantes.js';
 import { ID, TOKEN_EJEMPLO, USUARIO_CAJERO } from '../ejemplos.js';
 import { EXPLICACION_SUSCRIPCION, SUSCRIPCION_AL_DIA } from './negocios.js';
 
+/** Respuesta cuando el negocio no pagó o Zenda lo suspendió. */
+const CUENTA_SUSPENDIDA = respuesta(
+  'La cuenta del negocio está suspendida: venció hace más de 3 días o Zenda la suspendió. Solo entra el administrador de Zenda.',
+  {
+    error: {
+      code: 'CUENTA_SUSPENDIDA',
+      message: 'La cuenta de este negocio está suspendida; comuníquese con Zenda para reactivarla',
+    },
+  },
+);
+
 const SESION_INICIADA = {
   tokenAcceso: TOKEN_EJEMPLO,
   refreshToken: `${ID.negocio}.7ywvXO7mMRWSMxACuKPwYA6DzfkT6OYBjtaEuTdL7_0`,
@@ -72,6 +83,11 @@ puede existir en dos negocios distintos. El NIT indica en cuál buscar.
   quien prueba muchas cuentas.
 - El mensaje de error es el mismo si falla el NIT, el correo o la contraseña, para no dar pistas.
 
+**Cuenta suspendida** (403 \`CUENTA_SUSPENDIDA\`): si el negocio no pagó su plan de Zenda
+(pasaron los 3 días de gracia después del vencimiento) o Zenda lo suspendió, nadie del negocio
+entra, salvo el **administrador de Zenda**, que entra a registrar el pago. Solo se avisa con
+la contraseña correcta. No se borra nada: al pagar, todo sigue como estaba.
+
 **Usuarios de prueba** (NIT \`900111222\`, contraseña = \`SEED_CONTRASENA\` de tu \`.env\`):
 \`dueno@laindustria.test\`, \`admin@laindustria.test\`, \`cajero@laindustria.test\`,
 \`laura@laindustria.test\` (mesero).`,
@@ -91,6 +107,7 @@ puede existir en dos negocios distintos. El NIT indica en cuál buscar.
             message: 'NIT, correo o contraseña incorrectos',
           },
         }),
+        403: CUENTA_SUSPENDIDA,
       },
       errores: ['400', '423', '429'],
     }),
@@ -108,6 +125,11 @@ Cambia un \`refreshToken\` por un token de acceso nuevo **y un refreshToken nuev
 Si alguien vuelve a usar un refreshToken que ya se usó para renovar, el sistema asume que
 fue robado y **cierra todas las sesiones** de ese usuario por seguridad.
 
+Si la cuenta del negocio se suspende, la sesión deja de renovarse (403 \`CUENTA_SUSPENDIDA\`):
+quien estaba adentro sale en máximo 15 minutos, lo que dura el token de acceso. El
+refreshToken no se cierra: si el negocio paga, vuelve a servir. Al administrador de Zenda no
+le aplica.
+
 Límite: **30 renovaciones por minuto** por IP (si no, 429).`,
       cuerpo: cuerpoRefresh,
       respuestas: {
@@ -118,6 +140,7 @@ Límite: **30 renovaciones por minuto** por IP (si no, 429).`,
             message: 'La sesión no es válida; inicie sesión de nuevo',
           },
         }),
+        403: CUENTA_SUSPENDIDA,
       },
       errores: ['400', '429'],
     }),

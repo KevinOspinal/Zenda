@@ -4,6 +4,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
+import { hashearContrasena } from '../src/lib/contrasenas.js';
 import { prisma } from '../src/lib/db.js';
 import {
   diasEntre,
@@ -12,6 +13,7 @@ import {
   sumarDias,
   sumarMeses,
 } from '../src/lib/fechas.js';
+import { conNegocio } from '../src/lib/negocio.js';
 import {
   estadoDeSuscripcion,
   presentarSuscripcion,
@@ -159,5 +161,113 @@ describe('la suscripción en el API', () => {
       plan: 'prueba',
       venceEl: sumarMeses(hoyEnColombia(), 1),
     });
+  });
+});
+
+describe('cuenta suspendida', () => {
+  const NIT = '960000002';
+  const CONTRASENA = 'Suscripcion2026';
+  /** @type {string} */
+  let tenantId;
+
+  /**
+   * Deja el último día pagado del negocio a `dias` días de hoy (negativo: ya venció).
+   * @param {number} dias
+   * @param {{ suspendida?: boolean }} [opciones]
+   */
+  async function vencerEn(dias, { suspendida = false } = {}) {
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { venceEl: fechaParaLaBase(sumarDias(hoyEnColombia(), dias)), suspendida },
+    });
+  }
+
+  /** @param {string} email */
+  function ingresar(email, password = CONTRASENA) {
+    return request(app).post('/auth/login').send({ nit: NIT, email, password });
+  }
+
+  /** @param {string} refreshToken */
+  function renovar(refreshToken) {
+    return request(app).post('/auth/refresh').send({ refreshToken });
+  }
+
+  beforeAll(async () => {
+    const negocio = await prisma.tenant.create({ data: { nombre: 'Café Moroso', nit: NIT } });
+    tenantId = negocio.id;
+    const passwordHash = await hashearContrasena(CONTRASENA);
+    for (const rol of /** @type {const} */ (['administrador_zenda', 'dueno', 'mesero'])) {
+      await conNegocio(tenantId, (tx) =>
+        tx.usuario.create({
+          data: { tenantId, nombre: rol, email: `${rol}@moroso.test`, passwordHash, rol },
+        }),
+      );
+    }
+  });
+
+  it('en los 3 días de gracia todos siguen entrando', async () => {
+    await vencerEn(-3);
+
+    expect((await ingresar('dueno@moroso.test')).status).toBe(200);
+    expect((await ingresar('mesero@moroso.test')).status).toBe(200);
+  });
+
+  it('desde el cuarto día nadie del negocio entra, con un mensaje claro', async () => {
+    await vencerEn(-4);
+
+    for (const email of ['dueno@moroso.test', 'mesero@moroso.test']) {
+      const res = await ingresar(email);
+      expect(res.status).toBe(403);
+      expect(res.body.error).toEqual({
+        code: 'CUENTA_SUSPENDIDA',
+        message:
+          'La cuenta de este negocio está suspendida; comuníquese con Zenda para reactivarla',
+      });
+    }
+  });
+
+  it('el administrador de Zenda sí entra, para registrar el pago', async () => {
+    await vencerEn(-30);
+
+    const res = await ingresar('administrador_zenda@moroso.test');
+    expect(res.status).toBe(200);
+  });
+
+  it('con la contraseña equivocada no se revela que la cuenta está suspendida', async () => {
+    await vencerEn(-30);
+
+    const res = await ingresar('dueno@moroso.test', 'NoEsLaClave1');
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('CREDENCIALES_INVALIDAS');
+  });
+
+  it('suspendida a mano, nadie entra aunque la fecha no haya vencido', async () => {
+    await vencerEn(20, { suspendida: true });
+
+    expect((await ingresar('dueno@moroso.test')).status).toBe(403);
+    expect((await ingresar('administrador_zenda@moroso.test')).status).toBe(200);
+  });
+
+  it('quien ya estaba adentro no puede renovar la sesión; si el negocio paga, vuelve a servir', async () => {
+    await vencerEn(5);
+    const { refreshToken } = (await ingresar('mesero@moroso.test')).body;
+
+    // Se suspende con el mesero adentro: la sesión no se renueva.
+    await vencerEn(-4);
+    const rechazada = await renovar(refreshToken);
+    expect(rechazada.status).toBe(403);
+    expect(rechazada.body.error.code).toBe('CUENTA_SUSPENDIDA');
+
+    // El negocio paga: la misma sesión se renueva.
+    await vencerEn(30);
+    expect((await renovar(refreshToken)).status).toBe(200);
+  });
+
+  it('el administrador de Zenda renueva su sesión aunque la cuenta esté suspendida', async () => {
+    await vencerEn(5);
+    const { refreshToken } = (await ingresar('administrador_zenda@moroso.test')).body;
+
+    await vencerEn(-10);
+    expect((await renovar(refreshToken)).status).toBe(200);
   });
 });

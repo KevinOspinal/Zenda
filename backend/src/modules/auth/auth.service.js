@@ -12,7 +12,11 @@ import {
   hashearRefreshToken,
   negocioDelRefreshToken,
 } from '../../lib/tokens.js';
-import { CAMPOS_SUSCRIPCION, presentarSuscripcion } from '../negocios/suscripcion.js';
+import {
+  CAMPOS_SUSCRIPCION,
+  estaSuspendida,
+  presentarSuscripcion,
+} from '../negocios/suscripcion.js';
 
 /** @typedef {import('../../lib/negocio.js').TransaccionPrisma} TransaccionPrisma */
 /** @typedef {import('../../lib/tokens.js').Rol} Rol */
@@ -39,7 +43,8 @@ export const MINUTOS_DE_BLOQUEO = 15;
  *
  * @param {{ nit: string, email: string, password: string }} credenciales
  * @returns {Promise<SesionIniciada>}
- * @throws {AppError} 401 si las credenciales no son válidas; 423 si la cuenta está bloqueada.
+ * @throws {AppError} 401 si las credenciales no son válidas; 403 si la cuenta del negocio está
+ *   suspendida (ver negocios/suscripcion.js); 423 si la cuenta está bloqueada.
  */
 export async function iniciarSesion({ nit, email, password }) {
   // 1. Buscar el negocio. La tabla tenants no tiene RLS: aún no sabemos cuál es el negocio activo.
@@ -73,11 +78,20 @@ export async function iniciarSesion({ nit, email, password }) {
       return { error: errorCredenciales() };
     }
 
-    // 5. Contraseña correcta: reiniciar el contador y crear la sesión.
+    // 5. Contraseña correcta: reiniciar el contador.
     await tx.usuario.update({
       where: { id: usuario.id },
       data: { intentosFallidos: 0, bloqueadoHasta: null },
     });
+
+    // 6. Si el negocio no pagó (o Zenda lo suspendió), nadie entra, salvo el administrador de
+    //    Zenda, que entra a registrar el pago. Se revisa después de la contraseña para no
+    //    contarle a cualquiera que la cuenta de un NIT está suspendida.
+    if (!puedeEntrarConLaCuentaSuspendida(usuario.rol) && estaSuspendida(negocio)) {
+      return { error: errorCuentaSuspendida() };
+    }
+
+    // 7. Crear la sesión.
     return { sesion: await crearSesion(tx, usuario) };
   });
 
@@ -94,7 +108,8 @@ export async function iniciarSesion({ nit, email, password }) {
  *
  * @param {string} refreshToken
  * @returns {Promise<SesionIniciada>}
- * @throws {AppError} 401 si el token no es válido, venció o fue revocado.
+ * @throws {AppError} 401 si el token no es válido, venció o fue revocado; 403 si la cuenta del
+ *   negocio está suspendida.
  */
 export async function renovarSesion(refreshToken) {
   // 1. El negocio va dentro del token; sin él no se puede buscar la sesión (RLS).
@@ -129,7 +144,18 @@ export async function renovarSesion(refreshToken) {
       return { error: errorRefreshInvalido() };
     }
 
-    // 4. Revocar el token usado. La condición `revocadaEn: null` evita que dos peticiones
+    // 4. Negocio suspendido: la sesión no se renueva, así que quien ya estaba adentro sale en
+    //    máximo lo que dura el token de acceso (15 minutos). El token no se cierra: si el
+    //    negocio paga, la misma sesión vuelve a servir.
+    if (!puedeEntrarConLaCuentaSuspendida(sesion.usuario.rol)) {
+      const negocio = await tx.tenant.findUniqueOrThrow({
+        where: { id: tenantId },
+        select: CAMPOS_SUSCRIPCION,
+      });
+      if (estaSuspendida(negocio)) return { error: errorCuentaSuspendida() };
+    }
+
+    // 5. Revocar el token usado. La condición `revocadaEn: null` evita que dos peticiones
     //    simultáneas con el mismo token obtengan cada una una sesión nueva.
     const revocadas = await tx.sesionUsuario.updateMany({
       where: { id: sesion.id, revocadaEn: null },
@@ -137,7 +163,7 @@ export async function renovarSesion(refreshToken) {
     });
     if (revocadas.count !== 1) return { error: errorRefreshInvalido() };
 
-    // 5. Entregar una sesión nueva.
+    // 6. Entregar una sesión nueva.
     return { sesion: await crearSesion(tx, sesion.usuario) };
   });
 
@@ -327,6 +353,23 @@ function errorCuentaBloqueada() {
     423,
     'CUENTA_BLOQUEADA',
     `Demasiados intentos fallidos. Intente de nuevo en ${MINUTOS_DE_BLOQUEO} minutos`,
+  );
+}
+
+/**
+ * Con la cuenta del negocio suspendida solo entra el administrador de Zenda: es quien
+ * registra el pago para reactivarla.
+ * @param {Rol} rol
+ */
+function puedeEntrarConLaCuentaSuspendida(rol) {
+  return rol === 'administrador_zenda';
+}
+
+function errorCuentaSuspendida() {
+  return new AppError(
+    403,
+    'CUENTA_SUSPENDIDA',
+    'La cuenta de este negocio está suspendida; comuníquese con Zenda para reactivarla',
   );
 }
 
