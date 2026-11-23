@@ -85,6 +85,8 @@ export const MENSAJES_DE_ERROR = Object.freeze({
   NIT_YA_REGISTRADO: 'Ya hay un negocio registrado con ese NIT.',
   // Consola de Zenda.
   NEGOCIO_NO_EXISTE: 'Ese negocio ya no existe.',
+  PLAN_YA_EXISTE: 'Ya hay un plan con esa clave (aunque esté archivado). Elige otra.',
+  PLAN_POR_DEFECTO: 'Es el plan con el que empiezan los negocios nuevos: no se puede archivar.',
   // El plan de Zenda del negocio (solo el administrador de Zenda).
   PLAN_NO_EXISTE: 'Ese plan ya no se ofrece. Recarga la página y elige otro.',
   LIMITE_DE_USUARIOS:

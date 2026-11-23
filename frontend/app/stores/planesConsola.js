@@ -1,7 +1,8 @@
 // @ts-check
 // Planes de la consola de Zenda (GET /plataforma/planes): todos, también los archivados, con
 // cuántos negocios tiene cada uno, y los módulos que se les pueden poner. Los usan la pantalla
-// de planes y los formularios del plan de un negocio en su ficha (solo los que se ofrecen).
+// de planes (que los crea y los edita) y los formularios del plan de un negocio en su ficha
+// (solo los que se ofrecen).
 
 /**
  * Un plan como lo ve la consola. Los precios llegan como texto (dinero).
@@ -40,6 +41,21 @@ export const usePlanesConsolaStore = defineStore('planesConsola', () => {
     }
   }
 
+  /**
+   * Pone al día un plan que se creó o se editó, en el orden de la lista: primero los que se
+   * ofrecen, por su orden y su nombre; los archivados al final.
+   * @param {PlanDeLaConsola} guardado
+   */
+  function guardar(guardado) {
+    const otros = planes.value.filter((plan) => plan.clave !== guardado.clave);
+    planes.value = [...otros, guardado].sort(
+      (a, b) =>
+        Number(a.archivado) - Number(b.archivado) ||
+        a.orden - b.orden ||
+        a.nombre.localeCompare(b.nombre, 'es'),
+    );
+  }
+
   // Al cerrar la sesión de la consola no queda nada de ella en memoria.
   const consola = useSesionConsolaStore();
   watch(
@@ -51,5 +67,5 @@ export const usePlanesConsolaStore = defineStore('planesConsola', () => {
     },
   );
 
-  return { planes, modulos, estadoCarga, errorCarga, ofrecidos, archivados, cargar };
+  return { planes, modulos, estadoCarga, errorCarga, ofrecidos, archivados, cargar, guardar };
 });
