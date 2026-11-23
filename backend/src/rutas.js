@@ -9,6 +9,7 @@ import { rutasCaja } from './modules/caja/caja.routes.js';
 import { rutasClientes } from './modules/clientes/clientes.routes.js';
 import { rutasAuthConsola } from './modules/consola/auth.routes.js';
 import { rutasNegociosConsola } from './modules/consola/negocios.routes.js';
+import { rutasPlanesConsola } from './modules/consola/planes.routes.js';
 import { rutasDomiciliarios } from './modules/domiciliarios/domiciliarios.routes.js';
 import { rutasInventario } from './modules/inventario/inventario.routes.js';
 import { rutasCategorias, rutasMenu, rutasProductos } from './modules/menu/menu.routes.js';
@@ -43,4 +44,5 @@ export const MODULOS = Object.freeze([
   // Consola de Zenda: su propia sesión (ver src/middlewares/consola.js).
   ['/plataforma/auth', rutasAuthConsola],
   ['/plataforma/negocios', rutasNegociosConsola],
+  ['/plataforma/planes', rutasPlanesConsola],
 ]);

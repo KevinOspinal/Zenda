@@ -168,7 +168,8 @@ describe('catálogo de planes', () => {
     const res = await request(app).get('/planes').set('Authorization', negocio.encabezados.mesero);
 
     expect(res.status).toBe(200);
-    expect(res.body.planes).toEqual([
+    // Las pruebas de la consola crean otros planes al mismo tiempo: quedan después, de último.
+    expect(res.body.planes.slice(0, 3)).toEqual([
       {
         clave: 'esencial',
         nombre: 'Esencial',

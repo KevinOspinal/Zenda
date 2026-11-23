@@ -25,6 +25,11 @@ export async function obtenerCatalogo() {
   });
   return {
     planes: planes.map((plan) => ({ ...plan, modulos: ordenarModulos(plan.modulos) })),
-    modulos: Object.entries(MODULOS_OPCIONALES).map(([clave, modulo]) => ({ clave, ...modulo })),
+    modulos: catalogoDeModulos(),
   };
+}
+
+/** Los módulos opcionales con su clave, nombre y descripción, en orden. */
+export function catalogoDeModulos() {
+  return Object.entries(MODULOS_OPCIONALES).map(([clave, modulo]) => ({ clave, ...modulo }));
 }

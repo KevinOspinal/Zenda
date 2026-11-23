@@ -8,6 +8,7 @@
 import { documentacionAuth } from './rutas/auth.js';
 import { documentacionCaja } from './rutas/caja.js';
 import { documentacionConsola } from './rutas/consola.js';
+import { documentacionConsolaPlanes } from './rutas/consolaPlanes.js';
 import { documentacionDomiciliarios } from './rutas/domiciliarios.js';
 import { documentacionInventarioReportesAuditoria } from './rutas/inventarioReportesAuditoria.js';
 import { documentacionMenu } from './rutas/menu.js';
@@ -347,6 +348,11 @@ export const documentoOpenApi = {
       description:
         'Consola de Zenda: todos los negocios con su plan, crear uno, registrar pagos y armar su plan personalizado.',
     },
+    {
+      name: 'Consola · Planes',
+      description:
+        'Consola de Zenda: el catálogo de planes, también los archivados. Crear, editar y archivar planes.',
+    },
   ],
   paths: {
     ...documentacionNegocios,
@@ -362,6 +368,7 @@ export const documentoOpenApi = {
     ...documentacionDomiciliarios,
     ...documentacionInventarioReportesAuditoria,
     ...documentacionConsola,
+    ...documentacionConsolaPlanes,
   },
   components: {
     securitySchemes: {

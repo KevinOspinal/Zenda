@@ -33,6 +33,11 @@ export default function prepararBaseDePruebas() {
   ejecutarPrisma(['db', 'execute', '--file', 'prisma/rls.sql']);
 
   // 3. Empezar siempre con la base vacía. CASCADE borra también las tablas que dependen de
-  //    tenants y de las cuentas de Zenda (sus sesiones y el historial de la consola).
-  ejecutarPrisma(['db', 'execute', '--stdin'], 'TRUNCATE tenants, cuentas_zenda CASCADE;');
+  //    tenants y de las cuentas de Zenda (sus sesiones y el historial de la consola). De los
+  //    planes quedan solo los que crea la migración (las pruebas de la consola crean otros).
+  ejecutarPrisma(
+    ['db', 'execute', '--stdin'],
+    `TRUNCATE tenants, cuentas_zenda CASCADE;
+     DELETE FROM planes WHERE clave NOT IN ('esencial', 'restaurante', 'pro');`,
+  );
 }
