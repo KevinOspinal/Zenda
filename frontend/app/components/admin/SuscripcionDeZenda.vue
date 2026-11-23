@@ -6,7 +6,8 @@
   - Personalizar: encender o apagar módulos, el límite de usuarios y el precio acordado.
   - Suspender o quitar la suspensión a mano (pide confirmación).
   Todo queda en la auditoría. El negocio guardado sube con `guardado` para que la página y el
-  aviso de arriba se pongan al día.
+  aviso de arriba se pongan al día. En la ficha de la consola guarda en ese negocio y sube su
+  ficha (ver useDestinoDelPlan).
 -->
 <script setup>
 const props = defineProps({
@@ -19,6 +20,8 @@ const emit = defineEmits({
 });
 
 const toast = useToast();
+// El negocio de la sesión o, en la consola, el de la ficha (ver useDestinoDelPlan).
+const destino = useDestinoDelPlan();
 
 /** @type {import('vue').ComputedRef<import('~/utils/suscripcion.js').Suscripcion>} */
 const suscripcion = computed(() => props.negocio.suscripcion);
@@ -52,9 +55,7 @@ function alGuardar(negocio, titulo) {
 async function cambiarSuspension() {
   const suspender = !suspendida.value;
   try {
-    const negocio = await useApi().patch('/negocios/actual/suscripcion', {
-      suspendida: suspender,
-    });
+    const negocio = await destino.ajustar({ suspendida: suspender });
     alGuardar(negocio, suspender ? 'Cuenta suspendida' : 'Suspensión quitada');
   } catch (fallo) {
     toast.add({
@@ -148,7 +149,9 @@ async function cambiarSuspension() {
       :description="
         suspendida
           ? 'El negocio vuelve a entrar si su plan está al día. Si ya venció, registra el pago.'
-          : 'Nadie del negocio podrá ingresar, aunque su plan no haya vencido. Solo tú podrás entrar. No se borra nada.'
+          : destino.enLaConsola
+            ? 'Nadie del negocio podrá ingresar, aunque su plan no haya vencido. No se borra nada.'
+            : 'Nadie del negocio podrá ingresar, aunque su plan no haya vencido. Solo tú podrás entrar. No se borra nada.'
       "
     >
       <template #footer>

@@ -4,7 +4,26 @@
 // de la de un negocio: una no abre la otra.
 // Son funciones puras, para probarlas fácil (tests/unit/consola.test.js).
 
+import { coincideBusqueda } from './busqueda.js';
+import { formatearPesos } from './dinero.js';
 import { MENSAJES_DE_ERROR } from './errores.js';
+import { esSuscripcionGuardada, nombreDelPlan, resumenDeSuscripcion } from './suscripcion.js';
+
+/** @typedef {import('./suscripcion.js').Suscripcion} Suscripcion */
+/**
+ * Un negocio en la lista de la consola (GET /plataforma/negocios).
+ * @typedef {object} NegocioDeLaConsola
+ * @property {string} id
+ * @property {string} nombre
+ * @property {string} nit
+ * @property {string | null} ciudad
+ * @property {string} creadoEn
+ * @property {Suscripcion} suscripcion
+ * @property {string[]} modulos
+ * @property {number | null} maxUsuarios
+ * @property {{ usados: number, limite: number | null }} usuarios
+ */
+/** @typedef {Suscripcion['estado']} EstadoSuscripcion */
 
 /** Donde empieza la consola. */
 export const RUTA_CONSOLA = '/consola';
@@ -92,4 +111,114 @@ export function mensajeDelIngresoAConsola(error) {
 export function motivoDelCierreDeConsola(sesionHasta, ahora = Date.now()) {
   if (sesionHasta && Date.parse(sesionHasta) <= ahora) return MENSAJES_CONSOLA.SESION_VENCIDA;
   return MENSAJES_CONSOLA.SESION_TERMINADA;
+}
+
+// ───────────────────────────── Negocios ─────────────────────────────
+
+/** Los estados de la suscripción, en el orden de los contadores (de lo nuevo a lo urgente). */
+export const ORDEN_DE_ESTADOS = /** @type {const} */ ([
+  'prueba',
+  'al_dia',
+  'por_vencer',
+  'vencida',
+  'suspendida',
+]);
+
+/**
+ * Cuántos negocios hay en cada estado.
+ * @param {NegocioDeLaConsola[]} negocios
+ * @returns {Record<EstadoSuscripcion, number>}
+ */
+export function conteoDeNegociosPorEstado(negocios) {
+  const conteo = Object.fromEntries(ORDEN_DE_ESTADOS.map((estado) => [estado, 0]));
+  for (const negocio of negocios) conteo[negocio.suscripcion.estado] += 1;
+  return /** @type {Record<EstadoSuscripcion, number>} */ (conteo);
+}
+
+/**
+ * Los negocios de un estado (o todos) que coinciden con la búsqueda: parte del nombre o de la
+ * ciudad (sin importar tildes ni mayúsculas) o el inicio del NIT.
+ * @param {NegocioDeLaConsola[]} negocios
+ * @param {{ estado?: string | null, busqueda?: string }} filtros
+ */
+export function filtrarNegocios(negocios, { estado = null, busqueda = '' }) {
+  const texto = busqueda.trim();
+  const soloNumeros = texto.replace(/[\s.-]/g, '');
+  return negocios.filter((negocio) => {
+    if (estado && negocio.suscripcion.estado !== estado) return false;
+    if (!texto) return true;
+    if (/^\d+$/.test(soloNumeros) && negocio.nit.startsWith(soloNumeros)) return true;
+    return coincideBusqueda(`${negocio.nombre} ${negocio.ciudad ?? ''}`, texto);
+  });
+}
+
+/**
+ * Cuánto usa el negocio de su límite de usuarios, para la barra: "4 de 10", "4 · ilimitados".
+ * `lleno`: ya no puede crear más (salvo cuentas de cocina). `pasado`: tiene más que el límite
+ * (Zenda le bajó el límite; nadie pierde el acceso, pero no puede crear más).
+ * @param {{ usados: number, limite: number | null }} usuarios
+ */
+export function usoDeUsuarios({ usados, limite }) {
+  if (limite === null) {
+    return { texto: `${usados} · ilimitados`, porcentaje: 0, lleno: false, pasado: false };
+  }
+  return {
+    texto: `${usados} de ${limite}`,
+    porcentaje: Math.min(100, Math.round((usados / limite) * 100)),
+    lleno: usados >= limite,
+    pasado: usados > limite,
+  };
+}
+
+/**
+ * Indica si el negocio tiene un plan personalizado: algo distinto a su plan (módulos agregados o
+ * quitados, límite o precio propios).
+ * @param {Pick<Suscripcion, 'ajustes'>} suscripcion
+ */
+export function tienePlanPersonalizado({ ajustes }) {
+  return (
+    ajustes.modulosAgregados.length > 0 ||
+    ajustes.modulosQuitados.length > 0 ||
+    ajustes.maxUsuarios !== null ||
+    ajustes.precioAcordado !== null
+  );
+}
+
+/**
+ * Lo que paga el negocio, en palabras: "$120.000 al mes", "$1.200.000 al año" (en la prueba,
+ * lo que pagaría al mes).
+ * @param {Pick<Suscripcion, 'precio' | 'cicloPago'>} suscripcion
+ */
+export function precioDelNegocio({ precio, cicloPago }) {
+  return `${formatearPesos(precio)} ${cicloPago === 'anual' ? 'al año' : 'al mes'}`;
+}
+
+/**
+ * Un movimiento de la historia del plan (la ficha de un negocio), en líneas para mostrar:
+ * - un pago o un cambio: el plan de antes y el de ahora, resumidos, y la nota del pago;
+ * - la creación del negocio: el plan que prueba y su dueño.
+ * @param {Record<string, unknown> | null} detalle
+ * @param {string} [hoy] AAAA-MM-DD en Colombia (para las fechas de los resúmenes).
+ * @returns {{ nombre: string, valor: string }[]}
+ */
+export function lineasDelMovimiento(detalle, hoy) {
+  if (!detalle) return [];
+  /** @type {{ nombre: string, valor: string }[]} */
+  const lineas = [];
+  const { anterior, nuevo, nota, plan, dueno } = detalle;
+  if (esSuscripcionGuardada(anterior)) {
+    lineas.push({ nombre: 'Antes', valor: resumenDeSuscripcion(anterior, hoy) });
+  }
+  if (esSuscripcionGuardada(nuevo)) {
+    lineas.push({ nombre: 'Ahora', valor: resumenDeSuscripcion(nuevo, hoy) });
+  }
+  if (typeof plan === 'string') {
+    lineas.push({ nombre: 'Plan que prueba', valor: nombreDelPlan(plan) });
+  }
+  if (dueno && typeof dueno === 'object' && 'nombre' in dueno) {
+    const { nombre, email } = /** @type {{ nombre: string, email?: string }} */ (dueno);
+    lineas.push({ nombre: 'Dueño', valor: email ? `${nombre} (${email})` : nombre });
+  }
+  if (typeof nota === 'string' && nota) lineas.push({ nombre: 'Nota', valor: nota });
+  return lineas;
 }

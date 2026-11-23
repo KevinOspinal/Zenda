@@ -188,6 +188,18 @@ describe('vigencia del plan en la configuración', () => {
       'Venció el 19 de noviembre',
     );
   });
+
+  it('en la consola habla del negocio, no de quien lee', () => {
+    const vencida = suscripcion({
+      venceEl: '2026-11-19',
+      graciaHasta: '2026-11-22',
+      diasRestantes: -1,
+      estado: 'vencida',
+    });
+    expect(vigenciaDelPlan(vencida, HOY, { deUnNegocio: true })).toBe(
+      'Venció el 19 de noviembre · puede pagar hasta el 22 de noviembre',
+    );
+  });
 });
 
 describe('enlace de WhatsApp de Zenda', () => {

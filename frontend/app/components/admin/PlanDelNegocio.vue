@@ -9,6 +9,8 @@
 const props = defineProps({
   /** Negocio de GET /negocios/actual, con su `suscripcion`. */
   negocio: { type: /** @type {import('vue').PropType<any>} */ (Object), required: true },
+  /** En la ficha de la consola de Zenda: se habla del negocio ("Plan que prueba"). */
+  enLaConsola: { type: Boolean, default: false },
 });
 
 const sesion = useSesionStore();
@@ -24,7 +26,9 @@ const valor = computed(
 );
 
 /** Hasta cuándo va, con los días que quedan o hasta cuándo puede pagar. */
-const vigencia = computed(() => vigenciaDelPlan(suscripcion.value));
+const vigencia = computed(() =>
+  vigenciaDelPlan(suscripcion.value, undefined, { deUnNegocio: props.enLaConsola }),
+);
 
 const enlace = computed(() =>
   enlaceWhatsAppZenda(props.negocio, enPrueba.value ? 'elegir' : 'renovar'),
@@ -35,7 +39,9 @@ const enlace = computed(() =>
   <section class="space-y-4 rounded-xl bg-default p-5 ring-1 ring-default">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 class="text-lg font-semibold text-highlighted">Tu plan de Zenda</h2>
+        <h2 class="text-lg font-semibold text-highlighted">
+          {{ enLaConsola ? 'Plan de Zenda' : 'Tu plan de Zenda' }}
+        </h2>
         <p class="text-sm text-muted">{{ vigencia }}</p>
       </div>
       <ChipEstado :apariencia="ESTADOS_SUSCRIPCION[suscripcion.estado]" />
@@ -43,7 +49,9 @@ const enlace = computed(() =>
 
     <dl class="grid gap-3 sm:grid-cols-3">
       <div>
-        <dt class="text-sm text-muted">{{ enPrueba ? 'Plan que pruebas' : 'Plan' }}</dt>
+        <dt class="text-sm text-muted">
+          {{ enPrueba ? (enLaConsola ? 'Plan que prueba' : 'Plan que pruebas') : 'Plan' }}
+        </dt>
         <dd class="font-medium text-highlighted">{{ suscripcion.nombrePlan }}</dd>
       </div>
       <div v-if="suscripcion.cicloPago">
@@ -68,7 +76,10 @@ const enlace = computed(() =>
     </p>
 
     <slot name="acciones">
-      <div v-if="sesion.rol !== 'administrador_zenda'" class="flex flex-wrap items-center gap-3">
+      <div
+        v-if="!enLaConsola && sesion.rol !== 'administrador_zenda'"
+        class="flex flex-wrap items-center gap-3"
+      >
         <UButton
           :to="enlace"
           target="_blank"

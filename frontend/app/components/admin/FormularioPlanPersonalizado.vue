@@ -19,7 +19,9 @@ const emit = defineEmits({
   cancelar: () => true,
 });
 
-const catalogo = usePlanesStore();
+// El negocio de la sesión o, en la consola, el de la ficha (ver useDestinoDelPlan).
+const destino = useDestinoDelPlan();
+const catalogo = destino.catalogo;
 catalogo.cargar();
 
 /** @type {import('vue').ComputedRef<import('~/utils/suscripcion.js').Suscripcion>} */
@@ -107,7 +109,7 @@ const hayCambios = computed(() => Object.keys(cambios.value).length > 0);
 async function guardar() {
   error.value = '';
   try {
-    emit('guardado', await useApi().patch('/negocios/actual/suscripcion', cambios.value));
+    emit('guardado', await destino.ajustar(cambios.value));
   } catch (fallo) {
     error.value = fallo instanceof ErrorApi ? fallo.message : MENSAJE_ERROR_GENERICO;
   }

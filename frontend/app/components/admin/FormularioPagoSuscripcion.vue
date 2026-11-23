@@ -22,7 +22,9 @@ const emit = defineEmits({
   cancelar: () => true,
 });
 
-const catalogo = usePlanesStore();
+// El negocio de la sesión o, en la consola, el de la ficha (ver useDestinoDelPlan).
+const destino = useDestinoDelPlan();
+const catalogo = destino.catalogo;
 catalogo.cargar();
 
 const datos = reactive({
@@ -75,7 +77,7 @@ async function guardar() {
   error.value = '';
   const nota = datos.nota.trim();
   try {
-    const negocio = await useApi().post('/negocios/actual/suscripcion/pagos', {
+    const negocio = await destino.registrarPago({
       plan: datos.plan,
       cicloPago: datos.cicloPago,
       ...(nota ? { nota } : {}),

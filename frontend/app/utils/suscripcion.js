@@ -212,18 +212,20 @@ export function avisoDeSuscripcion(suscripcion, hoy = diaEnColombia()) {
  * sale el aviso de arriba, así que también dice los días que quedan o hasta cuándo pagar):
  * "Prueba gratis hasta el 19 de diciembre · quedan 29 días",
  * "Pagado hasta el 23 de noviembre · vence en 3 días" o
- * "Venció el 19 de noviembre · puedes pagar hasta el 22 de noviembre".
+ * "Venció el 19 de noviembre · puedes pagar hasta el 22 de noviembre". La consola de Zenda
+ * habla del negocio (`deUnNegocio`): "puede pagar".
  * @param {Suscripcion} suscripcion
  * @param {string} [hoy] AAAA-MM-DD en Colombia. Por defecto, hoy.
+ * @param {{ deUnNegocio?: boolean }} [opciones]
  */
-export function vigenciaDelPlan(suscripcion, hoy = diaEnColombia()) {
+export function vigenciaDelPlan(suscripcion, hoy = diaEnColombia(), { deUnNegocio = false } = {}) {
   const { estado, enPrueba, diasRestantes } = suscripcion;
   const fecha = formatearFechaDelPlan(suscripcion.venceEl, hoy);
 
   if (diasRestantes < 0) {
     if (estado !== 'vencida') return `Venció el ${fecha}`;
     const graciaHasta = formatearFechaDelPlan(suscripcion.graciaHasta, hoy);
-    return `Venció el ${fecha} · puedes pagar hasta el ${graciaHasta}`;
+    return `Venció el ${fecha} · ${deUnNegocio ? 'puede' : 'puedes'} pagar hasta el ${graciaHasta}`;
   }
   if (enPrueba) {
     const quedan =

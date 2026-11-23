@@ -46,9 +46,11 @@ const COLUMNAS = Object.freeze({
   2: 'grid-cols-2',
   3: 'grid-cols-3',
   4: 'grid-cols-2 @2xl:grid-cols-4',
+  // Los estados del plan en la consola: 3 y 2 en el celular, una fila en pantallas anchas.
+  5: 'grid-cols-3 @4xl:grid-cols-5',
 });
 const columnas = computed(
-  () => COLUMNAS[/** @type {2 | 3 | 4} */ (props.contadores.length)] ?? 'grid-cols-2',
+  () => COLUMNAS[/** @type {2 | 3 | 4 | 5} */ (props.contadores.length)] ?? 'grid-cols-2',
 );
 
 /** @param {string} clave */
