@@ -4,9 +4,9 @@
 //
 // El plan, el estado, las fechas y los días que quedan los calcula el backend (en
 // `suscripcion` de GET /auth/yo y GET /negocios/actual). Aquí solo se convierten en textos.
-import { formatearPesos } from './dinero.js';
+import { aDecimal, formatearPesos } from './dinero.js';
 import { diaEnColombia } from './fechas.js';
-import { nombreDelModulo } from './modulos.js';
+import { nombreDelModulo, ordenarModulos } from './modulos.js';
 
 /**
  * En qué se diferencia el negocio de su plan (su plan personalizado).
@@ -242,9 +242,10 @@ export function vigenciaDelPlan(suscripcion, hoy = diaEnColombia()) {
 /**
  * Enlace para escribirle a Zenda por WhatsApp con el mensaje listo.
  * @param {{ nombre?: string, nit?: string }} negocio
- * @param {'elegir' | 'renovar' | 'reactivar'} motivo
+ * @param {'elegir' | 'renovar' | 'reactivar' | 'agregar_modulo'} motivo
+ * @param {string} [modulo] Con `agregar_modulo`: la clave del módulo que quiere.
  */
-export function enlaceWhatsAppZenda(negocio, motivo) {
+export function enlaceWhatsAppZenda(negocio, motivo, modulo = '') {
   const deQuien = negocio.nombre
     ? `de ${negocio.nombre}${negocio.nit ? ` (NIT ${negocio.nit})` : ''}`
     : `del negocio con NIT ${negocio.nit ?? ''}`;
@@ -252,6 +253,7 @@ export function enlaceWhatsAppZenda(negocio, motivo) {
     elegir: `Hola, soy ${deQuien} y quiero elegir mi plan de Zenda.`,
     renovar: `Hola, soy ${deQuien} y quiero renovar mi plan de Zenda.`,
     reactivar: `Hola, soy ${deQuien} y quiero reactivar la cuenta en Zenda.`,
+    agregar_modulo: `Hola, soy ${deQuien} y quiero agregar ${nombreDelModulo(modulo)} a mi plan de Zenda.`,
   };
   return `https://wa.me/${WHATSAPP_ZENDA.numero}?text=${encodeURIComponent(mensajes[motivo])}`;
 }
@@ -312,4 +314,44 @@ export function resumenDeSuscripcion(datos, hoy = diaEnColombia()) {
   const suspendida = datos.suspendida ? ', suspendida' : '';
   const ajustes = ajustesEnPalabras(datos);
   return `${nombreDelPlan(datos.plan)}${ciclo}, hasta el ${formatearFechaDelPlan(datos.venceEl, hoy)}${suspendida}${ajustes ? ` (${ajustes})` : ''}`;
+}
+
+/**
+ * Lo que escribe Zenda en "Personalizar el plan": los módulos encendidos, el límite de usuarios
+ * y el precio acordado (vacíos = los del plan).
+ * @typedef {object} PlanPersonalizado
+ * @property {string[]} modulos
+ * @property {string | number | null} maxUsuarios
+ * @property {string} precioAcordado Como lo entrega CampoDinero ("85000").
+ */
+
+/**
+ * Lo que cambió en el plan personalizado, como lo recibe PATCH /negocios/actual/suscripcion.
+ * Solo va lo que cambió; un límite o un precio vacío vuelve al del plan (null).
+ * @param {{ modulos: string[], ajustes: AjustesDelPlan }} actual Los módulos activos y los
+ *   ajustes que tiene el negocio.
+ * @param {PlanPersonalizado} datos
+ * @returns {{ modulos?: string[], maxUsuarios?: number | null, precioAcordado?: string | null }}
+ */
+export function cambiosDelPlanPersonalizado(actual, datos) {
+  /** @type {{ modulos?: string[], maxUsuarios?: number | null, precioAcordado?: string | null }} */
+  const cambios = {};
+
+  // 1. Módulos: los interruptores, en el orden de siempre.
+  const modulos = ordenarModulos(datos.modulos);
+  if (modulos.join() !== ordenarModulos(actual.modulos).join()) cambios.modulos = modulos;
+
+  // 2. Límite de usuarios.
+  const textoLimite = String(datos.maxUsuarios ?? '').trim();
+  const maxUsuarios = textoLimite === '' ? null : Number(textoLimite);
+  if (maxUsuarios !== actual.ajustes.maxUsuarios) cambios.maxUsuarios = maxUsuarios;
+
+  // 3. Precio acordado (se compara como dinero: "85000" es igual a "85000.00").
+  const precio = datos.precioAcordado === '' ? null : datos.precioAcordado;
+  const antes = actual.ajustes.precioAcordado;
+  const igual =
+    precio === null || antes === null ? precio === antes : aDecimal(precio).equals(antes);
+  if (!igual) cambios.precioAcordado = precio;
+
+  return cambios;
 }

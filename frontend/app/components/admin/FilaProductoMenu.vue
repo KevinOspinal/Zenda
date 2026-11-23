@@ -1,8 +1,11 @@
 <!--
   Un producto en la administración del menú: nombre, precio, impuesto, sus grupos de
-  opciones y su inventario. Al tocarlo se edita; el interruptor lo activa o desactiva.
+  opciones y su inventario (si el plan trae el módulo). Al tocarlo se edita; el interruptor lo
+  activa o desactiva.
 -->
 <script setup>
+const sesion = useSesionStore();
+
 defineProps({
   /** Producto como lo entrega GET /productos. */
   producto: { type: /** @type {import('vue').PropType<any>} */ (Object), required: true },
@@ -42,7 +45,7 @@ const emit = defineEmits({ editar: () => true, alternar: () => true });
           :label="opciones"
         />
         <UBadge
-          v-if="producto.controlaStock"
+          v-if="producto.controlaStock && sesion.tiene('inventario')"
           color="info"
           variant="subtle"
           size="sm"

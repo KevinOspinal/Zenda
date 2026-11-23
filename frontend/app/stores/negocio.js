@@ -37,11 +37,20 @@ export const useNegocioStore = defineStore('negocio', () => {
     datos.value = negocio;
   }
 
+  /**
+   * Zenda cambió el plan del negocio (evento negocio:plan): si ya se tenían los datos, se
+   * ponen al día sin volver a pedirlos.
+   * @param {import('~/stores/sesion.js').PlanDelNegocio} plan
+   */
+  function alCambiarPlan({ suscripcion, modulos, maxUsuarios }) {
+    if (datos.value) datos.value = { ...datos.value, suscripcion, modulos, maxUsuarios };
+  }
+
   // Otra sesión u otro negocio: estos datos ya no sirven.
   watch(
     () => sesion.negocio?.id,
     () => (datos.value = null),
   );
 
-  return { datos, cargar, actualizar };
+  return { datos, cargar, actualizar, alCambiarPlan };
 });

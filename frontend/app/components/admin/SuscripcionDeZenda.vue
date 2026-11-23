@@ -3,6 +3,7 @@
   Zenda" en la configuración:
   - Registrar pago: el negocio pagó; el vencimiento se corre 1 mes o 1 año.
   - Corregir plan o fecha: días de cortesía o un error.
+  - Personalizar: encender o apagar módulos, el límite de usuarios y el precio acordado.
   - Suspender o quitar la suspensión a mano (pide confirmación).
   Todo queda en la auditoría. El negocio guardado sube con `guardado` para que la página y el
   aviso de arriba se pongan al día.
@@ -25,6 +26,7 @@ const suspendida = computed(() => suscripcion.value.suspendidaAMano);
 
 const registrandoPago = ref(false);
 const corrigiendo = ref(false);
+const personalizando = ref(false);
 const confirmandoSuspension = ref(false);
 
 /**
@@ -35,6 +37,7 @@ const confirmandoSuspension = ref(false);
 function alGuardar(negocio, titulo) {
   registrandoPago.value = false;
   corrigiendo.value = false;
+  personalizando.value = false;
   confirmandoSuspension.value = false;
   const { nombrePlan, enPrueba, venceEl } = negocio.suscripcion;
   toast.add({
@@ -81,6 +84,14 @@ async function cambiarSuspension() {
     />
     <UButton
       size="lg"
+      color="neutral"
+      variant="outline"
+      icon="i-lucide-sliders-horizontal"
+      label="Personalizar"
+      @click="personalizando = true"
+    />
+    <UButton
+      size="lg"
       :color="suspendida ? 'neutral' : 'error'"
       variant="ghost"
       :icon="suspendida ? 'i-lucide-rotate-ccw' : 'i-lucide-ban'"
@@ -112,6 +123,21 @@ async function cambiarSuspension() {
           :suscripcion="suscripcion"
           @guardado="(guardado) => alGuardar(guardado, 'Plan corregido')"
           @cancelar="corrigiendo = false"
+        />
+      </template>
+    </UModal>
+
+    <UModal
+      v-model:open="personalizando"
+      title="Personalizar el plan"
+      description="Módulos, límite de usuarios y precio de este negocio."
+      :ui="{ content: 'sm:max-w-2xl' }"
+    >
+      <template #body>
+        <FormularioPlanPersonalizado
+          :negocio="negocio"
+          @guardado="(guardado) => alGuardar(guardado, 'Plan personalizado')"
+          @cancelar="personalizando = false"
         />
       </template>
     </UModal>

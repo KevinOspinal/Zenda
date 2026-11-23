@@ -6,7 +6,8 @@
   así ningún pedido cobrado se queda sin preparar.
   El cobro nunca se repite solo: si la señal falla, no se sabe si llegó. Antes de dejar cobrar
   de nuevo se revisa el pedido: o "Ya quedó cobrado" (con su cambio) o "No llegó".
-  En el celular ocupa toda la pantalla.
+  En el celular ocupa toda la pantalla. Si el plan no trae clientes, no se elige cliente: se
+  factura a consumidor final.
 -->
 <script setup>
 const props = defineProps({
@@ -32,6 +33,7 @@ const modoPropina = ref(/** @type {'ninguna' | 'sugerida' | 'otra'} */ ('ninguna
 const propinaOtra = ref('');
 const pagos = ref(/** @type {import('~/utils/caja.js').PagoEnPantalla[]} */ ([]));
 const cliente = ref(/** @type {any} */ (null));
+const conClientes = computed(() => useSesionStore().tiene('clientes'));
 const cobrando = ref(false);
 const resultado = ref(
   /** @type {{ pedido: any, cambio: string, advertencias: any[] } | null} */ (null),
@@ -284,7 +286,7 @@ function mostrarResultado(respuesta) {
           </p>
         </div>
 
-        <SelectorCliente v-model="cliente" />
+        <SelectorCliente v-if="conClientes" v-model="cliente" />
       </div>
     </template>
 

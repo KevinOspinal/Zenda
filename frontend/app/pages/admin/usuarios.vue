@@ -11,6 +11,9 @@
     una hoja desde abajo en el celular: su estado explicado, su rol, a qué entra y sus acciones.
     Las mismas acciones están en el menú de cada tarjeta.
   - Desactivar pide confirmación (cierra sus sesiones); activar no, porque no quita nada.
+  - Junto a "Nuevo usuario", cuántos usuarios del límite del plan están usados (cuentan dueño,
+    administrador, cajero y mesero). Lleno, solo se pueden crear cuentas de cocina: el backend
+    responde LIMITE_DE_USUARIOS a las demás.
   - Movimiento: las tarjetas entran en cascada, se reacomodan deslizándose al filtrar y la que
     cambia se resalta con una onda. Con "reducir movimiento" solo cambian de opacidad.
 -->
@@ -29,6 +32,12 @@ const { cuentas, estadoCarga, errorCarga, filtro, rolElegido, busqueda, conteo, 
 const { visibles, elegidaId, elegida, resaltados } = vista;
 const { estadoDe, finBloqueoDe, esPropia, permisosDe, cargar, verTodos } = vista;
 cargar();
+
+/** El límite de usuarios del plan; sin él (un API de antes de los planes), no se muestra. */
+const limite = computed(() => {
+  const maxUsuarios = sesion.negocio?.maxUsuarios;
+  return maxUsuarios === undefined ? null : usoDelLimite(cuentas.value, maxUsuarios);
+});
 
 const contadores = computed(() =>
   /** @type {import('~/utils/usuarios.js').EstadoCuenta[]} */ (Object.keys(ESTADOS_CUENTA)).map(
@@ -182,13 +191,16 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
   <div class="space-y-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <p class="text-muted">Quién entra a Zenda en este negocio y qué puede hacer.</p>
-      <UButton
-        v-if="puedeGestionar"
-        size="lg"
-        icon="i-lucide-user-plus"
-        label="Nuevo usuario"
-        @click="abrirFormulario(null)"
-      />
+      <div class="flex flex-wrap items-center gap-3">
+        <UsoDelLimite v-if="limite && estadoCarga === 'listo'" :uso="limite" />
+        <UButton
+          v-if="puedeGestionar"
+          size="lg"
+          icon="i-lucide-user-plus"
+          label="Nuevo usuario"
+          @click="abrirFormulario(null)"
+        />
+      </div>
     </div>
 
     <!-- Cargando: los contadores y las tarjetas con su forma. -->

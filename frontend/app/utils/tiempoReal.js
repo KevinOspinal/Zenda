@@ -23,6 +23,8 @@ export const EVENTOS_EN_VIVO = Object.freeze({
   MESA_ESTADO: 'mesa:estado',
   CAJA_ABIERTA: 'caja:abierta',
   CAJA_CERRADA: 'caja:cerrada',
+  // Zenda registró un pago o cambió el plan del negocio: { suscripcion, modulos, maxUsuarios }.
+  NEGOCIO_PLAN: 'negocio:plan',
   SESION_EXPIRADA: 'sesion:expirada',
 });
 

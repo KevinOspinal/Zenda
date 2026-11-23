@@ -4,6 +4,7 @@
 //   contadores, que también filtran.
 // - El orden por rol, la búsqueda por nombre o correo, y qué hace y a qué entra cada rol.
 // - Qué se puede hacer con cada cuenta desde aquí (las reglas copian las del backend).
+// - Cuánto del límite de usuarios del plan está usado.
 // Son funciones puras, sin Vue ni el API, para probarlas fácil (tests/unit/usuarios.test.js).
 import { coincideBusqueda } from './busqueda.js';
 import { ROLES, SECCIONES } from './roles.js';
@@ -147,6 +148,27 @@ export function conteoDeCuentas(cuentas, ahora = new Date()) {
   const conteo = { activo: 0, bloqueado: 0, inactivo: 0 };
   for (const cuenta of cuentas) conteo[estadoDeCuenta(cuenta, ahora)] += 1;
   return conteo;
+}
+
+/**
+ * Roles que cuentan para el límite de usuarios del plan, como en el backend. La cocina y los
+ * domiciliarios no cuentan, ni la cuenta del administrador de Zenda.
+ */
+export const ROLES_CON_LIMITE = /** @type {readonly Rol[]} */ (
+  Object.freeze(['dueno', 'administrador', 'cajero', 'mesero'])
+);
+
+/**
+ * Cuánto del límite de usuarios del plan está usado.
+ * @param {Cuenta[]} cuentas
+ * @param {number | null} limite Null = ilimitados.
+ * @returns {{ usados: number, limite: number | null, lleno: boolean }}
+ */
+export function usoDelLimite(cuentas, limite) {
+  const usados = cuentas.filter(
+    (cuenta) => cuenta.activo && ROLES_CON_LIMITE.includes(cuenta.rol),
+  ).length;
+  return { usados, limite, lleno: limite !== null && usados >= limite };
 }
 
 /**

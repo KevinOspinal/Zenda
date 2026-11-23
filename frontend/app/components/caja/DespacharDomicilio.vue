@@ -138,12 +138,12 @@ const enlace = computed(() => {
           icon="i-lucide-user-x"
           title="No hay domiciliarios activos"
           :description="
-            puede(sesion.rol, 'gestionarDomiciliarios')
+            puede(sesion.rol, 'gestionarDomiciliarios') && sesion.tiene('domicilios')
               ? 'Regístralos en Domiciliarios.'
               : 'Pídele al administrador de Zenda que los registre.'
           "
           :actions="
-            puede(sesion.rol, 'gestionarDomiciliarios')
+            puede(sesion.rol, 'gestionarDomiciliarios') && sesion.tiene('domicilios')
               ? [
                   {
                     label: 'Ir a Domiciliarios',

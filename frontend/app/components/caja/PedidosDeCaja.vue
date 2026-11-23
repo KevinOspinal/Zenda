@@ -2,13 +2,16 @@
   Lista de pedidos por cobrar en la caja (mesas, mostrador y domicilios), con su estado, su
   tiempo y su total. Se filtra por tipo (con cuántos hay de cada uno) y se busca por mesa,
   número o cliente. Se elige uno para ver su detalle y cobrarlo.
-  Sin pedidos, invita a vender: venta de mostrador o nuevo domicilio.
+  Sin pedidos, invita a vender: venta de mostrador o nuevo domicilio (si el plan trae
+  domicilios).
 -->
 <script setup>
 const props = defineProps({
   pedidos: { type: /** @type {import('vue').PropType<any[]>} */ (Array), required: true },
   /** Id del pedido elegido. */
   seleccionado: { type: String, default: '' },
+  /** El plan trae domicilios: se invita a registrar uno. */
+  conDomicilios: { type: Boolean, default: true },
 });
 
 const emit = defineEmits({
@@ -37,6 +40,21 @@ const filtros = computed(() => {
     })),
   ];
 });
+
+/** Sin nada por cobrar, se invita a vender. */
+const accionesSinPedidos = computed(() => [
+  { label: 'Venta de mostrador', icon: 'i-lucide-shopping-bag', to: '/mostrador' },
+  ...(props.conDomicilios
+    ? [
+        {
+          label: 'Nuevo domicilio',
+          icon: 'i-lucide-bike',
+          variant: /** @type {const} */ ('soft'),
+          onClick: () => emit('nuevo-domicilio'),
+        },
+      ]
+    : []),
+]);
 
 const visibles = computed(() => {
   const texto = busqueda.value.trim().toLowerCase();
@@ -96,15 +114,7 @@ const visibles = computed(() => {
       icon="i-lucide-circle-check-big"
       title="Todo cobrado"
       description="No hay cuentas pendientes. Las mesas y los pedidos nuevos aparecen aquí en vivo."
-      :actions="[
-        { label: 'Venta de mostrador', icon: 'i-lucide-shopping-bag', to: '/mostrador' },
-        {
-          label: 'Nuevo domicilio',
-          icon: 'i-lucide-bike',
-          variant: 'soft',
-          onClick: () => emit('nuevo-domicilio'),
-        },
-      ]"
+      :actions="accionesSinPedidos"
     />
 
     <UEmpty

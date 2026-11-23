@@ -15,7 +15,13 @@
 /** @typedef {{ id: string, nombre: string, email: string, rol: Rol }} Usuario */
 /**
  * @typedef {{ id: string, nombre: string, nit: string, ciudad?: string | null,
- *   regimenImpuesto?: string, suscripcion?: import('~/utils/suscripcion.js').Suscripcion }} Negocio
+ *   regimenImpuesto?: string, suscripcion?: import('~/utils/suscripcion.js').Suscripcion,
+ *   modulos?: string[], maxUsuarios?: number | null }} Negocio
+ */
+/**
+ * El plan del negocio como llega en el evento negocio:plan (lo mismo de GET /auth/yo).
+ * @typedef {{ suscripcion: import('~/utils/suscripcion.js').Suscripcion, modulos: string[],
+ *   maxUsuarios: number | null }} PlanDelNegocio
  */
 /**
  * Respuesta del login, del refresh, del registro y del cambio de contraseña.
@@ -45,6 +51,16 @@ export const useSesionStore = defineStore('sesion', () => {
     () => estado.value === 'activa' && Boolean(tokenAcceso.value) && Boolean(usuario.value),
   );
   const rol = computed(() => usuario.value?.rol ?? null);
+  /** Módulos activos del plan del negocio (ver utils/modulos.js). */
+  const modulos = computed(() => negocio.value?.modulos);
+
+  /**
+   * Indica si el plan del negocio trae un módulo.
+   * @param {import('~/utils/modulos.js').ClaveModulo} clave
+   */
+  function tiene(clave) {
+    return tieneModulo(modulos.value, clave);
+  }
 
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let temporizadorRenovacion;
@@ -94,6 +110,16 @@ export const useSesionStore = defineStore('sesion', () => {
     const perfil = await peticionAlApi('/auth/yo', { token: tokenAcceso.value });
     usuario.value = perfil.usuario;
     recordarNegocio(perfil.negocio);
+  }
+
+  /**
+   * Zenda cambió el plan del negocio (evento negocio:plan o la pantalla del plan): la
+   * navegación, las pantallas y los avisos se ajustan sin volver a ingresar.
+   * @param {PlanDelNegocio} plan
+   */
+  function actualizarPlan({ suscripcion, modulos: activos, maxUsuarios }) {
+    if (!negocio.value) return;
+    negocio.value = { ...negocio.value, suscripcion, modulos: activos, maxUsuarios };
   }
 
   /**
@@ -249,6 +275,9 @@ export const useSesionStore = defineStore('sesion', () => {
     negocioRecordado,
     activa,
     rol,
+    modulos,
+    tiene,
+    actualizarPlan,
     ingresar,
     iniciarConRegistro,
     renovar,

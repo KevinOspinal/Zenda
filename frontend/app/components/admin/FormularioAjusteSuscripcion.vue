@@ -83,7 +83,15 @@ async function guardar() {
 
 <template>
   <UForm :schema="esquema" :state="datos" class="space-y-5" @submit="guardar">
-    <UFormField label="Plan" name="plan">
+    <UFormField
+      label="Plan"
+      name="plan"
+      :help="
+        datos.plan !== suscripcion.plan
+          ? 'El límite de usuarios y el precio vuelven a los del plan nuevo. Los módulos agregados o quitados se conservan si el plan nuevo no los trae.'
+          : undefined
+      "
+    >
       <USelect
         v-model="datos.plan"
         :items="opcionesPlan"

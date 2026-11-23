@@ -5,6 +5,8 @@
   - Celular: la lista y el detalle en un panel desde abajo.
   Atajos en PC: N venta de mostrador, D nuevo domicilio, C cobrar el pedido elegido,
   R últimos recibos (solo en negocios que entregan recibo de venta).
+  Si el plan no trae domicilios, no se registran nuevos, pero los que estaban en curso se
+  siguen viendo hasta entregarlos y liquidarlos.
 -->
 <script setup>
 definePageMeta({ seccion: 'caja' });
@@ -22,6 +24,7 @@ pedidos.cargarActivos();
 domicilios.cargar();
 
 const nuevoDomicilio = ref(false);
+const conDomicilios = computed(() => sesion.tiene('domicilios'));
 
 // Los negocios sin factura electrónica entregan recibo de venta y pueden reimprimirlo.
 const entregaRecibos = computed(() => !facturaElectronica(sesion.negocio?.regimenImpuesto));
@@ -103,7 +106,7 @@ async function abrirCierre() {
 
 defineShortcuts({
   n: () => navigateTo('/mostrador'),
-  d: () => (nuevoDomicilio.value = true),
+  d: () => (nuevoDomicilio.value = conDomicilios.value),
   c: cobrar,
   r: () => (verRecibos.value = entregaRecibos.value),
 });
@@ -174,7 +177,7 @@ defineShortcuts({
       </div>
 
       <!-- Lo que más hace la caja, en grande y fácil de tocar. -->
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid gap-3" :class="conDomicilios ? 'grid-cols-2' : 'grid-cols-1'">
         <NuxtLink
           to="/mostrador"
           class="group flex items-center gap-3 rounded-xl bg-primary p-3 text-inverted shadow-sm transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-[0.99] motion-reduce:transition-none sm:p-4"
@@ -191,6 +194,7 @@ defineShortcuts({
           <UKbd value="N" color="neutral" class="hidden lg:inline-flex" />
         </NuxtLink>
         <button
+          v-if="conDomicilios"
           type="button"
           class="group flex items-center gap-3 rounded-xl bg-primary/10 p-3 text-left text-primary ring-1 ring-primary/25 transition hover:bg-primary/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-[0.99] motion-reduce:transition-none sm:p-4"
           @click="nuevoDomicilio = true"
@@ -221,6 +225,7 @@ defineShortcuts({
           class="lg:col-span-2"
           :pedidos="pedidos.lista"
           :seleccionado="seleccionadoId"
+          :con-domicilios="conDomicilios"
           @seleccionar="seleccionar"
           @nuevo-domicilio="nuevoDomicilio = true"
         />
@@ -261,7 +266,7 @@ defineShortcuts({
     <ModalDividir v-model:abierto="dividiendo" :pedido="seleccionado" @dividido="alDividir" />
     <ModalAnular v-model:abierto="anulando" :pedido="seleccionado" @anulado="seleccionadoId = ''" />
     <CerrarCaja v-model:abierto="cerrando" :turno="turnoParaCerrar" />
-    <NuevoDomicilio v-model:abierto="nuevoDomicilio" />
+    <NuevoDomicilio v-if="conDomicilios" v-model:abierto="nuevoDomicilio" />
     <UltimosRecibos v-if="entregaRecibos" v-model:abierto="verRecibos" />
   </div>
 </template>

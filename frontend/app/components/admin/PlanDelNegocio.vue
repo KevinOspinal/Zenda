@@ -1,8 +1,9 @@
 <!--
   "Tu plan" en la configuración: el plan de Zenda del negocio (o el que prueba), si paga
-  mensual o anual, cuánto paga, hasta cuándo está pagado y en qué estado está. El dueño no lo cambia: tiene un botón para
-  escribirle a Zenda por WhatsApp. Lo que puede hacer el administrador de Zenda (registrar un
-  pago, corregir o suspender) va en el espacio `acciones`.
+  mensual o anual, cuánto paga, hasta cuándo está pagado, en qué estado está y qué incluye
+  (sus módulos y su límite de usuarios). El dueño no lo cambia: tiene un botón para escribirle
+  a Zenda por WhatsApp. Lo que puede hacer el administrador de Zenda (registrar un pago,
+  corregir, personalizar o suspender) va en el espacio `acciones`.
 -->
 <script setup>
 const props = defineProps({
@@ -54,6 +55,13 @@ const enlace = computed(() =>
         <dd class="font-medium text-highlighted tabular-nums">{{ valor }}</dd>
       </div>
     </dl>
+
+    <!-- Sin módulos (un API de antes de los planes), no se lista nada. -->
+    <QueIncluyeElPlan
+      v-if="Array.isArray(negocio.modulos)"
+      :modulos="negocio.modulos"
+      :max-usuarios="negocio.maxUsuarios ?? null"
+    />
 
     <p v-if="suscripcion.suspendidaAMano" class="text-sm text-error">
       Zenda suspendió esta cuenta: nadie del negocio puede ingresar hasta que se reactive.

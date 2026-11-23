@@ -2,7 +2,9 @@
   Layout principal (con sesión). Se adapta al dispositivo:
   - Celular: encabezado arriba y navegación inferior, al alcance del pulgar.
   - Tablet horizontal y PC: barra lateral con las secciones y el menú del usuario.
-  Las secciones salen del rol (utils/roles.js); el título, de la sección de la página.
+  Las secciones salen del rol y del plan del negocio (utils/roles.js); el título, de la sección
+  de la página. Lo que no trae el plan sale del menú; si alguien llega a esa página, ve "Esto
+  viene en el plan…" (SegunElPlan, en app.vue).
 -->
 <script setup>
 const sesion = useSesionStore();
@@ -10,7 +12,7 @@ const conexion = useConexionStore();
 const pedidos = usePedidosStore();
 const ruta = useRoute();
 
-const secciones = computed(() => (sesion.rol ? seccionesDe(sesion.rol) : []));
+const secciones = computed(() => (sesion.rol ? seccionesDe(sesion.rol, sesion.modulos) : []));
 const seccionActual = computed(() => SECCIONES.find((s) => s.id === ruta.meta.seccion));
 /** Título: el de la sección, o el que defina la página (por ejemplo, el detalle de un pedido). */
 const titulo = computed(

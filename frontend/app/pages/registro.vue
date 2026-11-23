@@ -75,7 +75,7 @@ async function registrar() {
       icon: 'i-lucide-party-popper',
       color: 'success',
     });
-    await navigateTo(inicioDe(respuesta.usuario.rol), { replace: true });
+    await navigateTo(inicioDe(respuesta.usuario.rol, respuesta.negocio.modulos), { replace: true });
   } catch (fallo) {
     // 3. NIT repetido: volver al primer paso y marcar el campo.
     if (fallo instanceof ErrorApi && fallo.codigo === 'NIT_YA_REGISTRADO') {

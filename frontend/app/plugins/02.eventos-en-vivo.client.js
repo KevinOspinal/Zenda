@@ -10,6 +10,9 @@
 // El domiciliario solo atiende sus entregas: cada cambio de un domicilio se le consulta al API,
 // que solo le responde los suyos (ver stores/entregas.js).
 // Cobrar y anular también mueven el inventario: si está a la vista, se vuelve a traer.
+// Si el plan no trae los avisos al mesero, los platos listos en mesa no se avisan (la caja sí
+// sigue recibiendo los de mostrador y domicilio). Cuando Zenda cambia el plan (negocio:plan),
+// la navegación y las pantallas se ajustan solas, y al dueño se le dice qué cambió.
 export default defineNuxtPlugin(() => {
   const socket = useTiempoReal();
   const sesion = useSesionStore();
@@ -17,6 +20,7 @@ export default defineNuxtPlugin(() => {
   const pedidos = usePedidosStore();
   const caja = useCajaStore();
   const domicilios = useDomiciliosStore();
+  const negocio = useNegocioStore();
   const entregas = useEntregasStore();
   const inventario = useInventarioStore();
   const preferencias = usePreferenciasStore();
@@ -56,6 +60,7 @@ export default defineNuxtPlugin(() => {
     // La cocina no se avisa a sí misma.
     if (!pedido || enLaCocina() || !productos.length) return;
     const tipo = tipoDelPedido(pedido);
+    if (tipo === 'mesa' && !sesion.tiene('avisos_mesero')) return;
     const leToca =
       tipo === 'mesa'
         ? pedido.meseroId === sesion.usuario?.id ||
@@ -138,6 +143,28 @@ export default defineNuxtPlugin(() => {
     });
   }
 
+  /**
+   * Zenda cambió el plan del negocio: se pone al día la sesión (navegación, pantallas y aviso
+   * del plan) y los datos del negocio. Al dueño se le dice qué módulos cambiaron; Zenda no lo
+   * necesita, porque fue quien los cambió.
+   * @param {import('~/stores/sesion.js').PlanDelNegocio} plan
+   */
+  function alCambiarPlan(plan) {
+    const antes = sesion.modulos ?? plan.modulos;
+    sesion.actualizarPlan(plan);
+    negocio.alCambiarPlan(plan);
+    if (!puede(sesion.rol, 'verSuscripcion') || sesion.rol === 'administrador_zenda') return;
+    const descripcion = textoDeCambiosDeModulos(cambiosDeModulos(antes, plan.modulos));
+    if (!descripcion) return;
+    toast.add({
+      id: 'plan-del-negocio',
+      title: 'Tu plan de Zenda cambió',
+      description: descripcion,
+      icon: 'i-lucide-sparkles',
+      color: 'primary',
+    });
+  }
+
   /** El dispositivo es de un domiciliario: solo le importan sus entregas. */
   const esDomiciliario = () => sesion.rol === 'domiciliario';
 
@@ -160,6 +187,7 @@ export default defineNuxtPlugin(() => {
   socket.on(E.MESA_ESTADO, (datos) => mesas.alCambiarEstado(datos));
   socket.on(E.CAJA_ABIERTA, () => caja.alAbrirse());
   socket.on(E.CAJA_CERRADA, () => caja.alCerrarse());
+  socket.on(E.NEGOCIO_PLAN, alCambiarPlan);
 
   socket.on(E.PEDIDO_CREADO, alCambiarPedido);
   socket.on(E.PEDIDO_ACTUALIZADO, (datos) => {

@@ -153,7 +153,9 @@ async function guardar() {
         variant="card"
       />
     </UFormField>
+    <!-- Sin el módulo de inventario no se muestra; el producto conserva lo que tenía. -->
     <USwitch
+      v-if="sesion.tiene('inventario')"
       v-model="datos.controlaStock"
       size="lg"
       label="Controla inventario"

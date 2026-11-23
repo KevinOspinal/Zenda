@@ -14,7 +14,7 @@ const esCuentaDeCocina = computed(() => sesion.rol === 'cocina');
 function salirDeCocina() {
   confirmandoSalida.value = false;
   if (esCuentaDeCocina.value) sesion.salir();
-  else if (sesion.rol) navigateTo(inicioDe(sesion.rol));
+  else if (sesion.rol) navigateTo(inicioDe(sesion.rol, sesion.modulos));
 }
 </script>
 

@@ -42,6 +42,8 @@ export const MENSAJES_DE_ERROR = Object.freeze({
 
   // Permisos
   SIN_PERMISO: 'Tu rol no permite esta acción.',
+  // El plan del negocio no trae ese módulo (lo bloquea el backend; la app ya lo oculta).
+  MODULO_NO_INCLUIDO: 'Esto no viene en el plan del negocio.',
   REGISTRO_DESHABILITADO: 'El registro de negocios no está disponible.',
   // Cuentas que no se pueden desactivar ni cambiar de rol (el negocio quedaría sin quien lo
   // atienda o sin dueño).
@@ -83,6 +85,8 @@ export const MENSAJES_DE_ERROR = Object.freeze({
   NIT_YA_REGISTRADO: 'Ya hay un negocio registrado con ese NIT.',
   // El plan de Zenda del negocio (solo el administrador de Zenda).
   PLAN_NO_EXISTE: 'Ese plan ya no se ofrece. Recarga la página y elige otro.',
+  LIMITE_DE_USUARIOS:
+    'El plan ya llegó a su límite de usuarios. Desactiva uno o amplía el plan para sumar otro.',
   EN_USO: 'No se puede eliminar porque está en uso. Puedes desactivarlo.',
 
   // Servidor y conexión

@@ -28,16 +28,22 @@ const guardando = ref(false);
 /** Valor del domicilio por defecto, como lo escribe CampoDinero ("3000"). */
 const valorDomicilio = ref('');
 
-// Lo que se guarda aquí lo usan la precuenta y el cobro: se les pasa al instante. La
-// suscripción, al aviso del plan de arriba, para que muestre lo mismo que esta página.
+// Lo que se guarda aquí lo usan la precuenta y el cobro: se les pasa al instante. El plan, a
+// la sesión, para que el aviso de arriba, la navegación y las pantallas muestren lo mismo que
+// esta página.
 const negocioStore = useNegocioStore();
 watch(negocio, (actual) => {
   if (!actual) return;
   negocioStore.actualizar(actual);
-  if (sesion.negocio && actual.suscripcion) {
-    sesion.negocio = { ...sesion.negocio, suscripcion: actual.suscripcion };
-  }
+  if (actual.suscripcion) sesion.actualizarPlan(actual);
 });
+// Si Zenda cambia el plan desde otro dispositivo (negocio:plan), esta página se pone al día.
+watch(
+  () => negocioStore.datos,
+  (datos) => {
+    if (datos && negocio.value && datos !== negocio.value) negocio.value = datos;
+  },
+);
 
 async function cargar() {
   error.value = '';

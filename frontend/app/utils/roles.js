@@ -5,6 +5,11 @@
 // backend (ver la skill, contrato-api.md). Ocultar un botón mejora la experiencia, pero la
 // seguridad la pone el backend: toda pantalla debe manejar el error 403 igual.
 //
+// Algunas secciones son de un módulo del plan (inventario, reportes...): si el negocio no lo
+// tiene, salen de la navegación y, si alguien entra por un enlace, ve "Esto viene en el plan…"
+// (ver moduloQueLeFalta y el layout principal).
+import { tieneModulo } from './modulos.js';
+//
 // El administrador de Zenda (el equipo que vende y atiende el software) puede todo lo del
 // dueño y además lo que el dueño no: los usuarios, los domiciliarios y la facturación.
 
@@ -93,6 +98,7 @@ export const PERMISOS = Object.freeze({
  * @property {string} icono
  * @property {string} ruta
  * @property {Rol[]} roles Quién la ve.
+ * @property {import('./modulos.js').ClaveModulo} [modulo] Módulo del plan que necesita.
  * @property {boolean} [oculta] No aparece en la navegación: se entra por otro camino.
  */
 
@@ -107,6 +113,7 @@ export const SECCIONES = Object.freeze([
     icono: 'i-lucide-chart-column',
     ruta: '/reportes',
     roles: GERENCIA,
+    modulo: 'reportes',
   },
   {
     id: 'caja',
@@ -135,6 +142,7 @@ export const SECCIONES = Object.freeze([
     icono: 'i-lucide-bell',
     ruta: '/avisos',
     roles: ['mesero'],
+    modulo: 'avisos_mesero',
   },
   {
     id: 'mostrador',
@@ -150,6 +158,7 @@ export const SECCIONES = Object.freeze([
     icono: 'i-lucide-contact',
     ruta: '/clientes',
     roles: CAJA,
+    modulo: 'clientes',
   },
   {
     id: 'menu',
@@ -171,6 +180,7 @@ export const SECCIONES = Object.freeze([
     icono: 'i-lucide-package',
     ruta: '/admin/inventario',
     roles: GERENCIA,
+    modulo: 'inventario',
   },
   {
     id: 'usuarios',
@@ -185,6 +195,7 @@ export const SECCIONES = Object.freeze([
     icono: 'i-lucide-bike',
     ruta: '/admin/domiciliarios',
     roles: SOLO_ZENDA,
+    modulo: 'domicilios',
   },
   {
     id: 'turnos',
@@ -192,6 +203,7 @@ export const SECCIONES = Object.freeze([
     icono: 'i-lucide-history',
     ruta: '/admin/turnos',
     roles: GERENCIA,
+    modulo: 'historial_caja',
   },
   {
     id: 'configuracion',
@@ -206,6 +218,7 @@ export const SECCIONES = Object.freeze([
     icono: 'i-lucide-shield-check',
     ruta: '/admin/auditoria',
     roles: DUENOS,
+    modulo: 'auditoria',
   },
   {
     id: 'cocina',
@@ -258,20 +271,41 @@ export function puede(rol, accion) {
 }
 
 /**
- * Secciones que ve un rol, en orden.
+ * Secciones que ve un rol en la navegación, en orden: las de su rol cuyo módulo trae el plan.
  * @param {Rol} rol
+ * @param {string[]} [modulos] Los módulos activos del negocio (sin ellos, todos).
  * @returns {Seccion[]}
  */
-export function seccionesDe(rol) {
-  return SECCIONES.filter((seccion) => seccion.roles.includes(rol) && !seccion.oculta);
+export function seccionesDe(rol, modulos) {
+  return SECCIONES.filter(
+    (seccion) =>
+      seccion.roles.includes(rol) &&
+      !seccion.oculta &&
+      (!seccion.modulo || tieneModulo(modulos, seccion.modulo)),
+  );
 }
 
 /**
- * Ruta de inicio de un rol.
+ * Ruta de inicio de un rol. La gerencia empieza en los reportes; si su plan no trae el tablero
+ * del dueño, en la caja.
  * @param {Rol} rol
+ * @param {string[]} [modulos] Los módulos activos del negocio (sin ellos, todos).
  */
-export function inicioDe(rol) {
-  return INICIO_POR_ROL[rol];
+export function inicioDe(rol, modulos) {
+  const inicio = INICIO_POR_ROL[rol];
+  if (inicio === '/reportes' && !tieneModulo(modulos, 'reportes')) return '/caja';
+  return inicio;
+}
+
+/**
+ * El módulo que necesita una sección y el negocio no tiene, o null si puede usarla.
+ * @param {string | undefined} seccion Id de la sección (el `seccion` de la página).
+ * @param {string[]} [modulos] Los módulos activos del negocio (sin ellos, todos).
+ * @returns {import('./modulos.js').ClaveModulo | null}
+ */
+export function moduloQueLeFalta(seccion, modulos) {
+  const modulo = SECCIONES.find((s) => s.id === seccion)?.modulo;
+  return modulo && !tieneModulo(modulos, modulo) ? modulo : null;
 }
 
 /**
@@ -282,23 +316,27 @@ export function inicioDe(rol) {
  * @param {boolean} [datos.publica] La página se ve sin sesión (ingreso y registro).
  * @param {string} [datos.seccion] Sección a la que pertenece la página (id de SECCIONES).
  * @param {Rol | null} datos.rol Rol de la sesión activa, o null si no hay sesión.
+ * @param {string[]} [datos.modulos] Módulos activos del negocio: deciden el inicio. Una página
+ *   de un módulo que no tiene no redirige: muestra "Esto viene en el plan…" (layout principal).
  * @returns {string | null} Ruta a la que hay que redirigir, o null si puede entrar.
  */
-export function redireccionNecesaria({ ruta, publica = false, seccion, rol }) {
+export function redireccionNecesaria({ ruta, publica = false, seccion, rol, modulos }) {
   // 1. Sin sesión: solo las páginas públicas.
   if (!rol) return publica ? null : '/ingresar';
 
   // 2. Con sesión, el ingreso, el registro y la raíz llevan al inicio del rol.
-  if (publica || ruta === '/') return inicioDe(rol);
+  if (publica || ruta === '/') return inicioDe(rol, modulos);
 
   // 3. Una página de una sección solo la ven los roles de esa sección.
   const datosSeccion = SECCIONES.find((s) => s.id === seccion);
-  if (datosSeccion && !datosSeccion.roles.includes(rol)) return inicioDe(rol);
+  if (datosSeccion && !datosSeccion.roles.includes(rol)) return inicioDe(rol, modulos);
 
   // 4. La cuenta de la cocina solo ve su tablero y su perfil (por ejemplo, no abre un pedido),
   //    y el domiciliario, sus entregas y su perfil.
-  if (rol === 'cocina' && !RUTAS_DE_LA_COCINA.includes(ruta)) return inicioDe(rol);
-  if (rol === 'domiciliario' && !RUTAS_DEL_DOMICILIARIO.includes(ruta)) return inicioDe(rol);
+  if (rol === 'cocina' && !RUTAS_DE_LA_COCINA.includes(ruta)) return inicioDe(rol, modulos);
+  if (rol === 'domiciliario' && !RUTAS_DEL_DOMICILIARIO.includes(ruta)) {
+    return inicioDe(rol, modulos);
+  }
 
   return null;
 }

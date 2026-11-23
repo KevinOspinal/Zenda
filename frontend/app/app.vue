@@ -21,7 +21,12 @@ watch(
   <!-- Toasts arriba al centro: en el celular la navegación va abajo y no deben taparla. -->
   <UApp :locale="es" :toaster="{ position: 'top-center', max: 3 }">
     <NuxtLayout>
-      <NuxtPage />
+      <!-- Si el plan del negocio no trae el módulo de la página, se ve "Esto viene en el plan…". -->
+      <NuxtPage v-slot="{ Component, route }">
+        <SegunElPlan :seccion="/** @type {string | undefined} */ (route.meta.seccion)">
+          <component :is="Component" />
+        </SegunElPlan>
+      </NuxtPage>
     </NuxtLayout>
     <!-- El recibo o la precuenta que se está imprimiendo: solo se ve en el papel. -->
     <DocumentoParaImprimir />

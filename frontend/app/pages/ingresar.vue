@@ -66,9 +66,8 @@ async function sacudir() {
 }
 
 function irAlInicio() {
-  return navigateTo(inicioDe(/** @type {import('~/utils/roles.js').Rol} */ (sesion.rol)), {
-    replace: true,
-  });
+  const rol = /** @type {import('~/utils/roles.js').Rol} */ (sesion.rol);
+  return navigateTo(inicioDe(rol, sesion.modulos), { replace: true });
 }
 
 /** @param {import('@nuxt/ui').FormSubmitEvent<z.output<typeof esquema>>} evento */
