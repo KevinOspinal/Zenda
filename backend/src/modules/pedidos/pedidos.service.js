@@ -31,6 +31,7 @@ import {
   descontarInventarioPorVenta,
   devolverInventarioPorAnulacion,
 } from '../inventario/movimientos.js';
+import { exigirQueTengaModulo, tieneModulo } from '../negocios/modulosDelNegocio.js';
 import {
   GRUPOS_DEL_PRODUCTO,
   gruposParaPedir,
@@ -157,7 +158,8 @@ const DETALLE_PEDIDO = /** @type {const} */ ({
  * @param {DatosSesion} sesion
  * @param {DatosNuevoPedido} datos
  * @returns {Promise<{ pedido: object, creado: boolean }>} `creado` es false si ya existía.
- * @throws {AppError} 403 si quien registra un domicilio no es de la caja.
+ * @throws {AppError} 403 si quien registra un domicilio no es de la caja o si el plan del
+ *   negocio no trae domicilios.
  */
 export async function crearPedido(sesion, datos) {
   const { tipo, mesaId, origen, nombreCliente, entrega, valorDomicilio, uuidOffline, items } =
@@ -172,23 +174,28 @@ export async function crearPedido(sesion, datos) {
         if (existente) return { pedido: existente, creado: false };
       }
 
-      // 2. Debe haber caja abierta: todo pedido pertenece a un turno.
+      // 2. Un domicilio nuevo necesita el módulo de domicilios en el plan del negocio. Va
+      //    después de la idempotencia: un domicilio que ya se creó se devuelve aunque el
+      //    módulo se haya apagado después.
+      if (tipo === 'domicilio') await exigirQueTengaModulo(tx, sesion.tenantId, 'domicilios');
+
+      // 3. Debe haber caja abierta: todo pedido pertenece a un turno.
       const turno = await tx.turnoCaja.findFirst({ where: { cerradoEn: null } });
       if (!turno) {
         throw new AppError(409, 'CAJA_CERRADA', 'Abra la caja antes de tomar pedidos');
       }
 
-      // 3. La mesa debe ser del negocio y no tener otro pedido abierto.
+      // 4. La mesa debe ser del negocio y no tener otro pedido abierto.
       if (mesaId) await ocuparMesa(tx, mesaId);
 
-      // 4. Número del día y, en domicilios, su valor (el del negocio si no llega otro).
+      // 5. Número del día y, en domicilios, su valor (el del negocio si no llega otro).
       const numero = await siguienteNumeroDelDia(tx, sesion.tenantId);
       const valor =
         tipo === 'domicilio'
           ? (valorDomicilio ?? (await valorDomicilioDelNegocio(tx, sesion.tenantId)))
           : '0';
 
-      // 5. Crear el pedido (con sus datos de entrega si es domicilio) y agregar sus ítems.
+      // 6. Crear el pedido (con sus datos de entrega si es domicilio) y agregar sus ítems.
       const pedido = await tx.pedido.create({
         data: {
           tenantId: sesion.tenantId,
@@ -649,8 +656,10 @@ async function cobrarEnTransaccion(tx, sesion, pedidoId, { pagos, propina = '0',
     );
   }
 
-  // 5. Si se factura a nombre de un cliente, debe ser del negocio.
+  // 5. Si se factura a nombre de un cliente, el plan debe traer clientes y el cliente debe ser
+  //    del negocio.
   if (clienteId) {
+    await exigirQueTengaModulo(tx, sesion.tenantId, 'clientes');
     const cliente = await tx.cliente.findUnique({ where: { id: clienteId } });
     if (!cliente) throw new AppError(404, 'CLIENTE_NO_ENCONTRADO', 'El cliente no existe');
   }
@@ -675,8 +684,12 @@ async function cobrarEnTransaccion(tx, sesion, pedidoId, { pagos, propina = '0',
     })),
   });
 
-  // 8. Descontar del inventario los productos que lo controlan.
-  const advertencias = await descontarInventarioPorVenta(tx, sesion.tenantId, pedidoId);
+  // 8. Descontar del inventario los productos que lo controlan. Se descuenta aunque el plan no
+  //    traiga inventario (así está al día si se vuelve a encender), pero sin él no se avisa del
+  //    stock bajo: el negocio no tiene dónde verlo ni reponerlo.
+  const descuento = await descontarInventarioPorVenta(tx, sesion.tenantId, pedidoId);
+  const advertencias =
+    descuento.length > 0 && (await tieneModulo(tx, sesion.tenantId, 'inventario')) ? descuento : [];
 
   // 9. Actualizar la mesa: queda libre si ya no tiene nada en curso (ver actualizarEstadoMesa).
   //    Si se cobró sin pasar por la cocina, sigue ocupada mientras la caja decide si lo envía a

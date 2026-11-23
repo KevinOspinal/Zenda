@@ -88,6 +88,8 @@ que no tienen mesa.
   pago**). Suma \`valorDomicilio\` al total (si no llega, el del negocio: $3.000 por defecto),
   por ahora sin impuesto: ⚠️ el contador debe confirmar cuál lleva. Solo lo registran
   **cajero, administrador y dueño** (si no, 403): los datos de entrega son personales (Ley 1581).
+  Necesita el módulo **Domicilios** en el plan del negocio (si no, 403 \`MODULO_NO_INCLUIDO\`).
+  Los domicilios que ya estaban en curso cuando se apagó el módulo se terminan normalmente.
 
 **Forma de pago de un domicilio** (\`entrega.formaPago\`, obligatoria): decide su recorrido.
 
@@ -545,6 +547,7 @@ cliente en efectivo (\`recibido\`) queda guardado en el pago, para mostrar el ca
   cobra cuando el domiciliario trae el dinero, aquí o con \`POST /domiciliarios/{id}/liquidar\`.
   Si el cliente ya pagó, cámbialo a \`anticipado\` con \`PATCH /pedidos/{id}/domicilio\`.
 - Con \`clienteId\`, la factura irá a nombre de ese cliente; sin él, a "consumidor final".
+  Necesita el módulo **Clientes** en el plan del negocio (si no, 403 \`MODULO_NO_INCLUIDO\`).
 
 **Qué pasa al cobrar**
 1. El pedido queda \`pagado\`. La mesa queda **libre** si no le falta nada; sigue **ocupada**:
@@ -553,7 +556,9 @@ cliente en efectivo (\`recibido\`) queda guardado en el pago, para mostrar el ca
      (\`POST /pedidos/{id}/enviar-cocina\`) o, si no va a cocina, se entrega
      (\`POST /pedidos/{id}/entregar\`).
 2. Los productos que controlan inventario **se descuentan del stock**. Si alguno queda en
-   negativo, se cobra igual y llega en \`advertencias\`.
+   negativo, se cobra igual y llega en \`advertencias\`. Si el plan del negocio no trae el
+   módulo **Inventario**, el stock se descuenta igual (queda al día si se vuelve a encender),
+   pero \`advertencias\` llega vacío.
 
 📡 Avisa en tiempo real: \`pedido:pagado\` y \`mesa:estado\`.`,
       parametros: idPedido,

@@ -1,16 +1,21 @@
 // @ts-check
 // Rutas de los reportes de ventas. Solo las ven el administrador de Zenda, el dueño y el
-// administrador.
+// administrador, y solo si el plan del negocio trae el tablero del dueño.
 //
 // Módulo pequeño: los controladores son de una línea y van junto a las rutas.
 import { Router } from 'express';
 import { autenticar, obtenerSesion, permitirRoles } from '../../middlewares/auth.js';
+import { exigirModulo } from '../../middlewares/modulos.js';
 import { validar } from '../../middlewares/validar.js';
 import { esquemaRangoReporte } from './reportes.schemas.js';
 import * as servicio from './reportes.service.js';
 
 export const rutasReportes = Router();
-rutasReportes.use(autenticar, permitirRoles('administrador_zenda', 'dueno', 'administrador'));
+rutasReportes.use(
+  autenticar,
+  permitirRoles('administrador_zenda', 'dueno', 'administrador'),
+  exigirModulo('reportes'),
+);
 
 /** Todos los reportes reciben el mismo rango de fechas: ?desde=AAAA-MM-DD&hasta=AAAA-MM-DD */
 const validarRango = validar({ query: esquemaRangoReporte });

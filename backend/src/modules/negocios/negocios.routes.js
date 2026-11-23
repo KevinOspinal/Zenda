@@ -5,12 +5,13 @@
 // - Cambiar su configuración (propina, domicilio, recibo, Bre-B): el dueño y el administrador
 //   de Zenda. La facturación (el régimen de impuestos), solo el administrador de Zenda.
 // - La suscripción a Zenda (registrar un pago, corregir el plan o la fecha, suspender): solo
-//   el administrador de Zenda.
+//   el administrador de Zenda. Cada cambio se avisa en vivo a los dispositivos del negocio.
 import { Router } from 'express';
 import { AppError } from '../../lib/errors.js';
 import { autenticar, obtenerSesion, permitirRoles } from '../../middlewares/auth.js';
 import { limiteRegistro } from '../../middlewares/limitePeticiones.js';
 import { validar } from '../../middlewares/validar.js';
+import { EVENTOS, emitirANegocio } from '../../sockets/eventos.js';
 import {
   esquemaAjusteSuscripcion,
   esquemaConfiguracionNegocio,
@@ -21,6 +22,16 @@ import * as servicio from './negocios.service.js';
 import { ajustarSuscripcion, registrarPagoSuscripcion } from './suscripcion.service.js';
 
 export const rutasNegocios = Router();
+
+/**
+ * Avisa a los dispositivos del negocio que cambió su plan, con los mismos datos del plan que da
+ * GET /auth/yo. Se llama cuando la transacción ya se confirmó.
+ * @param {string} tenantId
+ * @param {{ suscripcion: object, modulos: string[], maxUsuarios: number | null }} negocio
+ */
+function avisarCambioDePlan(tenantId, { suscripcion, modulos, maxUsuarios }) {
+  emitirANegocio(tenantId, EVENTOS.NEGOCIO_PLAN, { suscripcion, modulos, maxUsuarios });
+}
 
 /**
  * El régimen de impuestos decide si el negocio factura electrónicamente y qué impuesto cobra:
@@ -76,7 +87,10 @@ rutasNegocios.post(
   permitirRoles('administrador_zenda'),
   validar({ body: esquemaPagoSuscripcion }),
   async (_req, res) => {
-    res.json(await registrarPagoSuscripcion(obtenerSesion(res), res.locals.entrada.body));
+    const sesion = obtenerSesion(res);
+    const negocio = await registrarPagoSuscripcion(sesion, res.locals.entrada.body);
+    avisarCambioDePlan(sesion.tenantId, negocio);
+    res.json(negocio);
   },
 );
 
@@ -87,6 +101,9 @@ rutasNegocios.patch(
   permitirRoles('administrador_zenda'),
   validar({ body: esquemaAjusteSuscripcion }),
   async (_req, res) => {
-    res.json(await ajustarSuscripcion(obtenerSesion(res), res.locals.entrada.body));
+    const sesion = obtenerSesion(res);
+    const negocio = await ajustarSuscripcion(sesion, res.locals.entrada.body);
+    avisarCambioDePlan(sesion.tenantId, negocio);
+    res.json(negocio);
   },
 );

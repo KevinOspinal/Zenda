@@ -17,13 +17,17 @@ import { firmarTokenAcceso } from '../src/lib/tokens.js';
  * Crea un negocio con un usuario de cada rol y firma un token de acceso para cada uno.
  * Los tokens se firman directamente (sin pasar por el login) para que las pruebas sean rápidas.
  *
+ * El negocio queda en el plan Pro, que trae todos los módulos y no tiene límite de usuarios: así
+ * cada prueba prueba su función y no el plan. Las pruebas de los planes piden el suyo.
+ *
  * @param {string} nit NIT único para la prueba (los archivos de prueba comparten la base).
- * @param {{ regimenImpuesto?: 'responsable_inc' | 'franquicia_iva' | 'no_responsable' }} [opciones]
+ * @param {{ regimenImpuesto?: 'responsable_inc' | 'franquicia_iva' | 'no_responsable',
+ *   plan?: 'esencial' | 'restaurante' | 'pro' }} [opciones]
  * @returns {Promise<NegocioDePrueba>}
  */
-export async function crearNegocioDePrueba(nit, { regimenImpuesto } = {}) {
+export async function crearNegocioDePrueba(nit, { regimenImpuesto, plan = 'pro' } = {}) {
   const negocio = await prisma.tenant.create({
-    data: { nombre: `Negocio ${nit}`, nit, regimenImpuesto },
+    data: { nombre: `Negocio ${nit}`, nit, regimenImpuesto, plan },
   });
 
   /** @type {Rol[]} */

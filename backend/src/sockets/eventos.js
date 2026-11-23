@@ -21,6 +21,9 @@ export const EVENTOS = Object.freeze({
   MESA_ESTADO: 'mesa:estado',
   CAJA_ABIERTA: 'caja:abierta',
   CAJA_CERRADA: 'caja:cerrada',
+  // Zenda registró un pago o cambió el plan del negocio: sus módulos, su límite de usuarios o
+  // su suscripción. Lleva lo mismo que GET /auth/yo para que la app se ajuste sin recargar.
+  NEGOCIO_PLAN: 'negocio:plan',
   // Se envía al dispositivo justo antes de desconectarlo porque su token venció.
   SESION_EXPIRADA: 'sesion:expirada',
 });

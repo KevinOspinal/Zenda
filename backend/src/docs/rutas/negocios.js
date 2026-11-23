@@ -284,7 +284,9 @@ pagado (\`venceEl\`) se corre **1 mes** (mensual) o **1 año** (anual).
   era el de un mes o el de un año.
 
 Queda en la **auditoría** (\`registrar_pago_suscripcion\`) con la suscripción anterior, la
-nueva y la nota. El negocio puede volver a ingresar de inmediato.`,
+nueva y la nota. El negocio puede volver a ingresar de inmediato.
+
+📡 Avisa en tiempo real con \`negocio:plan\`.`,
       cuerpo: cuerpo(esquemaPagoSuscripcion, {
         ejemplo: { plan: 'restaurante', cicloPago: 'mensual', nota: 'Nequi, $120.000' },
         descripciones: {
@@ -344,7 +346,14 @@ fecha.
   y los módulos agregados o quitados se acomodan a él. Si cambia de ciclo, el precio acordado
   vuelve al del plan.
 
-Queda en la **auditoría** (\`cambiar_suscripcion\`) con la suscripción anterior y la nueva.`,
+**Qué pasa al apagar un módulo:** sus rutas responden 403 \`MODULO_NO_INCLUIDO\` (Swagger dice
+en cada ruta qué módulo necesita), pero lo que estaba en curso se termina: un domicilio que ya
+salió se entrega y se liquida. Los datos no se borran: si se vuelve a encender, están ahí. Bajar
+el límite de usuarios no desactiva a nadie: solo impide sumar otro.
+
+Queda en la **auditoría** (\`cambiar_suscripcion\`) con la suscripción anterior y la nueva.
+
+📡 Avisa en tiempo real con \`negocio:plan\`.`,
       cuerpo: cuerpo(esquemaAjusteSuscripcion, {
         ejemplo: {
           plan: 'esencial',

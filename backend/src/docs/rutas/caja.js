@@ -155,6 +155,7 @@ el efectivo esperado:
       etiqueta: 'Caja',
       resumen: 'Historial de turnos',
       roles: [...VEN_HISTORIAL],
+      modulo: 'historial_caja',
       descripcion:
         'Los últimos 50 turnos, del más reciente al más antiguo, con quién abrió y quién cerró.',
       respuestas: {
@@ -174,6 +175,7 @@ el efectivo esperado:
       etiqueta: 'Caja',
       resumen: 'Ver un turno con su arqueo',
       roles: [...VEN_HISTORIAL],
+      modulo: 'historial_caja',
       descripcion:
         'Un turno con su resumen de ventas y, si ya se cerró, su arqueo (`arqueo` es `null` si sigue abierto).',
       parametros: parametros('path', esquemaParamsId, {

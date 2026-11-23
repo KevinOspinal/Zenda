@@ -44,6 +44,7 @@ los que pueden llevar pedidos (para elegir al despachar un domicilio).`,
       etiqueta: 'Domiciliarios',
       resumen: 'Registrar un domiciliario',
       roles: [...GESTIONAN],
+      modulo: 'domicilios',
       descripcion: `
 Registra a quien lleva los domicilios. No inicia sesión: la caja le asigna los pedidos al
 despacharlos y le manda los datos por WhatsApp a su teléfono.`,
@@ -77,6 +78,7 @@ borran: así se conserva el historial de los domicilios que llevaron.`,
       etiqueta: 'Domiciliarios',
       resumen: 'Darle acceso a Zenda a un domiciliario',
       roles: [...GESTIONAN],
+      modulo: 'domicilios',
       descripcion: `
 Crea su usuario (rol \`domiciliario\`) con el correo y la contraseña que se le entregan.
 Desde su celular ve **solo sus entregas**, navega con Google Maps o Waze y las marca como

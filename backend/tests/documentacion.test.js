@@ -1,7 +1,8 @@
 // @ts-check
 // Pruebas de la documentación Swagger: que se sirva, que cada ruta del API esté
 // documentada (y que no haya documentación de rutas que ya no existen), que cada endpoint
-// tenga la información mínima para entenderlo y que diga exactamente quién puede usarlo.
+// tenga la información mínima para entenderlo y que diga exactamente quién puede usarlo y qué
+// módulo del plan necesita.
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
@@ -13,6 +14,18 @@ const app = createApp();
 const METODOS_HTTP = ['get', 'post', 'put', 'patch', 'delete'];
 
 /**
+ * Claves de una ruta de Express en formato OpenAPI, una por método: "post /pedidos/{id}/cobrar".
+ * @param {string} prefijo
+ * @param {any} capa Capa del router que tiene una ruta.
+ * @returns {string[]}
+ */
+function clavesDeLaRuta(prefijo, capa) {
+  // "/:id/items/:itemId" → "/{id}/items/{itemId}"; la raíz "/" no agrega nada.
+  const ruta = capa.route.path === '/' ? '' : capa.route.path.replace(/:(\w+)/g, '{$1}');
+  return Object.keys(capa.route.methods).map((metodo) => `${metodo} ${prefijo}${ruta}`);
+}
+
+/**
  * Rutas reales registradas en Express, en formato OpenAPI: "post /pedidos/{id}/cobrar".
  * @returns {string[]}
  */
@@ -20,12 +33,7 @@ function rutasDeExpress() {
   const rutas = ['get /health'];
   for (const [prefijo, router] of MODULOS) {
     for (const capa of router.stack) {
-      if (!capa.route) continue;
-      // "/:id/items/:itemId" → "/{id}/items/{itemId}"; la raíz "/" no agrega nada.
-      const ruta = capa.route.path === '/' ? '' : capa.route.path.replace(/:(\w+)/g, '{$1}');
-      for (const metodo of Object.keys(/** @type {any} */ (capa.route).methods)) {
-        rutas.push(`${metodo} ${prefijo}${ruta}`);
-      }
+      if (capa.route) rutas.push(...clavesDeLaRuta(prefijo, capa));
     }
   }
   return rutas.sort();
@@ -53,13 +61,37 @@ function rolesDeExpress() {
       if (listas.length === 0) continue;
       // Si hay varias listas, pasa quien esté en todas.
       const permitidos = ROLES.filter((rol) => listas.every((lista) => lista.includes(rol)));
-      const ruta = capa.route.path === '/' ? '' : capa.route.path.replace(/:(\w+)/g, '{$1}');
-      for (const metodo of Object.keys(capa.route.methods)) {
-        roles.set(`${metodo} ${prefijo}${ruta}`, permitidos);
-      }
+      for (const clave of clavesDeLaRuta(prefijo, capa)) roles.set(clave, permitidos);
     }
   }
   return roles;
+}
+
+/**
+ * Módulo del plan que exige cada ruta real según su exigirModulo, con la clave de
+ * rutasDeExpress: "get /inventario" → 'inventario'. Un exigirModulo del router (router.use)
+ * aplica a todas sus rutas. Las rutas que no exigen módulo no aparecen.
+ * @returns {Map<string, string>}
+ */
+function modulosDeExpress() {
+  const modulos = new Map();
+  for (const [prefijo, router] of MODULOS) {
+    /** @type {string | undefined} */
+    let delRouter;
+    for (const capa of /** @type {any[]} */ (router.stack)) {
+      if (!capa.route) {
+        delRouter = capa.handle.moduloRequerido ?? delRouter;
+        continue;
+      }
+      const deLaRuta = capa.route.stack
+        .map((/** @type {any} */ c) => c.handle.moduloRequerido)
+        .find(Boolean);
+      const modulo = deLaRuta ?? delRouter;
+      if (!modulo) continue;
+      for (const clave of clavesDeLaRuta(prefijo, capa)) modulos.set(clave, modulo);
+    }
+  }
+  return modulos;
 }
 
 /** @param {string[]} roles */
@@ -156,6 +188,20 @@ describe('documentación Swagger', () => {
       );
 
     expect(diferencias).toEqual([]);
+  });
+
+  it('cada ruta documenta exactamente el módulo del plan que necesita', () => {
+    // La lectura de los módulos funciona: uno de todo el router, uno de una sola ruta y una
+    // ruta del mismo router que no lo exige.
+    expect(modulosDeExpress().get('get /inventario')).toBe('inventario');
+    expect(modulosDeExpress().get('post /domiciliarios')).toBe('domicilios');
+    expect(modulosDeExpress().has('get /domiciliarios')).toBe(false);
+
+    const enSwagger = operacionesDocumentadas()
+      .filter(([, operacion]) => operacion['x-modulo'])
+      .map(([clave, operacion]) => [clave, operacion['x-modulo']]);
+
+    expect(Object.fromEntries(enSwagger)).toEqual(Object.fromEntries(modulosDeExpress()));
   });
 
   it('el administrador de Zenda puede todo lo que puede el dueño', () => {

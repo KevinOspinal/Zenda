@@ -150,7 +150,7 @@ describe('catálogo de planes', () => {
   let negocio;
 
   beforeAll(async () => {
-    negocio = await crearNegocioDePrueba('970000001');
+    negocio = await crearNegocioDePrueba('970000001', { plan: 'restaurante' });
     // Un plan archivado de una prueba anterior se vuelve a crear (la tabla planes no se vacía).
     await prisma.plan.deleteMany({ where: { clave: { startsWith: 'prueba_' } } });
     await prisma.plan.create({
@@ -227,8 +227,8 @@ describe('plan personalizado de un negocio', () => {
   }
 
   beforeAll(async () => {
-    negocio = await crearNegocioDePrueba('970000002');
-    otroNegocio = await crearNegocioDePrueba('970000003');
+    negocio = await crearNegocioDePrueba('970000002', { plan: 'restaurante' });
+    otroNegocio = await crearNegocioDePrueba('970000003', { plan: 'restaurante' });
   });
 
   it('los interruptores dejan al negocio con exactamente esos módulos, y lo ve toda la app', async () => {

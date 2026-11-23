@@ -89,7 +89,7 @@ beforeAll(async () => {
   const direccion = /** @type {import('node:net').AddressInfo} */ (servidorHttp.address());
   url = `http://localhost:${direccion.port}`;
 
-  negocio = await crearNegocioDePrueba('760000001');
+  negocio = await crearNegocioDePrueba('760000001', { plan: 'restaurante' });
   otroNegocio = await crearNegocioDePrueba('760000002');
 
   await conNegocio(negocio.tenantId, async (tx) => {
@@ -358,6 +358,51 @@ describe('eventos del ciclo de una venta', () => {
   });
 
   it('un dispositivo de otro negocio no recibió ningún evento', () => {
+    expect(eventosAjenos).toEqual([]);
+  });
+});
+
+describe('cambios del plan', () => {
+  /** @type {SocketCliente} */
+  let mesero;
+  /** Eventos que recibe un dispositivo del otro negocio: debe quedar vacío. */
+  /** @type {string[]} */
+  const eventosAjenos = [];
+
+  beforeAll(async () => {
+    mesero = await conectar({ auth: { token: tokenDe(negocio.encabezados.mesero) } });
+    const ajeno = await conectar({ auth: { token: tokenDe(otroNegocio.encabezados.dueno) } });
+    ajeno.onAny((evento) => eventosAjenos.push(evento));
+  });
+
+  it('Zenda ajusta el plan y los dispositivos del negocio se enteran al instante', async () => {
+    const evento = esperarEvento(mesero, EVENTOS.NEGOCIO_PLAN);
+    await llamar('patch', '/negocios/actual/suscripcion', 'administrador_zenda', {
+      modulos: ['inventario'],
+      maxUsuarios: 6,
+    });
+
+    const datos = await evento;
+    expect(datos.modulos).toEqual(['inventario']);
+    expect(datos.maxUsuarios).toBe(6);
+    expect(datos.suscripcion).toMatchObject({ plan: 'restaurante', enPrueba: true });
+  });
+
+  it('registrar un pago también avisa, con el plan pagado', async () => {
+    const evento = esperarEvento(mesero, EVENTOS.NEGOCIO_PLAN);
+    await llamar('post', '/negocios/actual/suscripcion/pagos', 'administrador_zenda', {
+      plan: 'pro',
+      cicloPago: 'mensual',
+    });
+
+    const datos = await evento;
+    // Pro trae auditoría e historial de caja; lo que se había quitado sigue quitado.
+    expect(datos.modulos).toEqual(['inventario', 'auditoria', 'historial_caja']);
+    expect(datos.maxUsuarios).toBeNull();
+    expect(datos.suscripcion).toMatchObject({ plan: 'pro', enPrueba: false, estado: 'al_dia' });
+  });
+
+  it('un dispositivo de otro negocio no se entera', () => {
     expect(eventosAjenos).toEqual([]);
   });
 });

@@ -2,9 +2,11 @@
 // Rutas de los clientes. Los gestionan quienes facturan: cajero, administrador, dueño y
 // administrador de Zenda.
 // El mesero no accede: no necesita ver datos personales (Ley 1581 de 2012).
+// Solo si el plan del negocio trae el módulo de clientes.
 import { Router } from 'express';
 import { esquemaParamsId } from '../../lib/esquemas.js';
 import { autenticar, permitirRoles } from '../../middlewares/auth.js';
+import { exigirModulo } from '../../middlewares/modulos.js';
 import { validar } from '../../middlewares/validar.js';
 import * as controlador from './clientes.controller.js';
 import {
@@ -17,6 +19,7 @@ export const rutasClientes = Router();
 rutasClientes.use(
   autenticar,
   permitirRoles('administrador_zenda', 'dueno', 'administrador', 'cajero'),
+  exigirModulo('clientes'),
 );
 
 rutasClientes.get('/', validar({ query: esquemaFiltrosClientes }), controlador.listarClientes);

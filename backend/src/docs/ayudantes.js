@@ -4,9 +4,11 @@
 // Los cuerpos y parámetros se generan desde los MISMOS esquemas Zod que validan las
 // peticiones: si cambia una validación, la documentación cambia sola.
 import { z } from 'zod';
+import { MODULOS_OPCIONALES } from '../config/modulos.js';
 import { ROLES } from '../config/roles.js';
 
 /** @typedef {import('../config/roles.js').Rol} Rol */
+/** @typedef {import('../config/modulos.js').ClaveModulo} ClaveModulo */
 /** @typedef {Record<string, any>} Objeto */
 
 /** Nombre legible de cada rol. */
@@ -113,6 +115,8 @@ export function respuesta(descripcion, ejemplo) {
  * @param {string} op.resumen Una línea: aparece junto a la ruta.
  * @param {string} op.descripcion Explicación completa en Markdown.
  * @param {Rol[] | null} op.roles Quién puede usarlo; null si es público (no requiere token).
+ * @param {ClaveModulo} [op.modulo] Módulo del plan que necesita la ruta (exigirModulo): sin él,
+ *   responde 403 MODULO_NO_INCLUIDO.
  * @param {Objeto[]} [op.parametros]
  * @param {Objeto} [op.cuerpo]
  * @param {Record<string, Objeto>} op.respuestas Respuestas exitosas por código.
@@ -123,17 +127,19 @@ export function operacion(op) {
   const publica = op.roles === null;
   const errores = /** @type {string[]} */ ([...(op.errores ?? [])]);
   if (!publica) errores.unshift('401');
-  if (!publica && op.roles && op.roles.length < TODOS.length && !errores.includes('403')) {
-    errores.push('403');
-  }
+  const puedeNegarse = (op.roles && op.roles.length < TODOS.length) || op.modulo;
+  if (!publica && puedeNegarse && !errores.includes('403')) errores.push('403');
 
   return {
     tags: [op.etiqueta],
     summary: op.resumen,
-    description: `${textoRoles(op.roles)}\n\n${op.descripcion.trim()}`,
-    // Los roles también van legibles por máquina: la prueba de la documentación los compara
-    // con los de cada ruta (permitirRoles).
+    description: [textoRoles(op.roles), textoModulo(op.modulo), op.descripcion.trim()]
+      .filter(Boolean)
+      .join('\n\n'),
+    // Los roles y el módulo también van legibles por máquina: la prueba de la documentación
+    // los compara con los de cada ruta (permitirRoles y exigirModulo).
     'x-roles': op.roles,
+    ...(op.modulo ? { 'x-modulo': op.modulo } : {}),
     // Un arreglo vacío anula la autenticación global: el endpoint es público.
     ...(publica ? { security: [] } : {}),
     ...(op.parametros?.length ? { parameters: op.parametros } : {}),
@@ -154,6 +160,17 @@ function textoRoles(roles) {
   if (roles === null) return '🔓 **Público**: no requiere token.';
   if (roles.length === TODOS.length) return '🔐 **Quién puede usarlo:** todos los roles.';
   return `🔐 **Quién puede usarlo:** ${roles.map((rol) => NOMBRES_ROL[rol]).join(', ')}.`;
+}
+
+/**
+ * @param {ClaveModulo} [modulo]
+ */
+function textoModulo(modulo) {
+  if (!modulo) return '';
+  return (
+    `🧩 **Módulo:** ${MODULOS_OPCIONALES[modulo].nombre}. Si el plan del negocio no lo trae, ` +
+    'responde 403 `MODULO_NO_INCLUIDO`.'
+  );
 }
 
 /**

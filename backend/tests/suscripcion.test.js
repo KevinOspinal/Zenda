@@ -151,7 +151,7 @@ describe('la suscripción en el API', () => {
   let negocio;
 
   beforeAll(async () => {
-    negocio = await crearNegocioDePrueba('960000001');
+    negocio = await crearNegocioDePrueba('960000001', { plan: 'restaurante' });
   });
 
   it('un negocio nuevo prueba el plan Restaurante 1 mes desde hoy (hora de Colombia)', async () => {
@@ -365,7 +365,7 @@ describe('el administrador de Zenda maneja la suscripción', () => {
   }
 
   beforeAll(async () => {
-    negocio = await crearNegocioDePrueba('960000003');
+    negocio = await crearNegocioDePrueba('960000003', { plan: 'restaurante' });
   });
 
   it('registra el pago en la prueba: el mes pagado empieza cuando termina la prueba', async () => {

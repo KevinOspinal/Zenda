@@ -10,6 +10,7 @@ import { hashearContrasena } from '../../lib/contrasenas.js';
 import { AppError } from '../../lib/errors.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { revocarSesionesDeUsuario } from '../auth/auth.service.js';
+import { cuentaParaElLimite, exigirCupoDeUsuarios } from './limiteDeUsuarios.js';
 
 /** @typedef {import('../../lib/tokens.js').DatosSesion} DatosSesion */
 /** @typedef {'dueno' | 'administrador' | 'cajero' | 'mesero' | 'cocina'} RolAsignable */
@@ -64,7 +65,8 @@ export async function obtenerUsuario(sesion, id) {
 }
 
 /**
- * Crea un empleado. Si el correo ya existe en el negocio, responde 409.
+ * Crea un empleado. Si el correo ya existe en el negocio, responde 409; si el plan ya llegó a
+ * su límite de usuarios (ver limiteDeUsuarios.js), 422.
  * @param {DatosSesion} sesion
  * @param {{ nombre: string, email: string, rol: RolAsignable, contrasena: string }} datos
  */
@@ -73,6 +75,12 @@ export async function crearUsuario(sesion, { contrasena, ...datos }) {
   const passwordHash = await hashearContrasena(contrasena);
 
   const usuario = await conNegocio(sesion.tenantId, async (tx) => {
+    // 1. El plan debe tener cupo para uno más (la cocina no cuenta).
+    if (cuentaParaElLimite({ rol: datos.rol, activo: true })) {
+      await exigirCupoDeUsuarios(tx, sesion.tenantId);
+    }
+
+    // 2. Crearlo y dejarlo en la auditoría.
     const creado = await tx.usuario.create({
       data: { ...datos, tenantId: sesion.tenantId, passwordHash },
       select: CAMPOS_PUBLICOS,
@@ -98,6 +106,8 @@ export async function crearUsuario(sesion, { contrasena, ...datos }) {
  *   app: así nadie deja al negocio sin quien lo atiende.
  * - Al único dueño activo tampoco: el negocio quedaría sin dueño. Para reemplazarlo, primero
  *   se crea el nuevo.
+ * - Reactivarlo o pasarlo a un rol que cuenta para el límite de usuarios del plan necesita
+ *   cupo (ver limiteDeUsuarios.js).
  *
  * @param {DatosSesion} sesion
  * @param {string} id
@@ -142,19 +152,28 @@ export async function actualizarUsuario(sesion, id, datos) {
       );
     }
 
-    // 4. Guardar los cambios.
+    // 4. Si pasa a contar para el límite del plan (se reactiva, o pasa de cocina a otro rol),
+    //    el plan debe tener cupo.
+    const contaba = cuentaParaElLimite(actual);
+    const contara = cuentaParaElLimite({
+      rol: datos.rol ?? actual.rol,
+      activo: datos.activo ?? actual.activo,
+    });
+    if (contara && !contaba) await exigirCupoDeUsuarios(tx, sesion.tenantId);
+
+    // 5. Guardar los cambios.
     const actualizado = await tx.usuario.update({
       where: { id },
       data: datos,
       select: CAMPOS_PUBLICOS,
     });
 
-    // 5. Cerrar sus sesiones si perdió acceso o cambiaron sus permisos.
+    // 6. Cerrar sus sesiones si perdió acceso o cambiaron sus permisos.
     if (cambiaRol || datos.activo === false) {
       await revocarSesionesDeUsuario(tx, id);
     }
 
-    // 6. Auditoría con lo que cambió (antes y después).
+    // 7. Auditoría con lo que cambió (antes y después).
     /** @type {Record<string, { antes: unknown, despues: unknown }>} */
     const cambios = {};
     for (const campo of /** @type {const} */ (['nombre', 'rol', 'activo'])) {

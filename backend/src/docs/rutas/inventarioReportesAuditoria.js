@@ -44,6 +44,7 @@ export const documentacionInventarioReportesAuditoria = {
       etiqueta: 'Inventario',
       resumen: 'Ver el stock de los productos',
       roles: [...VEN_INVENTARIO],
+      modulo: 'inventario',
       descripcion: `
 Los productos que **controlan inventario** (por ejemplo, bebidas embotelladas) con su stock.
 Los que están en **negativo aparecen primero**: se vendieron sin existencias registradas
@@ -61,6 +62,7 @@ y conviene corregirlos con una compra o un ajuste.`,
       etiqueta: 'Inventario',
       resumen: 'Historial de movimientos de un producto',
       roles: [...VEN_INVENTARIO],
+      modulo: 'inventario',
       descripcion: `
 Los últimos 100 movimientos, del más reciente al más antiguo. **El stock siempre es
 la suma de sus movimientos.**
@@ -104,6 +106,7 @@ la suma de sus movimientos.**
       etiqueta: 'Inventario',
       resumen: 'Registrar una compra o un ajuste',
       roles: [...MUEVEN_INVENTARIO],
+      modulo: 'inventario',
       descripcion: `
 - **Compra** (\`tipo: "compra"\`): entrada de mercancía. Cantidad **positiva**.
 - **Ajuste** (\`tipo: "ajuste"\`): corrección por conteo físico, rotura o pérdida. Cantidad
@@ -151,6 +154,7 @@ El producto debe controlar inventario (si no, 422 \`PRODUCTO_SIN_INVENTARIO\`).`
       etiqueta: 'Reportes',
       resumen: 'Resumen de ventas del periodo',
       roles: [...VEN_REPORTES],
+      modulo: 'reportes',
       descripcion: `
 Totales del periodo y su distribución en el tiempo.
 
@@ -207,6 +211,7 @@ ${REGLAS_REPORTES}`,
       etiqueta: 'Reportes',
       resumen: 'Ranking de productos vendidos',
       roles: [...VEN_REPORTES],
+      modulo: 'reportes',
       descripcion: `
 Los productos del que **más vendió al que menos**, con la cantidad, el total y su
 **participación** (porcentaje del total). El total usa el precio con que se vendió cada
@@ -247,6 +252,7 @@ ${REGLAS_REPORTES}`,
       etiqueta: 'Reportes',
       resumen: 'Adiciones y opciones vendidas',
       roles: [...VEN_REPORTES],
+      modulo: 'reportes',
       descripcion: `
 Las opciones que se eligieron en los platos vendidos (adiciones, término, lo que se quitó...):
 cuántas veces (\`cantidad\`, las unidades de sus platos) y cuánto dinero extra dejaron
@@ -277,6 +283,7 @@ ${REGLAS_REPORTES}`,
       etiqueta: 'Reportes',
       resumen: 'Ventas por método de pago',
       roles: [...VEN_REPORTES],
+      modulo: 'reportes',
       descripcion: `
 Lo cobrado con cada método. Siempre trae los **4 métodos**, aunque alguno esté en cero.
 
@@ -308,6 +315,7 @@ ${REGLAS_REPORTES}`,
       etiqueta: 'Auditoría',
       resumen: 'Consultar las acciones sensibles',
       roles: ['administrador_zenda', 'dueno'],
+      modulo: 'auditoria',
       descripcion: `
 Quién hizo cada acción sensible y cuándo. Los registros **nunca se editan ni se borran**.
 

@@ -3,6 +3,9 @@
 // el inventario, y cuándo. Solo la ven el dueño y el administrador de Zenda. Los registros
 // nunca se editan ni se borran.
 //
+// Consultarla requiere el módulo de auditoría en el plan del negocio. Se registra siempre,
+// lo traiga o no: si el negocio lo enciende después, encuentra lo que pasó antes.
+//
 // Módulo pequeño: la ruta, la validación y la consulta están juntas en este archivo.
 import { Router } from 'express';
 import { z } from 'zod';
@@ -10,6 +13,7 @@ import { ACCIONES } from '../../lib/auditoria.js';
 import { inicioDelDia, rangoDeDias } from '../../lib/fechas.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { autenticar, obtenerSesion, permitirRoles } from '../../middlewares/auth.js';
+import { exigirModulo } from '../../middlewares/modulos.js';
 import { validar } from '../../middlewares/validar.js';
 
 /** GET /auditoria?accion=anular_venta&desde=2026-10-01&hasta=2026-10-31 */
@@ -21,7 +25,11 @@ export const esquemaFiltrosAuditoria = z.object({
 });
 
 export const rutasAuditoria = Router();
-rutasAuditoria.use(autenticar, permitirRoles('administrador_zenda', 'dueno'));
+rutasAuditoria.use(
+  autenticar,
+  permitirRoles('administrador_zenda', 'dueno'),
+  exigirModulo('auditoria'),
+);
 
 rutasAuditoria.get('/', validar({ query: esquemaFiltrosAuditoria }), async (_req, res) => {
   const { accion, desde, hasta } = res.locals.entrada.query;

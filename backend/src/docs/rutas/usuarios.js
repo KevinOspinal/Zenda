@@ -76,7 +76,13 @@ de inicio de sesión (se desbloquea solo en 15 minutos o restableciendo su contr
 Crea un empleado (o el dueño) con su rol y una contraseña inicial. Entrégale la contraseña de forma
 segura y pídele que la cambie con \`POST /auth/cambiar-contrasena\`.
 
-Si el correo ya existe en el negocio, responde 409. Queda en la **auditoría**.`,
+Si el correo ya existe en el negocio, responde 409. Queda en la **auditoría**.
+
+**Límite de usuarios del plan:** cuentan los activos con rol dueño, administrador, cajero o
+mesero; la cocina, los domiciliarios y la cuenta de Zenda no cuentan. Si el negocio ya llegó a
+su límite (\`maxUsuarios\` en \`GET /auth/yo\`), responde 422 \`LIMITE_DE_USUARIOS\`. Un
+negocio que ya tiene más usuarios que su límite (por ejemplo, porque bajó de plan) los conserva,
+pero no puede sumar otro hasta quedar por debajo.`,
       cuerpo: cuerpo(esquemaCrearUsuario, {
         ejemplo: {
           nombre: 'Sofía Martínez',
@@ -87,7 +93,7 @@ Si el correo ya existe en el negocio, responde 409. Queda en la **auditoría**.`
         descripciones: DESCRIPCIONES,
       }),
       respuestas: { 201: respuesta('Empleado creado.', EMPLEADO) },
-      errores: ['400', '409'],
+      errores: ['400', '409', '422'],
     }),
   },
 
@@ -115,6 +121,8 @@ Envía solo lo que cambia.
   \`CUENTA_ZENDA_PROTEGIDA\`).
 - Al **único dueño activo** tampoco: el negocio quedaría sin dueño (422
   \`DUENO_PROTEGIDO\`). Para reemplazarlo, primero se crea el nuevo.
+- **Reactivar** o pasar de cocina a un rol que cuenta para el límite de usuarios del plan
+  necesita cupo (si no, 422 \`LIMITE_DE_USUARIOS\`; ver \`POST /usuarios\`).
 - Los cambios quedan en la **auditoría** con el valor anterior y el nuevo.`,
       parametros: idEmpleado,
       cuerpo: cuerpo(esquemaActualizarUsuario, {

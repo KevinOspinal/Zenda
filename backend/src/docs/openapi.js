@@ -113,7 +113,7 @@ Todos los errores tienen el mismo formato:
 |---|---|---|
 | **400** | Datos inválidos (\`VALIDATION_ERROR\`) | Revisa el mensaje: dice qué campo falla |
 | **401** | Sin token, token inválido o vencido | Inicia sesión o renueva el token |
-| **403** | Tu rol no puede hacer esto (\`SIN_PERMISO\`) | Usa un usuario con el rol indicado |
+| **403** | Tu rol no puede hacer esto (\`SIN_PERMISO\`) o el plan del negocio no trae ese módulo (\`MODULO_NO_INCLUIDO\`) | Usa un usuario con el rol indicado, o activa el módulo en el plan |
 | **404** | No existe (o es de otro negocio) | Revisa el id |
 | **409** | Conflicto con el estado actual | Ej.: mesa ocupada, caja cerrada, pedido ya cobrado |
 | **422** | Una regla de negocio lo impide | Ej.: los pagos no suman el total |
@@ -169,6 +169,7 @@ personales de clientes, montos de caja ni arqueos.
 | \`pedido:anulado\` | Se anula | id, estado, mesa, total |
 | \`mesa:estado\` | Una mesa se ocupa o se libera | mesaId, nombre, estado |
 | \`caja:abierta\` · \`caja:cerrada\` | Se abre o se cierra la caja | turnoId y la hora |
+| \`negocio:plan\` | Zenda registró un pago o cambió el plan del negocio | \`suscripcion\`, \`modulos\` y \`maxUsuarios\`, como en \`GET /auth/yo\` |
 | \`sesion:expirada\` | Venció el token (luego se desconecta) | Renueva el token y vuelve a conectar |
 
 Si la conexión se rechaza, el error \`connect_error\` trae \`NO_AUTENTICADO\`,
@@ -211,9 +212,13 @@ const ERRORES = {
     vencido: ['TOKEN_EXPIRADO', 'La sesión expiró'],
     invalido: ['TOKEN_INVALIDO', 'Token de acceso inválido'],
   }),
-  Error403: error('Tu rol no tiene permiso para esta acción.', {
-    sinPermiso: ['SIN_PERMISO', 'No tiene permiso para esta acción'],
-  }),
+  Error403: error(
+    'Tu rol no tiene permiso para esta acción, o el plan del negocio no trae ese módulo.',
+    {
+      sinPermiso: ['SIN_PERMISO', 'No tiene permiso para esta acción'],
+      moduloNoIncluido: ['MODULO_NO_INCLUIDO', 'Inventario no viene en el plan de este negocio'],
+    },
+  ),
   Error404: error('No existe, o pertenece a otro negocio.', {
     noEncontrado: ['NO_ENCONTRADO', 'El registro no existe'],
     mesa: ['MESA_NO_ENCONTRADA', 'La mesa no existe'],
@@ -236,6 +241,10 @@ const ERRORES = {
       'La propina (280000.00) no puede ser mayor que el total del pedido (28000.00)',
     ],
     productoInactivo: ['PRODUCTO_INACTIVO', '"Agua" no está disponible en el menú'],
+    limiteUsuarios: [
+      'LIMITE_DE_USUARIOS',
+      'El plan del negocio permite 3 usuarios activos (sin contar cocina ni domiciliarios). Desactive uno o amplíe el plan',
+    ],
     impuesto: [
       'IMPUESTO_NO_PERMITIDO',
       'Un negocio con régimen "responsable_inc" no puede cobrar "iva"',
