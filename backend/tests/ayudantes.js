@@ -2,7 +2,8 @@
 // Funciones de apoyo para las pruebas: crean negocios con usuarios y entregan sus tokens.
 import { prisma } from '../src/lib/db.js';
 import { conNegocio } from '../src/lib/negocio.js';
-import { firmarTokenAcceso } from '../src/lib/tokens.js';
+import { hashearContrasena } from '../src/lib/contrasenas.js';
+import { firmarTokenAcceso, firmarTokenConsola } from '../src/lib/tokens.js';
 
 /** @typedef {'administrador_zenda' | 'dueno' | 'administrador' | 'cajero' | 'mesero' | 'cocina'} Rol */
 
@@ -59,5 +60,23 @@ export async function crearNegocioDePrueba(nit, { regimenImpuesto, plan = 'pro' 
     tenantId: negocio.id,
     encabezados: /** @type {Record<Rol, string>} */ (encabezados),
     usuarios: /** @type {Record<Rol, string>} */ (usuarios),
+  };
+}
+
+/**
+ * Crea una cuenta de Zenda para la consola y firma su token de acceso (sin pasar por el
+ * ingreso, para que las pruebas sean rápidas).
+ * @param {string} email Único en la base de pruebas.
+ * @param {{ contrasena?: string, activa?: boolean }} [opciones] Con contraseña, puede ingresar.
+ * @returns {Promise<{ cuentaId: string, encabezado: string }>}
+ */
+export async function crearCuentaZendaDePrueba(email, { contrasena, activa = true } = {}) {
+  const passwordHash = contrasena ? await hashearContrasena(contrasena) : 'sin-contrasena';
+  const cuenta = await prisma.cuentaZenda.create({
+    data: { nombre: `Zenda ${email}`, email, passwordHash, activa },
+  });
+  return {
+    cuentaId: cuenta.id,
+    encabezado: `Bearer ${firmarTokenConsola({ cuentaId: cuenta.id })}`,
   };
 }

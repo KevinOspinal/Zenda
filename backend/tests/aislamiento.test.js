@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../src/lib/db.js';
 import { conNegocio } from '../src/lib/negocio.js';
+import { crearCuentaZendaDePrueba } from './ayudantes.js';
 
 /** @type {{ id: string }} */
 let negocioA;
@@ -130,6 +131,22 @@ describe('configuración de seguridad de la base', () => {
     const borrar = conNegocio(negocioA.id, (tx) =>
       tx.auditoria.delete({ where: { id: registro.id } }),
     );
+
+    await expect(editar).rejects.toThrow(/permission denied/);
+    await expect(borrar).rejects.toThrow(/permission denied/);
+  });
+
+  it('el historial de la consola de Zenda solo admite inserciones', async () => {
+    const { cuentaId } = await crearCuentaZendaDePrueba('historial@zenda.test');
+    const registro = await prisma.historialZenda.create({
+      data: { cuentaId, accion: 'prueba', entidad: 'planes', entidadId: 'esencial' },
+    });
+
+    const editar = prisma.historialZenda.update({
+      where: { id: registro.id },
+      data: { accion: 'alterada' },
+    });
+    const borrar = prisma.historialZenda.delete({ where: { id: registro.id } });
 
     await expect(editar).rejects.toThrow(/permission denied/);
     await expect(borrar).rejects.toThrow(/permission denied/);

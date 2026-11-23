@@ -39,6 +39,15 @@ const envSchema = z.object({
   // abierto en desarrollo y cerrado en producción hasta tener un proceso de alta formal.
   REGISTRO_HABILITADO: z.stringbool().optional(),
 
+  // Consola de Zenda (rutas /plataforma): maneja los planes y la suscripción de todos los
+  // negocios. Si no se indica, está encendida en desarrollo y en pruebas, y apagada en
+  // producción hasta que el ingreso tenga verificación en dos pasos. Apagada, sus rutas
+  // responden 404 como si no existieran.
+  CONSOLA_HABILITADA: z.stringbool().optional(),
+  // Cuánto dura una sesión de la consola desde que se ingresa. Renovar el token no la alarga:
+  // al cumplirse, hay que volver a ingresar.
+  CONSOLA_SESION_HORAS: z.coerce.number().int().min(1).max(72).default(12),
+
   // Límite de peticiones por IP en los endpoints públicos sensibles. Frenan a quien prueba
   // muchas contraseñas o crea negocios en masa. Al pasarse, el API responde 429.
   LIMITE_LOGIN_POR_MINUTO: z.coerce.number().int().min(1).default(10),

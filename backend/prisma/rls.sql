@@ -61,19 +61,20 @@ BEGIN
   END LOOP;
 END $$;
 
--- 3. La auditoría solo admite inserciones: nadie distinto al dueño puede editarla ni borrarla.
+-- 3. La auditoría de los negocios y el historial de la consola de Zenda solo admiten
+--    inserciones: nadie distinto al dueño de las tablas puede editarlos ni borrarlos.
 DO $$
 DECLARE
-  rol text;
+  registro record;
 BEGIN
-  FOR rol IN
-    SELECT DISTINCT grantee
+  FOR registro IN
+    SELECT DISTINCT table_name AS tabla, grantee AS rol
     FROM information_schema.role_table_grants
     WHERE table_schema = 'public'
-      AND table_name = 'auditoria'
+      AND table_name IN ('auditoria', 'historial_zenda')
       AND privilege_type IN ('UPDATE', 'DELETE', 'TRUNCATE')
       AND grantee <> current_user
   LOOP
-    EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON auditoria FROM %I', rol);
+    EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON %I FROM %I', registro.tabla, registro.rol);
   END LOOP;
 END $$;

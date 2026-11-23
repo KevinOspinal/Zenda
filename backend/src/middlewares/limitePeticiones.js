@@ -72,3 +72,17 @@ export const limiteRegistro = crearLimitador({
   maximo: env.LIMITE_REGISTRO_POR_HORA,
   ventanaMs: UNA_HORA,
 });
+
+/** POST /plataforma/auth/login: la consola maneja todos los negocios; su contador va aparte. */
+export const limiteLoginConsola = crearLimitador({
+  nombre: 'login-consola',
+  maximo: env.LIMITE_LOGIN_POR_MINUTO,
+  ventanaMs: UN_MINUTO,
+});
+
+/** POST /plataforma/auth/refresh */
+export const limiteRefreshConsola = crearLimitador({
+  nombre: 'refresh-consola',
+  maximo: env.LIMITE_REFRESH_POR_MINUTO,
+  ventanaMs: UN_MINUTO,
+});

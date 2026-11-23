@@ -32,6 +32,7 @@ export default function prepararBaseDePruebas() {
   // 2. Aplicar Row-Level Security.
   ejecutarPrisma(['db', 'execute', '--file', 'prisma/rls.sql']);
 
-  // 3. Empezar siempre con la base vacía. CASCADE borra también las tablas que dependen de tenants.
-  ejecutarPrisma(['db', 'execute', '--stdin'], 'TRUNCATE tenants CASCADE;');
+  // 3. Empezar siempre con la base vacía. CASCADE borra también las tablas que dependen de
+  //    tenants y de las cuentas de Zenda (sus sesiones y el historial de la consola).
+  ejecutarPrisma(['db', 'execute', '--stdin'], 'TRUNCATE tenants, cuentas_zenda CASCADE;');
 }

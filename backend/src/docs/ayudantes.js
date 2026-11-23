@@ -144,12 +144,61 @@ export function operacion(op) {
     ...(publica ? { security: [] } : {}),
     ...(op.parametros?.length ? { parameters: op.parametros } : {}),
     ...(op.cuerpo ? { requestBody: op.cuerpo } : {}),
-    responses: {
-      ...op.respuestas,
-      ...Object.fromEntries(
-        errores.sort().map((codigo) => [codigo, { $ref: `#/components/responses/Error${codigo}` }]),
-      ),
-    },
+    responses: conErrores(op.respuestas, errores),
+  };
+}
+
+/**
+ * Arma una operación de la consola de Zenda (rutas /plataforma). La usan las cuentas de Zenda
+ * con la sesión de la consola (`sesionConsola`); un token de un negocio no sirve. Las rutas
+ * de ingreso son públicas.
+ *
+ * @param {object} op
+ * @param {string} op.etiqueta Grupo en Swagger (Consola · Negocios...).
+ * @param {string} op.resumen
+ * @param {string} op.descripcion
+ * @param {boolean} [op.publica] Sin token (ingresar, renovar y cerrar sesión).
+ * @param {Objeto[]} [op.parametros]
+ * @param {Objeto} [op.cuerpo]
+ * @param {Record<string, Objeto>} op.respuestas
+ * @param {('400' | '404' | '409' | '422' | '423' | '429')[]} [op.errores] Además del 401, que
+ *   se agrega solo en las rutas protegidas.
+ */
+export function operacionDeConsola(op) {
+  const errores = /** @type {string[]} */ ([...(op.errores ?? [])]);
+  if (!op.publica) errores.unshift('401');
+  const quien = op.publica
+    ? '🔓 **Público**: no requiere token.'
+    : '🛡️ **Quién puede usarlo:** las cuentas de Zenda, con la sesión de la consola ' +
+      '(`POST /plataforma/auth/login`). Un token de un negocio no sirve.';
+
+  return {
+    tags: [op.etiqueta],
+    summary: op.resumen,
+    description: `${quien}\n\n${op.descripcion.trim()}`,
+    // Legible por máquina: la prueba de la documentación revisa que coincida con las rutas que
+    // usan autenticarConsola.
+    'x-consola': true,
+    security: op.publica ? [] : [{ sesionConsola: [] }],
+    ...(op.parametros?.length ? { parameters: op.parametros } : {}),
+    ...(op.cuerpo ? { requestBody: op.cuerpo } : {}),
+    responses: conErrores(op.respuestas, errores),
+  };
+}
+
+/**
+ * Las respuestas exitosas más las de error, que apuntan a las comunes (components.responses).
+ * @param {Record<string, Objeto>} respuestas
+ * @param {string[]} errores
+ */
+function conErrores(respuestas, errores) {
+  return {
+    ...respuestas,
+    ...Object.fromEntries(
+      [...errores]
+        .sort()
+        .map((codigo) => [codigo, { $ref: `#/components/responses/Error${codigo}` }]),
+    ),
   };
 }
 

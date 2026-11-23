@@ -193,6 +193,76 @@ model Plan {
   @@map("planes")
 }
 
+// ───────────────────────────── Consola de Zenda ─────────────────────────────
+// Tablas de Zenda, no de un negocio: no llevan tenant_id ni RLS (como tenants y planes). Lo
+// que la consola hace dentro de un negocio pasa por RLS igual que la app (src/lib/negocio.js).
+
+/// Cuenta del equipo de Zenda para la consola. Va aparte de los usuarios de los negocios: una
+/// sesión de un negocio nunca abre la consola, ni al revés. Ninguna ruta del API las crea: se
+/// crean con scripts/crear-cuenta-zenda.js.
+model CuentaZenda {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre           String    @db.VarChar(120)
+  // En minúsculas; único en toda la consola.
+  email            String    @unique @db.VarChar(254)
+  passwordHash     String    @map("password_hash")
+  // Una cuenta desactivada no ingresa y su sesión abierta deja de servir en la siguiente
+  // petición (la consola revisa la cuenta en cada una).
+  activa           Boolean   @default(true)
+  // Para el bloqueo temporal tras varios intentos fallidos de inicio de sesión.
+  intentosFallidos Int       @default(0) @map("intentos_fallidos")
+  bloqueadaHasta   DateTime? @map("bloqueada_hasta") @db.Timestamptz(6)
+  ultimoIngreso    DateTime? @map("ultimo_ingreso") @db.Timestamptz(6)
+  creadoEn         DateTime  @default(now()) @map("creado_en") @db.Timestamptz(6)
+
+  sesiones  SesionZenda[]
+  historial HistorialZenda[]
+  auditoria Auditoria[]
+
+  @@map("cuentas_zenda")
+}
+
+/// Sesión de la consola: guarda el hash del refresh token para poder revocarlo. A diferencia de
+/// las de los negocios, dura un tiempo fijo desde el ingreso (CONSOLA_SESION_HORAS): renovar
+/// el token no la alarga.
+model SesionZenda {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cuentaId   String    @map("cuenta_id") @db.Uuid
+  // Nunca se guarda el token en claro, solo su hash.
+  tokenHash  String    @unique @map("token_hash")
+  expiraEn   DateTime  @map("expira_en") @db.Timestamptz(6)
+  revocadaEn DateTime? @map("revocada_en") @db.Timestamptz(6)
+  // true si se revocó porque se usó para renovar: si vuelve a llegar, probablemente lo robaron.
+  rotada     Boolean   @default(false)
+  creadoEn   DateTime  @default(now()) @map("creado_en") @db.Timestamptz(6)
+
+  cuenta CuentaZenda @relation(fields: [cuentaId], references: [id])
+
+  @@index([cuentaId])
+  @@map("sesiones_zenda")
+}
+
+/// Historial de la consola: qué hizo cada cuenta de Zenda (planes, negocios, pagos y ajustes).
+/// Solo admite inserciones (ver prisma/rls.sql). Lo que pasa dentro de un negocio queda además
+/// en la auditoría de ese negocio.
+model HistorialZenda {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  cuentaId  String   @map("cuenta_id") @db.Uuid
+  accion    String   @db.VarChar(60)
+  // Tabla afectada: "planes" o "tenants".
+  entidad   String   @db.VarChar(60)
+  // Id del registro afectado: la clave del plan o el id del negocio.
+  entidadId String?  @map("entidad_id") @db.VarChar(64)
+  detalle   Json?
+  fecha     DateTime @default(now()) @db.Timestamptz(6)
+
+  cuenta CuentaZenda @relation(fields: [cuentaId], references: [id])
+
+  @@index([fecha])
+  @@index([entidad, entidadId, fecha])
+  @@map("historial_zenda")
+}
+
 // ───────────────────────────── Negocios y usuarios ─────────────────────────────
 
 /// Cada restaurante o cafetería que usa el sistema. Es la única tabla sin tenant_id.
@@ -778,17 +848,20 @@ model CredencialProveedor {
 /// Registro de acciones sensibles (anular venta, cambiar precio, cerrar caja...).
 /// Solo admite inserciones: los permisos de UPDATE y DELETE se retiran en rls.sql.
 model Auditoria {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId  String   @map("tenant_id") @db.Uuid
-  usuarioId String?  @map("usuario_id") @db.Uuid
-  accion    String
-  entidad   String
-  entidadId String?  @map("entidad_id") @db.Uuid
-  detalle   Json?
-  fecha     DateTime @default(now()) @db.Timestamptz(6)
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String   @map("tenant_id") @db.Uuid
+  // Quién lo hizo: un usuario del negocio o una cuenta de Zenda desde la consola (nunca los dos).
+  usuarioId     String?  @map("usuario_id") @db.Uuid
+  cuentaZendaId String?  @map("cuenta_zenda_id") @db.Uuid
+  accion        String
+  entidad       String
+  entidadId     String?  @map("entidad_id") @db.Uuid
+  detalle       Json?
+  fecha         DateTime @default(now()) @db.Timestamptz(6)
 
-  tenant  Tenant   @relation(fields: [tenantId], references: [id])
-  usuario Usuario? @relation(fields: [usuarioId], references: [id])
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  usuario     Usuario?     @relation(fields: [usuarioId], references: [id])
+  cuentaZenda CuentaZenda? @relation(fields: [cuentaZendaId], references: [id])
 
   @@index([tenantId, fecha])
   @@map("auditoria")

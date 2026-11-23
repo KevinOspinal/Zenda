@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { ROLES } from '../src/config/roles.js';
 import { documentoOpenApi } from '../src/docs/openapi.js';
+import { autenticar } from '../src/middlewares/auth.js';
 import { MODULOS } from '../src/rutas.js';
 
 const app = createApp();
@@ -92,6 +93,36 @@ function modulosDeExpress() {
     }
   }
   return modulos;
+}
+
+/**
+ * Qué sesión pide cada ruta real: 'consola' (autenticarConsola), 'negocio' (autenticar) o
+ * 'ninguna' (pública). Un middleware del router (router.use) aplica a todas sus rutas.
+ * @returns {Map<string, 'consola' | 'negocio' | 'ninguna'>}
+ */
+function sesionesDeExpress() {
+  const sesiones = new Map();
+  for (const [prefijo, router] of MODULOS) {
+    /** @type {any[]} */
+    const delRouter = [];
+    for (const capa of /** @type {any[]} */ (router.stack)) {
+      if (!capa.route) {
+        delRouter.push(capa.handle);
+        continue;
+      }
+      const manejadores = [
+        ...delRouter,
+        ...capa.route.stack.map((/** @type {any} */ c) => c.handle),
+      ];
+      const sesion = manejadores.some((m) => m.sesionDeConsola)
+        ? 'consola'
+        : manejadores.includes(autenticar)
+          ? 'negocio'
+          : 'ninguna';
+      for (const clave of clavesDeLaRuta(prefijo, capa)) sesiones.set(clave, sesion);
+    }
+  }
+  return sesiones;
 }
 
 /** @param {string[]} roles */
@@ -202,6 +233,33 @@ describe('documentación Swagger', () => {
       .map(([clave, operacion]) => [clave, operacion['x-modulo']]);
 
     expect(Object.fromEntries(enSwagger)).toEqual(Object.fromEntries(modulosDeExpress()));
+  });
+
+  it('la consola de Zenda usa solo su sesión, y las rutas de los negocios nunca la usan', () => {
+    const sesiones = sesionesDeExpress();
+    // La lectura funciona: un caso de cada tipo.
+    expect(sesiones.get('get /plataforma/auth/yo')).toBe('consola');
+    expect(sesiones.get('post /plataforma/auth/login')).toBe('ninguna');
+    expect(sesiones.get('get /auth/yo')).toBe('negocio');
+
+    const documentadas = new Map(operacionesDocumentadas());
+    const problemas = [...sesiones].flatMap(([clave, sesion]) => {
+      const deLaConsola = clave.split(' ')[1].startsWith('/plataforma/');
+      const operacion = documentadas.get(clave);
+      const publicaEnSwagger = Array.isArray(operacion?.security) && !operacion.security.length;
+      if (deLaConsola && sesion === 'negocio') return [`${clave}: usa la sesión de un negocio`];
+      if (!deLaConsola && sesion === 'consola') return [`${clave}: usa la sesión de la consola`];
+      if (deLaConsola && operacion?.['x-consola'] !== true)
+        return [`${clave}: Swagger no la marca`];
+      if (deLaConsola && (sesion === 'ninguna') !== publicaEnSwagger) {
+        return [`${clave}: Swagger y la ruta no coinciden en si es pública`];
+      }
+      if (!deLaConsola && operacion?.['x-consola'])
+        return [`${clave}: Swagger la marca de consola`];
+      return [];
+    });
+
+    expect(problemas).toEqual([]);
   });
 
   it('el administrador de Zenda puede todo lo que puede el dueño', () => {

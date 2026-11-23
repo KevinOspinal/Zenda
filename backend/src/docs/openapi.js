@@ -7,6 +7,7 @@
 // - rutas/*.js: un archivo por módulo con sus endpoints.
 import { documentacionAuth } from './rutas/auth.js';
 import { documentacionCaja } from './rutas/caja.js';
+import { documentacionConsola } from './rutas/consola.js';
 import { documentacionDomiciliarios } from './rutas/domiciliarios.js';
 import { documentacionInventarioReportesAuditoria } from './rutas/inventarioReportesAuditoria.js';
 import { documentacionMenu } from './rutas/menu.js';
@@ -77,6 +78,21 @@ de tu archivo \`.env\`):
 | **Mesero** | Tomar pedidos, enviarlos a cocina y consultar menú y mesas. **No cobra** |
 
 Cada endpoint indica arriba **quién puede usarlo**. Si no tienes permiso, responde **403**.
+
+---
+
+## 🛡️ Consola de Zenda (\`/plataforma\`)
+
+Las rutas de los grupos **Consola** son del equipo de Zenda: ven y manejan el plan y la
+suscripción de **todos** los negocios. Usan **cuentas de Zenda** (no son usuarios de un negocio)
+con su propia sesión:
+
+1. Ingresa con \`POST /plataforma/auth/login\` (correo y contraseña, sin NIT).
+2. Pega el token en **Authorize → sesionConsola**.
+
+Un token de un negocio no abre la consola, ni uno de la consola abre las rutas de un negocio.
+La sesión dura 12 horas desde el ingreso. En producción la consola está apagada mientras no se
+encienda con \`CONSOLA_HABILITADA\`: apagada, sus rutas responden **404**.
 
 ---
 
@@ -321,6 +337,11 @@ export const documentoOpenApi = {
       name: 'Auditoría',
       description: 'Registro de acciones sensibles. Lo ven el dueño y el administrador de Zenda.',
     },
+    {
+      name: 'Consola · Ingreso',
+      description:
+        'Consola de Zenda: ingreso de las cuentas de Zenda, con su propia sesión (no la de un negocio).',
+    },
   ],
   paths: {
     ...documentacionNegocios,
@@ -335,6 +356,7 @@ export const documentoOpenApi = {
     ...documentacionRecibos,
     ...documentacionDomiciliarios,
     ...documentacionInventarioReportesAuditoria,
+    ...documentacionConsola,
   },
   components: {
     securitySchemes: {
@@ -344,6 +366,13 @@ export const documentoOpenApi = {
         bearerFormat: 'JWT',
         description:
           'Pega aquí el `tokenAcceso` que entrega `POST /auth/login` (sin la palabra "Bearer"). Dura 15 minutos.',
+      },
+      sesionConsola: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description:
+          'Solo para la consola de Zenda (/plataforma): pega el `tokenAcceso` que entrega `POST /plataforma/auth/login`. Dura 15 minutos.',
       },
     },
     schemas: {
