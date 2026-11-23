@@ -77,14 +77,39 @@ function convertirError(error) {
 }
 
 /**
- * Cliente del API con la sesión activa.
+ * Cliente del API con la sesión del negocio.
  * @example
  * const api = useApi();
  * const mesas = await api.get('/mesas');
  * await api.post('/pedidos', { mesaId, items });
  */
 export function useApi() {
-  const sesion = useSesionStore();
+  return crearCliente(useSesionStore());
+}
+
+/**
+ * Cliente del API con la sesión de la consola de Zenda (rutas /plataforma). Funciona igual que
+ * useApi, pero con su propia sesión: el token de un negocio no abre la consola.
+ * @example
+ * const negocios = await useApiConsola().get('/plataforma/negocios');
+ */
+export function useApiConsola() {
+  return crearCliente(useSesionConsolaStore());
+}
+
+/**
+ * Lo que el cliente necesita de una sesión (la del negocio o la de la consola).
+ * @typedef {object} SesionDelCliente
+ * @property {string | null} tokenAcceso
+ * @property {() => Promise<void>} renovar Renueva el token; varias llamadas a la vez comparten
+ *   una sola renovación.
+ */
+
+/**
+ * Cliente del API con una sesión.
+ * @param {SesionDelCliente} sesion
+ */
+function crearCliente(sesion) {
   const sonidos = useSonidos();
 
   /**

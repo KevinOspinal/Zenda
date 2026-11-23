@@ -6,13 +6,26 @@
 import { es } from '@nuxt/ui/locale';
 
 const sesion = useSesionStore();
+const consola = useSesionConsolaStore();
+const ruta = useRoute();
 
 // Si la sesión termina (el usuario salió, venció o se cerró desde otro dispositivo),
-// la app vuelve al ingreso. El ingreso muestra el motivo, si lo hay.
+// la app vuelve al ingreso. El ingreso muestra el motivo, si lo hay. La sesión del negocio y la
+// de la consola son aparte: si termina una, solo saca de sus propias páginas.
 watch(
   () => sesion.activa,
   (activa, estabaActiva) => {
-    if (estabaActiva && !activa) navigateTo('/ingresar', { replace: true });
+    if (estabaActiva && !activa && !esRutaDeConsola(ruta.path)) {
+      navigateTo('/ingresar', { replace: true });
+    }
+  },
+);
+watch(
+  () => consola.activa,
+  (activa, estabaActiva) => {
+    if (estabaActiva && !activa && esRutaDeConsola(ruta.path)) {
+      navigateTo(INGRESO_CONSOLA, { replace: true });
+    }
   },
 );
 </script>

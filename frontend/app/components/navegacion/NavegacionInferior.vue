@@ -43,16 +43,23 @@ const masActivo = computed(() => enMas.value.some((s) => ruta.path.startsWith(s.
     >
       <li v-for="seccion in visibles" :key="seccion.id">
         <NuxtLink v-slot="{ href, navigate, isActive }" :to="seccion.ruta" custom>
+          <!-- También queda marcada en sus páginas internas (por ejemplo, la ficha de un negocio). -->
           <a
             :href="href"
             class="flex h-16 flex-col items-center justify-center gap-0.5 text-xs font-medium transition-colors"
-            :class="isActive ? 'text-primary' : 'text-muted hover:text-default'"
-            :aria-current="isActive ? 'page' : undefined"
+            :class="
+              isActive || estaEnLaSeccion(ruta.path, seccion.ruta)
+                ? 'text-primary'
+                : 'text-muted hover:text-default'
+            "
+            :aria-current="
+              isActive || estaEnLaSeccion(ruta.path, seccion.ruta) ? 'page' : undefined
+            "
             @click="navigate"
           >
             <span
               class="relative grid h-8 w-14 place-items-center rounded-full transition-colors"
-              :class="isActive && 'bg-primary/10'"
+              :class="(isActive || estaEnLaSeccion(ruta.path, seccion.ruta)) && 'bg-primary/10'"
             >
               <UIcon :name="seccion.icono" class="size-6" />
               <span

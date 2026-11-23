@@ -22,6 +22,25 @@ export const sesionDelApi = (numero, usuario = USUARIO) => ({
   usuario,
 });
 
+export const CUENTA_ZENDA = Object.freeze({
+  id: 'z1',
+  nombre: 'Kevin Acevedo',
+  email: 'kevin@zenda.test',
+});
+
+/**
+ * Sesión de la consola de Zenda como la entrega el API (ingreso y renovación).
+ * @param {string} numero Para distinguir un token de otro: "1", "2"...
+ * @param {string} [sesionHasta] Cuándo termina la sesión (ISO 8601).
+ */
+export const sesionDeConsola = (numero, sesionHasta = '2099-01-01T00:00:00.000Z') => ({
+  tokenAcceso: `consola-acceso-${numero}`,
+  refreshToken: `consola.refresh-${numero}`,
+  expiraEnSegundos: 900,
+  sesionHasta,
+  cuenta: CUENTA_ZENDA,
+});
+
 /**
  * Error como lo lanza $fetch cuando el API responde con un código de error.
  * @param {number} status

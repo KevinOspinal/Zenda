@@ -3,6 +3,8 @@
   y el menú del usuario al pie.
   Entre 1024 y 1280 px (tablet horizontal, portátil pequeño) se vuelve compacta: solo íconos,
   con el nombre al pasar el dedo o el mouse, para dejarle el espacio al contenido.
+  La consola de Zenda la usa con sus secciones y cambia lo de arriba (`contexto`) y el menú del
+  pie (`pie`); los dos espacios reciben `compacta`.
 -->
 <script setup>
 /** @typedef {import('~/utils/roles.js').Seccion} Seccion */
@@ -18,6 +20,7 @@ const props = defineProps({
 
 const sesion = useSesionStore();
 const compacta = useMediaQuery('(max-width: 1279px)');
+const ruta = useRoute();
 
 const opciones = computed(() =>
   props.secciones.map((seccion) => {
@@ -26,6 +29,8 @@ const opciones = computed(() =>
       label: seccion.etiqueta,
       icon: seccion.icono,
       to: seccion.ruta,
+      // También queda marcada en sus páginas internas (por ejemplo, la ficha de un negocio).
+      ...(estaEnLaSeccion(ruta.path, seccion.ruta) ? { active: true } : {}),
       // Compacta no hay espacio para el número: un punto sobre el ícono avisa que hay algo.
       ...(cantidad && compacta.value
         ? { chip: { color: /** @type {const} */ ('info'), size: /** @type {const} */ ('md') } }
@@ -51,11 +56,13 @@ const opciones = computed(() =>
       <LogoZenda :compacto="compacta" />
     </div>
 
-    <div v-if="!compacta" class="px-5 pt-5 pb-3">
-      <p class="text-xs font-medium tracking-wide text-dimmed uppercase">Negocio</p>
-      <p class="truncate font-semibold text-highlighted">{{ sesion.negocio?.nombre }}</p>
-      <p class="text-xs text-muted">NIT {{ sesion.negocio?.nit }}</p>
-    </div>
+    <slot name="contexto" :compacta="compacta">
+      <div v-if="!compacta" class="px-5 pt-5 pb-3">
+        <p class="text-xs font-medium tracking-wide text-dimmed uppercase">Negocio</p>
+        <p class="truncate font-semibold text-highlighted">{{ sesion.negocio?.nombre }}</p>
+        <p class="text-xs text-muted">NIT {{ sesion.negocio?.nit }}</p>
+      </div>
+    </slot>
 
     <UNavigationMenu
       orientation="vertical"
@@ -71,7 +78,9 @@ const opciones = computed(() =>
     />
 
     <div class="border-t border-default p-3">
-      <MenuUsuario :compacto="compacta" />
+      <slot name="pie" :compacta="compacta">
+        <MenuUsuario :compacto="compacta" />
+      </slot>
     </div>
   </aside>
 </template>

@@ -8,7 +8,12 @@
 // Las páginas lo configuran con definePageMeta:
 //   { publica: true }        → se ve sin sesión (ingreso y registro).
 //   { seccion: 'reportes' }  → solo la ven los roles de esa sección (utils/roles.js).
+//
+// Las páginas de la consola de Zenda (/consola) usan su propia sesión, no la del negocio (ver
+// protegerConsola).
 export default defineNuxtRouteMiddleware(async (destino) => {
+  if (esRutaDeConsola(destino.path)) return protegerConsola(destino);
+
   const sesion = useSesionStore();
 
   // 1. Solo la primera vez: intentar recuperar la sesión guardada en el dispositivo.
@@ -26,3 +31,22 @@ export default defineNuxtRouteMiddleware(async (destino) => {
     return navigateTo(redireccion, { replace: true });
   }
 });
+
+/**
+ * Las páginas de la consola: sin sesión de la consola, solo su ingreso; con sesión, su ingreso
+ * y /consola llevan a los negocios. La sesión del negocio no cuenta.
+ * @param {import('vue-router').RouteLocationNormalized} destino
+ */
+async function protegerConsola(destino) {
+  const consola = useSesionConsolaStore();
+  if (consola.estado === 'nueva') await consola.restaurar();
+
+  const redireccion = redireccionDeConsola({
+    ruta: destino.path,
+    publica: destino.meta.publica === true,
+    activa: consola.activa,
+  });
+  if (redireccion && redireccion !== destino.path) {
+    return navigateTo(redireccion, { replace: true });
+  }
+}
