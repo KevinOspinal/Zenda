@@ -1,8 +1,9 @@
 <!--
-  Corregir a mano el plan de Zenda del negocio (solo el administrador de Zenda): el plan, si es
-  mensual o anual y el último día pagado. Sirve para dar días de cortesía o corregir un error;
-  para un pago normal está "Registrar pago", que calcula la fecha. Solo se envía lo que cambió.
-  Queda en la auditoría.
+  Corregir a mano el plan de Zenda del negocio (solo el administrador de Zenda): el plan (del
+  catálogo de GET /planes), si está en prueba, si es mensual o anual y el último día pagado.
+  Sirve para dar días de cortesía, cambiar el plan que prueba o corregir un error; para un pago
+  normal está "Registrar pago", que calcula la fecha. Solo se envía lo que cambió. Queda en la
+  auditoría.
 -->
 <script setup>
 import { z } from 'zod';
@@ -22,21 +23,32 @@ const emit = defineEmits({
   cancelar: () => true,
 });
 
-const PLANES = /** @type {const} */ (['prueba', 'esencial', 'restaurante', 'pro']);
-const OPCIONES_PLAN = PLANES.map((plan) => ({ value: plan, label: NOMBRES_PLAN[plan] }));
+const catalogo = usePlanesStore();
+catalogo.cargar();
+
+/** Los planes del catálogo, más el que tiene el negocio si ya no se ofrece. */
+const opcionesPlan = computed(() => {
+  const opciones = catalogo.planes.map((plan) => ({ value: plan.clave, label: plan.nombre }));
+  if (!opciones.some((opcion) => opcion.value === props.suscripcion.plan)) {
+    opciones.push({ value: props.suscripcion.plan, label: props.suscripcion.nombrePlan });
+  }
+  return opciones;
+});
 const OPCIONES_CICLO = [
   { value: 'mensual', label: 'Mensual' },
   { value: 'anual', label: 'Anual' },
 ];
 
 const esquema = z.object({
-  plan: z.enum(PLANES),
+  plan: z.string().min(1, 'Elige el plan'),
+  enPrueba: z.boolean(),
   cicloPago: z.enum(['mensual', 'anual']),
   venceEl: z.iso.date('Elige una fecha'),
 });
 
 const datos = reactive({
   plan: props.suscripcion.plan,
+  enPrueba: props.suscripcion.enPrueba,
   cicloPago: props.suscripcion.cicloPago ?? 'mensual',
   venceEl: props.suscripcion.venceEl,
 });
@@ -44,11 +56,14 @@ const error = ref('');
 
 /** Lo que cambió, como lo recibe PATCH /negocios/actual/suscripcion. */
 const cambios = computed(() => {
-  /** @type {{ plan?: string, cicloPago?: string, venceEl?: string }} */
+  /** @type {{ plan?: string, enPrueba?: boolean, cicloPago?: string, venceEl?: string }} */
   const cambiado = {};
   if (datos.plan !== props.suscripcion.plan) cambiado.plan = datos.plan;
-  // En la prueba no hay ciclo de pago: el backend lo borra.
-  if (datos.plan !== 'prueba' && datos.cicloPago !== props.suscripcion.cicloPago) {
+  if (datos.enPrueba) {
+    // Volver a la prueba borra el ciclo de pago (lo hace el backend).
+    if (!props.suscripcion.enPrueba) cambiado.enPrueba = true;
+  } else if (props.suscripcion.enPrueba || datos.cicloPago !== props.suscripcion.cicloPago) {
+    // Dar un ciclo saca al negocio de la prueba.
     cambiado.cicloPago = datos.cicloPago;
   }
   if (datos.venceEl !== props.suscripcion.venceEl) cambiado.venceEl = datos.venceEl;
@@ -69,10 +84,25 @@ async function guardar() {
 <template>
   <UForm :schema="esquema" :state="datos" class="space-y-5" @submit="guardar">
     <UFormField label="Plan" name="plan">
-      <USelect v-model="datos.plan" :items="OPCIONES_PLAN" size="lg" class="w-full" />
+      <USelect
+        v-model="datos.plan"
+        :items="opcionesPlan"
+        :loading="catalogo.estadoCarga === 'cargando'"
+        size="lg"
+        class="w-full"
+      />
     </UFormField>
 
-    <UFormField v-if="datos.plan !== 'prueba'" label="Pago" name="cicloPago">
+    <UFormField name="enPrueba">
+      <USwitch
+        v-model="datos.enPrueba"
+        label="En prueba gratis"
+        description="Prueba el plan sin pagar. Al apagarlo, elige si paga mensual o anual."
+        size="lg"
+      />
+    </UFormField>
+
+    <UFormField v-if="!datos.enPrueba" label="Pago" name="cicloPago">
       <USelect v-model="datos.cicloPago" :items="OPCIONES_CICLO" size="lg" class="w-full" />
     </UFormField>
 

@@ -36,10 +36,10 @@ function alGuardar(negocio, titulo) {
   registrandoPago.value = false;
   corrigiendo.value = false;
   confirmandoSuspension.value = false;
-  const { plan, venceEl } = negocio.suscripcion;
+  const { nombrePlan, enPrueba, venceEl } = negocio.suscripcion;
   toast.add({
     title: titulo,
-    description: `${NOMBRES_PLAN[/** @type {keyof typeof NOMBRES_PLAN} */ (plan)]}, hasta el ${formatearFechaDelPlan(venceEl)}.`,
+    description: `${nombrePlan}${enPrueba ? ' en prueba' : ''}, hasta el ${formatearFechaDelPlan(venceEl)}.`,
     icon: 'i-lucide-circle-check',
     color: 'success',
   });

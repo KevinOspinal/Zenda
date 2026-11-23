@@ -81,6 +81,8 @@ export const MENSAJES_DE_ERROR = Object.freeze({
   PRODUCTO_SIN_INVENTARIO: 'Este producto no controla inventario.',
   YA_EXISTE: 'Ya existe uno con esos datos.',
   NIT_YA_REGISTRADO: 'Ya hay un negocio registrado con ese NIT.',
+  // El plan de Zenda del negocio (solo el administrador de Zenda).
+  PLAN_NO_EXISTE: 'Ese plan ya no se ofrece. Recarga la página y elige otro.',
   EN_USO: 'No se puede eliminar porque está en uso. Puedes desactivarlo.',
 
   // Servidor y conexión

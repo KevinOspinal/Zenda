@@ -20,14 +20,21 @@ const HOY = '2026-11-20';
  */
 const suscripcion = (cambios) => ({
   plan: 'restaurante',
+  nombrePlan: 'Restaurante',
+  enPrueba: false,
   cicloPago: 'mensual',
+  precio: '120000',
   venceEl: '2026-12-19',
   graciaHasta: '2026-12-22',
   diasRestantes: 29,
   suspendidaAMano: false,
   estado: 'al_dia',
+  ajustes: { modulosAgregados: [], modulosQuitados: [], maxUsuarios: null, precioAcordado: null },
   ...cambios,
 });
+
+/** En la prueba no hay ciclo de pago. */
+const EN_PRUEBA = /** @type {const} */ ({ enPrueba: true, cicloPago: null, estado: 'prueba' });
 
 describe('fechas del plan', () => {
   it('dice el día y el mes, y el año solo si no es el de hoy', () => {
@@ -49,10 +56,7 @@ describe('aviso del plan', () => {
   it('en la prueba usa la marca, dice cuántos días quedan y se puede ocultar por hoy', () => {
     /** @param {number} diasRestantes */
     const enPrueba = (diasRestantes) =>
-      avisoDeSuscripcion(
-        suscripcion({ plan: 'prueba', cicloPago: null, diasRestantes, estado: 'prueba' }),
-        HOY,
-      );
+      avisoDeSuscripcion(suscripcion({ ...EN_PRUEBA, diasRestantes }), HOY);
     expect(enPrueba(12)).toEqual({
       color: 'primary',
       icono: 'i-lucide-sparkles',
@@ -76,14 +80,11 @@ describe('aviso del plan', () => {
   });
 
   it('la barra de la prueba no se pasa de llena si Zenda alarga la prueba', () => {
-    const larga = avisoDeSuscripcion(
-      suscripcion({ plan: 'prueba', cicloPago: null, diasRestantes: 45, estado: 'prueba' }),
-      HOY,
-    );
+    const larga = avisoDeSuscripcion(suscripcion({ ...EN_PRUEBA, diasRestantes: 45 }), HOY);
     expect(larga?.restante).toBe(1);
   });
 
-  it('por vencer dice cuándo, en amarillo, con el plan arriba', () => {
+  it('por vencer dice cuándo, en amarillo, con el nombre del plan arriba', () => {
     /** @param {number} diasRestantes */
     const porVencer = (diasRestantes) =>
       avisoDeSuscripcion(suscripcion({ diasRestantes, estado: 'por_vencer' }), HOY);
@@ -96,6 +97,18 @@ describe('aviso del plan', () => {
       cerrable: true,
     });
     expect(porVencer(1)?.titulo).toBe('Tu plan vence mañana');
+    // El nombre viene del API: sirve para cualquier plan del catálogo.
+    expect(
+      avisoDeSuscripcion(
+        suscripcion({
+          plan: 'cafeteria',
+          nombrePlan: 'Cafetería',
+          diasRestantes: 3,
+          estado: 'por_vencer',
+        }),
+        HOY,
+      )?.etiqueta,
+    ).toBe('Plan Cafetería');
     expect(porVencer(0)).toMatchObject({
       titulo: 'Tu plan vence hoy',
       contador: { valor: 'Hoy', unidad: 'vence' },
@@ -120,7 +133,7 @@ describe('aviso del plan', () => {
       restante: null,
       cerrable: false,
     });
-    expect(avisoDeSuscripcion({ ...vencida, plan: 'prueba' }, HOY)).toMatchObject({
+    expect(avisoDeSuscripcion({ ...vencida, enPrueba: true, cicloPago: null }, HOY)).toMatchObject({
       etiqueta: 'Prueba terminada',
       titulo: 'Tu prueba gratis terminó el 19 de noviembre',
     });
@@ -142,7 +155,7 @@ describe('aviso del plan', () => {
 
 describe('vigencia del plan en la configuración', () => {
   it('dice hasta cuándo va y cuántos días quedan', () => {
-    const prueba = { plan: 'prueba', cicloPago: null, estado: 'prueba' };
+    const prueba = EN_PRUEBA;
     expect(vigenciaDelPlan(suscripcion({ ...prueba, diasRestantes: 29 }), HOY)).toBe(
       'Prueba gratis hasta el 19 de diciembre · quedan 29 días',
     );
@@ -196,20 +209,56 @@ describe('enlace de WhatsApp de Zenda', () => {
 
 describe('el plan en la auditoría', () => {
   it('resume la suscripción de antes y la de ahora en una línea', () => {
-    const anterior = { plan: 'prueba', cicloPago: null, venceEl: '2026-12-19', suspendida: false };
-    const nuevo = {
+    const anterior = {
       plan: 'restaurante',
-      cicloPago: 'mensual',
-      venceEl: '2027-01-19',
-      suspendida: true,
+      cicloPago: null,
+      venceEl: '2026-12-19',
+      suspendida: false,
+      modulosAgregados: [],
+      modulosQuitados: [],
+      maxUsuarios: null,
+      precioAcordado: null,
     };
+    const nuevo = { ...anterior, cicloPago: 'mensual', venceEl: '2027-01-19', suspendida: true };
 
     expect(esSuscripcionGuardada(anterior)).toBe(true);
     expect(esSuscripcionGuardada('Nequi')).toBe(false);
     expect(esSuscripcionGuardada({ llave: 'x' })).toBe(false);
-    expect(resumenDeSuscripcion(anterior, HOY)).toBe('Prueba gratis, hasta el 19 de diciembre');
+    expect(resumenDeSuscripcion(anterior, HOY)).toBe(
+      'Restaurante en prueba, hasta el 19 de diciembre',
+    );
     expect(resumenDeSuscripcion(nuevo, HOY)).toBe(
       'Restaurante mensual, hasta el 19 de enero de 2027, suspendida',
     );
+  });
+
+  it('dice en qué se diferencia del plan: módulos, usuarios y precio', () => {
+    expect(
+      resumenDeSuscripcion(
+        {
+          plan: 'esencial',
+          cicloPago: 'mensual',
+          venceEl: '2026-12-19',
+          modulosAgregados: ['domicilios'],
+          modulosQuitados: ['inventario'],
+          maxUsuarios: 5,
+          precioAcordado: '85000.00',
+        },
+        HOY,
+      ),
+    ).toBe(
+      'Esencial mensual, hasta el 19 de diciembre (con Domicilios, sin Inventario, 5 usuarios, $\u00a085.000)',
+    );
+  });
+
+  it('los registros de antes de los planes personalizados se siguen leyendo', () => {
+    // Antes la prueba era un plan y no había ajustes.
+    expect(
+      resumenDeSuscripcion({ plan: 'prueba', cicloPago: null, venceEl: '2026-12-19' }, HOY),
+    ).toBe('Prueba gratis, hasta el 19 de diciembre');
+    // Un plan que no es de los de siempre sale con su clave.
+    expect(
+      resumenDeSuscripcion({ plan: 'cafeteria', cicloPago: 'anual', venceEl: '2026-12-19' }, HOY),
+    ).toBe('cafeteria anual, hasta el 19 de diciembre');
   });
 });

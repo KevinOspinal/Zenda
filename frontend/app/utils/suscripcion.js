@@ -1,32 +1,58 @@
 // @ts-check
-// Suscripción del negocio a Zenda: nombres de los planes, el aviso que ve el dueño según el
-// estado y el enlace para escribirle a Zenda por WhatsApp.
+// Suscripción del negocio a Zenda: el aviso que ve el dueño según el estado, hasta cuándo va
+// su plan, el enlace para escribirle a Zenda por WhatsApp y el resumen para la auditoría.
 //
-// El estado, las fechas y los días que quedan los calcula el backend (en `suscripcion` de
-// GET /auth/yo y GET /negocios/actual). Aquí solo se convierten en textos.
+// El plan, el estado, las fechas y los días que quedan los calcula el backend (en
+// `suscripcion` de GET /auth/yo y GET /negocios/actual). Aquí solo se convierten en textos.
+import { formatearPesos } from './dinero.js';
 import { diaEnColombia } from './fechas.js';
+import { nombreDelModulo } from './modulos.js';
+
+/**
+ * En qué se diferencia el negocio de su plan (su plan personalizado).
+ * @typedef {object} AjustesDelPlan
+ * @property {string[]} modulosAgregados
+ * @property {string[]} modulosQuitados
+ * @property {number | null} maxUsuarios Null = el del plan.
+ * @property {string | null} precioAcordado Null = el del plan.
+ */
 
 /**
  * @typedef {object} Suscripcion
- * @property {'prueba' | 'esencial' | 'restaurante' | 'pro'} plan
+ * @property {string} plan Clave del plan del catálogo ("restaurante").
+ * @property {string} nombrePlan
+ * @property {boolean} enPrueba El primer mes gratis, probando su plan.
  * @property {'mensual' | 'anual' | null} cicloPago Null en la prueba.
+ * @property {string} precio Lo que paga por su ciclo (en la prueba, el del mes).
  * @property {string} venceEl Último día pagado, AAAA-MM-DD.
  * @property {string} graciaHasta Último día en que funciona sin pagar, AAAA-MM-DD.
  * @property {number} diasRestantes 0 si vence hoy; negativo si ya venció.
  * @property {boolean} suspendidaAMano
  * @property {'prueba' | 'al_dia' | 'por_vencer' | 'vencida' | 'suspendida'} estado
+ * @property {AjustesDelPlan} ajustes
  */
 
 /** WhatsApp de Zenda: para elegir un plan, renovarlo o reactivar una cuenta. */
 export const WHATSAPP_ZENDA = Object.freeze({ numero: '573137977250', visible: '313 797 7250' });
 
-/** Nombre de cada plan. */
+/**
+ * Nombre de los planes de siempre, para la auditoría (que solo guarda la clave). Incluye la
+ * prueba, que antes era un plan: los registros viejos la traen.
+ */
 export const NOMBRES_PLAN = Object.freeze({
   prueba: 'Prueba gratis',
   esencial: 'Esencial',
   restaurante: 'Restaurante',
   pro: 'Pro',
 });
+
+/**
+ * Nombre de un plan por su clave; si no es de los de siempre (un plan nuevo), su clave.
+ * @param {string} clave
+ */
+export function nombreDelPlan(clave) {
+  return NOMBRES_PLAN[/** @type {keyof typeof NOMBRES_PLAN} */ (clave)] ?? clave;
+}
 
 /** Cómo se dice cada ciclo de pago. */
 export const NOMBRES_CICLO = Object.freeze({ mensual: 'Mensual', anual: 'Anual' });
@@ -121,7 +147,7 @@ function contadorDeDias(dias, siEsHoy) {
  * @returns {AvisoDeSuscripcion | null}
  */
 export function avisoDeSuscripcion(suscripcion, hoy = diaEnColombia()) {
-  const { estado, plan, diasRestantes } = suscripcion;
+  const { estado, enPrueba, diasRestantes } = suscripcion;
   const vence = formatearFechaDelPlan(suscripcion.venceEl, hoy);
 
   if (estado === 'prueba') {
@@ -144,7 +170,7 @@ export function avisoDeSuscripcion(suscripcion, hoy = diaEnColombia()) {
     return {
       color: 'warning',
       icono: ESTADOS_SUSCRIPCION.por_vencer.icono,
-      etiqueta: `Plan ${NOMBRES_PLAN[plan]}`,
+      etiqueta: `Plan ${suscripcion.nombrePlan}`,
       titulo: `Tu plan vence ${cuandoVence(diasRestantes)}`,
       descripcion: `Está pagado hasta el ${vence}. Renuévalo para seguir sin interrupciones.`,
       contador: contadorDeDias(diasRestantes, 'vence'),
@@ -156,9 +182,8 @@ export function avisoDeSuscripcion(suscripcion, hoy = diaEnColombia()) {
     return {
       color: 'error',
       icono: ESTADOS_SUSCRIPCION.vencida.icono,
-      etiqueta: plan === 'prueba' ? 'Prueba terminada' : 'Plan vencido',
-      titulo:
-        plan === 'prueba' ? `Tu prueba gratis terminó el ${vence}` : `Tu plan venció el ${vence}`,
+      etiqueta: enPrueba ? 'Prueba terminada' : 'Plan vencido',
+      titulo: enPrueba ? `Tu prueba gratis terminó el ${vence}` : `Tu plan venció el ${vence}`,
       descripcion: `Tienes hasta el ${formatearFechaDelPlan(suscripcion.graciaHasta, hoy)} para pagar. Después, nadie del negocio podrá ingresar a Zenda.`,
       contador: null,
       restante: null,
@@ -192,7 +217,7 @@ export function avisoDeSuscripcion(suscripcion, hoy = diaEnColombia()) {
  * @param {string} [hoy] AAAA-MM-DD en Colombia. Por defecto, hoy.
  */
 export function vigenciaDelPlan(suscripcion, hoy = diaEnColombia()) {
-  const { estado, plan, diasRestantes } = suscripcion;
+  const { estado, enPrueba, diasRestantes } = suscripcion;
   const fecha = formatearFechaDelPlan(suscripcion.venceEl, hoy);
 
   if (diasRestantes < 0) {
@@ -200,7 +225,7 @@ export function vigenciaDelPlan(suscripcion, hoy = diaEnColombia()) {
     const graciaHasta = formatearFechaDelPlan(suscripcion.graciaHasta, hoy);
     return `Venció el ${fecha} · puedes pagar hasta el ${graciaHasta}`;
   }
-  if (plan === 'prueba') {
+  if (enPrueba) {
     const quedan =
       diasRestantes === 0
         ? 'hoy es el último día'
@@ -232,23 +257,59 @@ export function enlaceWhatsAppZenda(negocio, motivo) {
 }
 
 /**
- * Indica si un dato de la auditoría es una suscripción guardada (registrar_pago_suscripcion y
- * cambiar_suscripcion guardan la de antes y la de ahora).
+ * Una suscripción como la guarda la auditoría (registrar_pago_suscripcion y
+ * cambiar_suscripcion guardan la de antes y la de ahora). Los registros de antes de los planes
+ * personalizados no traen los ajustes, y en ellos la prueba era el plan `prueba`.
+ * @typedef {object} SuscripcionGuardada
+ * @property {string} plan
+ * @property {'mensual' | 'anual' | null} cicloPago
+ * @property {string} venceEl
+ * @property {boolean} [suspendida]
+ * @property {string[]} [modulosAgregados]
+ * @property {string[]} [modulosQuitados]
+ * @property {number | null} [maxUsuarios]
+ * @property {string | null} [precioAcordado]
+ */
+
+/**
+ * Indica si un dato de la auditoría es una suscripción guardada.
  * @param {unknown} valor
- * @returns {valor is { plan: Suscripcion['plan'], cicloPago: Suscripcion['cicloPago'], venceEl: string, suspendida?: boolean }}
+ * @returns {valor is SuscripcionGuardada}
  */
 export function esSuscripcionGuardada(valor) {
   return typeof valor === 'object' && valor !== null && 'plan' in valor && 'venceEl' in valor;
 }
 
 /**
+ * Lo que tiene distinto a su plan, en palabras: "con Domicilios, sin Inventario, 5 usuarios,
+ * $85.000". Vacío si nada.
+ * @param {SuscripcionGuardada} datos
+ */
+function ajustesEnPalabras(datos) {
+  const partes = [
+    ...(datos.modulosAgregados ?? []).map((modulo) => `con ${nombreDelModulo(modulo)}`),
+    ...(datos.modulosQuitados ?? []).map((modulo) => `sin ${nombreDelModulo(modulo)}`),
+  ];
+  if (datos.maxUsuarios) {
+    partes.push(datos.maxUsuarios === 1 ? '1 usuario' : `${datos.maxUsuarios} usuarios`);
+  }
+  if (datos.precioAcordado) partes.push(formatearPesos(datos.precioAcordado));
+  return partes.join(', ');
+}
+
+/**
  * Una suscripción en una línea, para la auditoría: "Restaurante mensual, hasta el 19 de enero
- * de 2027" o "Prueba gratis, hasta el 19 de diciembre, suspendida".
- * @param {{ plan: Suscripcion['plan'], cicloPago: Suscripcion['cicloPago'], venceEl: string, suspendida?: boolean }} datos
+ * de 2027", "Restaurante en prueba, hasta el 19 de diciembre, suspendida" o "Esencial
+ * mensual, hasta el 19 de enero de 2027 (con Domicilios, 5 usuarios, $85.000)".
+ * @param {SuscripcionGuardada} datos
  * @param {string} [hoy] AAAA-MM-DD en Colombia. Por defecto, hoy.
  */
 export function resumenDeSuscripcion(datos, hoy = diaEnColombia()) {
-  const ciclo = datos.cicloPago ? ` ${NOMBRES_CICLO[datos.cicloPago].toLowerCase()}` : '';
+  // La prueba es no tener ciclo; en los registros viejos, el plan `prueba` ya lo dice.
+  let ciclo = '';
+  if (datos.cicloPago) ciclo = ` ${NOMBRES_CICLO[datos.cicloPago].toLowerCase()}`;
+  else if (datos.plan !== 'prueba') ciclo = ' en prueba';
   const suspendida = datos.suspendida ? ', suspendida' : '';
-  return `${NOMBRES_PLAN[datos.plan]}${ciclo}, hasta el ${formatearFechaDelPlan(datos.venceEl, hoy)}${suspendida}`;
+  const ajustes = ajustesEnPalabras(datos);
+  return `${nombreDelPlan(datos.plan)}${ciclo}, hasta el ${formatearFechaDelPlan(datos.venceEl, hoy)}${suspendida}${ajustes ? ` (${ajustes})` : ''}`;
 }

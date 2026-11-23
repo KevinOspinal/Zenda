@@ -26,15 +26,53 @@ mockNuxtImport('useRoute', () => () => rutaFalsa);
  * @returns {import('~/utils/suscripcion.js').Suscripcion}
  */
 const suscripcion = (cambios = {}) => ({
-  plan: 'prueba',
+  plan: 'restaurante',
+  nombrePlan: 'Restaurante',
+  enPrueba: true,
   cicloPago: null,
+  precio: '120000',
   venceEl: '2026-12-19',
   graciaHasta: '2026-12-22',
   diasRestantes: 12,
   suspendidaAMano: false,
   estado: 'prueba',
+  ajustes: { modulosAgregados: [], modulosQuitados: [], maxUsuarios: null, precioAcordado: null },
   ...cambios,
 });
+
+/** Catálogo como lo entrega GET /planes. */
+const CATALOGO = {
+  planes: [
+    {
+      clave: 'esencial',
+      nombre: 'Esencial',
+      descripcion: 'Cafeterías y negocios pequeños',
+      precioMensual: '70000',
+      precioAnual: '700000',
+      maxUsuarios: 3,
+      modulos: [],
+    },
+    {
+      clave: 'restaurante',
+      nombre: 'Restaurante',
+      descripcion: 'Restaurantes con meseros, cocina y domicilios',
+      precioMensual: '120000',
+      precioAnual: '1200000',
+      maxUsuarios: 10,
+      modulos: ['domicilios', 'avisos_mesero', 'inventario', 'clientes', 'reportes'],
+    },
+    {
+      clave: 'pro',
+      nombre: 'Pro',
+      descripcion: 'Negocios con mucho movimiento y varios turnos',
+      precioMensual: '200000',
+      precioAnual: '2000000',
+      maxUsuarios: null,
+      modulos: ['domicilios', 'avisos_mesero', 'inventario', 'clientes', 'reportes', 'auditoria'],
+    },
+  ],
+  modulos: [],
+};
 
 /**
  * Sesión de un rol en un negocio con esa suscripción.
@@ -152,7 +190,7 @@ describe('aviso del plan', () => {
     sesionComo(
       'dueno',
       suscripcion({
-        plan: 'restaurante',
+        enPrueba: false,
         cicloPago: 'mensual',
         venceEl: '2026-11-19',
         graciaHasta: '2026-11-22',
@@ -182,8 +220,9 @@ describe('tu plan en la configuración', () => {
   it('el dueño ve su plan, hasta cuándo está pagado y cómo renovarlo', async () => {
     sesionComo('dueno');
     const alDia = suscripcion({
-      plan: 'restaurante',
+      enPrueba: false,
       cicloPago: 'anual',
+      precio: '1200000',
       venceEl: '2027-11-19',
       diasRestantes: 364,
       estado: 'al_dia',
@@ -206,6 +245,7 @@ describe('tu plan en la configuración', () => {
     expect(seccion?.text()).toContain('Pagado hasta el 19 de noviembre de 2027');
     expect(seccion?.text()).toContain('Restaurante');
     expect(seccion?.text()).toContain('Anual');
+    expect(seccion?.text()).toContain('$\u00a01.200.000 al año');
     expect(seccion?.text()).toContain('Al día');
     expect(seccion?.find('a[href^="https://wa.me/"]').text()).toContain(
       'Renovar o cambiar de plan',
@@ -237,18 +277,29 @@ describe('el administrador de Zenda maneja el plan', () => {
   it('registra el pago con el plan, el ciclo y la nota', async () => {
     sesionComo('administrador_zenda');
     simularBackend(fetchFalso, {
+      'GET /planes': () => CATALOGO,
       'POST /negocios/actual/suscripcion/pagos': () => negocioCon(),
     });
     const formulario = await mountSuspended(FormularioPagoSuscripcion, {
       props: { suscripcion: suscripcion() },
     });
 
-    // En prueba, propone Restaurante mensual y dice desde cuándo se cuenta.
+    // En prueba, propone el plan que prueba, mensual, y dice desde cuándo se cuenta.
     expect(formulario.text()).toContain('Se suma al vencimiento actual, el 19 de diciembre.');
+    await vi.waitFor(() =>
+      expect(formulario.find('button[role="radio"][value="pro"]').exists()).toBe(true),
+    );
+    expect(
+      formulario.find('button[role="radio"][value="restaurante"]').attributes('aria-checked'),
+    ).toBe('true');
+    // Cada plan dice lo que vale en el ciclo elegido.
+    expect(formulario.text()).toContain('$\u00a0120.000 al mes');
     await formulario.find('button[role="radio"][value="pro"]').trigger('click');
     await formulario.find('button[role="radio"][value="anual"]').trigger('click');
     await formulario.find('input[maxlength="200"]').setValue('  Nequi, $2.190.000 ');
     await formulario.find('form').trigger('submit');
+
+    expect(formulario.text()).toContain('$\u00a02.000.000 al año');
 
     await vi.waitFor(() =>
       expect(cuerpoEnviado('POST', '/negocios/actual/suscripcion/pagos')).toEqual({
@@ -260,7 +311,20 @@ describe('el administrador de Zenda maneja el plan', () => {
     expect(formulario.emitted('guardado')).toHaveLength(1);
   });
 
+  it('un plan que ya no se ofrece sigue saliendo para renovarlo', async () => {
+    simularBackend(fetchFalso, { 'GET /planes': () => CATALOGO });
+    const formulario = await mountSuspended(FormularioPagoSuscripcion, {
+      props: {
+        suscripcion: suscripcion({ plan: 'fundador', nombrePlan: 'Fundador', enPrueba: false }),
+      },
+    });
+
+    await vi.waitFor(() => expect(formulario.text()).toContain('Fundador'));
+    expect(formulario.text()).toContain('Ya no se ofrece');
+  });
+
   it('si estaba suspendida por la fecha, avisa que se cuenta desde hoy', async () => {
+    simularBackend(fetchFalso, { 'GET /planes': () => CATALOGO });
     const formulario = await mountSuspended(FormularioPagoSuscripcion, {
       props: {
         suscripcion: suscripcion({
@@ -276,7 +340,10 @@ describe('el administrador de Zenda maneja el plan', () => {
   });
 
   it('al corregir, envía solo lo que cambió', async () => {
-    simularBackend(fetchFalso, { 'PATCH /negocios/actual/suscripcion': () => negocioCon() });
+    simularBackend(fetchFalso, {
+      'GET /planes': () => CATALOGO,
+      'PATCH /negocios/actual/suscripcion': () => negocioCon(),
+    });
     const formulario = await mountSuspended(FormularioAjusteSuscripcion, {
       props: { suscripcion: suscripcion() },
     });
@@ -288,6 +355,47 @@ describe('el administrador de Zenda maneja el plan', () => {
       expect(cuerpoEnviado('PATCH', '/negocios/actual/suscripcion')).toEqual({
         venceEl: '2027-01-15',
       }),
+    );
+  });
+
+  it('apagar "En prueba" saca al negocio de la prueba con el ciclo elegido', async () => {
+    simularBackend(fetchFalso, {
+      'GET /planes': () => CATALOGO,
+      'PATCH /negocios/actual/suscripcion': () => negocioCon(),
+    });
+    const formulario = await mountSuspended(FormularioAjusteSuscripcion, {
+      props: { suscripcion: suscripcion() },
+    });
+
+    // En la prueba no se pregunta el ciclo.
+    expect(formulario.text()).not.toContain('Pago');
+    await formulario.find('button[role="switch"]').trigger('click');
+    await vi.waitFor(() => expect(formulario.text()).toContain('Pago'));
+    await formulario.find('form').trigger('submit');
+
+    await vi.waitFor(() =>
+      expect(cuerpoEnviado('PATCH', '/negocios/actual/suscripcion')).toEqual({
+        cicloPago: 'mensual',
+      }),
+    );
+  });
+
+  it('encender "En prueba" a un negocio que paga lo devuelve a la prueba', async () => {
+    simularBackend(fetchFalso, {
+      'GET /planes': () => CATALOGO,
+      'PATCH /negocios/actual/suscripcion': () => negocioCon(),
+    });
+    const formulario = await mountSuspended(FormularioAjusteSuscripcion, {
+      props: {
+        suscripcion: suscripcion({ enPrueba: false, cicloPago: 'anual', estado: 'al_dia' }),
+      },
+    });
+
+    await formulario.find('button[role="switch"]').trigger('click');
+    await formulario.find('form').trigger('submit');
+
+    await vi.waitFor(() =>
+      expect(cuerpoEnviado('PATCH', '/negocios/actual/suscripcion')).toEqual({ enPrueba: true }),
     );
   });
 
