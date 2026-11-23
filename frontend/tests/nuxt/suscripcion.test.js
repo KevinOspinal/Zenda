@@ -11,8 +11,14 @@ import PaginaConfiguracion from '~/pages/admin/configuracion.vue';
 import { useSesionStore } from '~/stores/sesion.js';
 import { simularBackend } from './ayudantes.js';
 
-const { fetchFalso } = vi.hoisted(() => ({ fetchFalso: vi.fn() }));
+const { fetchFalso, rutaFalsa } = vi.hoisted(() => ({
+  fetchFalso: vi.fn(),
+  // La ruta que ve el aviso. Se simula para no mover el router de verdad: su middleware y
+  // la ruta quedarían cambiados para las pruebas siguientes.
+  rutaFalsa: { path: '/reportes', meta: /** @type {Record<string, unknown>} */ ({}) },
+}));
 mockNuxtImport('$fetch', () => fetchFalso);
+mockNuxtImport('useRoute', () => () => rutaFalsa);
 
 /**
  * Suscripción como la entrega el API.
@@ -48,6 +54,8 @@ function sesionComo(rol, conSuscripcion = suscripcion()) {
 
 beforeEach(() => {
   fetchFalso.mockReset();
+  rutaFalsa.path = '/reportes';
+  rutaFalsa.meta = {};
   localStorage.clear();
   document.body.querySelectorAll('[role="dialog"]').forEach((dialogo) => dialogo.remove());
 });
@@ -89,11 +97,34 @@ describe('aviso del plan', () => {
     sesionComo('dueno');
     const aviso = await mountSuspended(AvisoDelPlan);
 
-    expect(aviso.text()).toContain('Prueba gratis: te quedan 12 días');
+    expect(aviso.text()).toContain('Te quedan 12 días de prueba');
+    expect(aviso.find('h2').text()).toBe('Te quedan 12 días de prueba');
     const enlace = aviso.find('a[href^="https://wa.me/573137977250"]');
     expect(enlace.exists()).toBe(true);
     expect(enlace.text()).toContain('Elegir mi plan');
     expect(enlace.attributes('target')).toBe('_blank');
+  });
+
+  it('en la prueba muestra los días en grande y una barra con lo que queda', async () => {
+    sesionComo('dueno', suscripcion({ diasRestantes: 15 }));
+    const aviso = await mountSuspended(AvisoDelPlan);
+
+    expect(aviso.text()).toContain('Prueba gratis');
+    // La ficha grande y la barra son solo visuales: el título ya dice los días.
+    const ficha = aviso.find('[aria-hidden="true"].size-16');
+    expect(ficha.text()).toContain('15');
+    expect(ficha.text()).toContain('días');
+    const relleno = aviso.find('.max-w-sm > div');
+    expect(relleno.attributes('style')).toContain('width: 50%');
+  });
+
+  it('no sale en Configuración, que ya muestra "Tu plan de Zenda"', async () => {
+    sesionComo('dueno');
+    rutaFalsa.path = '/admin/configuracion';
+    rutaFalsa.meta = { seccion: 'configuracion', sinAvisoDelPlan: true };
+    const aviso = await mountSuspended(AvisoDelPlan);
+
+    expect(aviso.text()).toBe('');
   });
 
   it('los empleados no lo ven: el plan es asunto del dueño', async () => {

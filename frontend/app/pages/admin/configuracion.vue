@@ -12,7 +12,8 @@
     suspende la cuenta.
 -->
 <script setup>
-definePageMeta({ seccion: 'configuracion' });
+// Sin el aviso del plan de arriba: esta página ya muestra "Tu plan de Zenda".
+definePageMeta({ seccion: 'configuracion', sinAvisoDelPlan: true });
 
 const toast = useToast();
 const sesion = useSesionStore();

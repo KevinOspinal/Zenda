@@ -16,12 +16,8 @@ const sesion = useSesionStore();
 const suscripcion = computed(() => props.negocio.suscripcion);
 const enPrueba = computed(() => suscripcion.value.plan === 'prueba');
 
-/** "Hasta el 19 de diciembre", o cuándo venció si ya pasó. */
-const vigencia = computed(() => {
-  const fecha = formatearFechaDelPlan(suscripcion.value.venceEl);
-  if (suscripcion.value.diasRestantes < 0) return `Venció el ${fecha}`;
-  return enPrueba.value ? `Prueba gratis hasta el ${fecha}` : `Pagado hasta el ${fecha}`;
-});
+/** Hasta cuándo va, con los días que quedan o hasta cuándo puede pagar. */
+const vigencia = computed(() => vigenciaDelPlan(suscripcion.value));
 
 const enlace = computed(() =>
   enlaceWhatsAppZenda(props.negocio, enPrueba.value ? 'elegir' : 'renovar'),

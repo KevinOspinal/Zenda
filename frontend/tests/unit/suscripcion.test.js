@@ -8,6 +8,7 @@ import {
   esSuscripcionGuardada,
   formatearFechaDelPlan,
   resumenDeSuscripcion,
+  vigenciaDelPlan,
 } from '../../app/utils/suscripcion.js';
 
 const HOY = '2026-11-20';
@@ -45,38 +46,60 @@ describe('aviso del plan', () => {
     expect(avisoDeSuscripcion(suscripcion({}), HOY)).toBeNull();
   });
 
-  it('en la prueba dice cuántos días quedan y se puede ocultar por hoy', () => {
-    const aviso = avisoDeSuscripcion(
-      suscripcion({ plan: 'prueba', cicloPago: null, diasRestantes: 12, estado: 'prueba' }),
-      HOY,
-    );
-    expect(aviso).toMatchObject({
-      color: 'info',
-      titulo: 'Prueba gratis: te quedan 12 días',
+  it('en la prueba usa la marca, dice cuántos días quedan y se puede ocultar por hoy', () => {
+    /** @param {number} diasRestantes */
+    const enPrueba = (diasRestantes) =>
+      avisoDeSuscripcion(
+        suscripcion({ plan: 'prueba', cicloPago: null, diasRestantes, estado: 'prueba' }),
+        HOY,
+      );
+    expect(enPrueba(12)).toEqual({
+      color: 'primary',
+      icono: 'i-lucide-sparkles',
+      etiqueta: 'Prueba gratis',
+      titulo: 'Te quedan 12 días de prueba',
       descripcion:
         'Va hasta el 19 de diciembre. Escríbenos para elegir tu plan y seguir sin interrupciones.',
+      contador: { valor: '12', unidad: 'días' },
+      restante: 0.4,
       cerrable: true,
     });
-    expect(
-      avisoDeSuscripcion(suscripcion({ plan: 'prueba', diasRestantes: 1, estado: 'prueba' }), HOY)
-        ?.titulo,
-    ).toBe('Prueba gratis: te queda 1 día');
-    expect(
-      avisoDeSuscripcion(suscripcion({ plan: 'prueba', diasRestantes: 0, estado: 'prueba' }), HOY)
-        ?.titulo,
-    ).toBe('Hoy es el último día de tu prueba gratis');
+    expect(enPrueba(1)).toMatchObject({
+      titulo: 'Te queda 1 día de prueba',
+      contador: { valor: '1', unidad: 'día' },
+    });
+    expect(enPrueba(0)).toMatchObject({
+      titulo: 'Hoy es el último día de tu prueba',
+      contador: { valor: 'Hoy', unidad: 'último día' },
+      restante: 0,
+    });
   });
 
-  it('por vencer dice cuándo, en amarillo', () => {
+  it('la barra de la prueba no se pasa de llena si Zenda alarga la prueba', () => {
+    const larga = avisoDeSuscripcion(
+      suscripcion({ plan: 'prueba', cicloPago: null, diasRestantes: 45, estado: 'prueba' }),
+      HOY,
+    );
+    expect(larga?.restante).toBe(1);
+  });
+
+  it('por vencer dice cuándo, en amarillo, con el plan arriba', () => {
+    /** @param {number} diasRestantes */
     const porVencer = (diasRestantes) =>
       avisoDeSuscripcion(suscripcion({ diasRestantes, estado: 'por_vencer' }), HOY);
     expect(porVencer(5)).toMatchObject({
       color: 'warning',
-      titulo: 'Tu plan Restaurante vence en 5 días',
+      etiqueta: 'Plan Restaurante',
+      titulo: 'Tu plan vence en 5 días',
+      contador: { valor: '5', unidad: 'días' },
+      restante: null,
       cerrable: true,
     });
-    expect(porVencer(1)?.titulo).toBe('Tu plan Restaurante vence mañana');
-    expect(porVencer(0)?.titulo).toBe('Tu plan Restaurante vence hoy');
+    expect(porVencer(1)?.titulo).toBe('Tu plan vence mañana');
+    expect(porVencer(0)).toMatchObject({
+      titulo: 'Tu plan vence hoy',
+      contador: { valor: 'Hoy', unidad: 'vence' },
+    });
   });
 
   it('vencida dice hasta cuándo puede pagar, en rojo y sin poder ocultarse', () => {
@@ -89,13 +112,67 @@ describe('aviso del plan', () => {
     expect(avisoDeSuscripcion(vencida, HOY)).toEqual({
       color: 'error',
       icono: 'i-lucide-circle-alert',
+      etiqueta: 'Plan vencido',
       titulo: 'Tu plan venció el 19 de noviembre',
       descripcion:
         'Tienes hasta el 22 de noviembre para pagar. Después, nadie del negocio podrá ingresar a Zenda.',
+      contador: null,
+      restante: null,
       cerrable: false,
     });
-    expect(avisoDeSuscripcion({ ...vencida, plan: 'prueba' }, HOY)?.titulo).toBe(
-      'Tu prueba gratis terminó el 19 de noviembre',
+    expect(avisoDeSuscripcion({ ...vencida, plan: 'prueba' }, HOY)).toMatchObject({
+      etiqueta: 'Prueba terminada',
+      titulo: 'Tu prueba gratis terminó el 19 de noviembre',
+    });
+  });
+
+  it('suspendida le dice a Zenda qué hacer según por qué se suspendió', () => {
+    const porFecha = suscripcion({ diasRestantes: -10, estado: 'suspendida' });
+    expect(avisoDeSuscripcion(porFecha, HOY)).toMatchObject({
+      color: 'error',
+      etiqueta: 'Cuenta suspendida',
+      cerrable: false,
+    });
+    expect(avisoDeSuscripcion(porFecha, HOY)?.descripcion).toContain('Registra el pago');
+    expect(avisoDeSuscripcion({ ...porFecha, suspendidaAMano: true }, HOY)?.descripcion).toContain(
+      'Quita la suspensión',
+    );
+  });
+});
+
+describe('vigencia del plan en la configuración', () => {
+  it('dice hasta cuándo va y cuántos días quedan', () => {
+    const prueba = { plan: 'prueba', cicloPago: null, estado: 'prueba' };
+    expect(vigenciaDelPlan(suscripcion({ ...prueba, diasRestantes: 29 }), HOY)).toBe(
+      'Prueba gratis hasta el 19 de diciembre · quedan 29 días',
+    );
+    expect(vigenciaDelPlan(suscripcion({ ...prueba, diasRestantes: 1 }), HOY)).toBe(
+      'Prueba gratis hasta el 19 de diciembre · queda 1 día',
+    );
+    expect(vigenciaDelPlan(suscripcion({ ...prueba, diasRestantes: 0 }), HOY)).toBe(
+      'Prueba gratis hasta el 19 de diciembre · hoy es el último día',
+    );
+    expect(vigenciaDelPlan(suscripcion({}), HOY)).toBe('Pagado hasta el 19 de diciembre');
+    expect(
+      vigenciaDelPlan(
+        suscripcion({ venceEl: '2026-11-23', diasRestantes: 3, estado: 'por_vencer' }),
+        HOY,
+      ),
+    ).toBe('Pagado hasta el 23 de noviembre · vence en 3 días');
+  });
+
+  it('si venció, dice hasta cuándo puede pagar; si ya se suspendió, solo cuándo venció', () => {
+    const vencida = suscripcion({
+      venceEl: '2026-11-19',
+      graciaHasta: '2026-11-22',
+      diasRestantes: -1,
+      estado: 'vencida',
+    });
+    expect(vigenciaDelPlan(vencida, HOY)).toBe(
+      'Venció el 19 de noviembre · puedes pagar hasta el 22 de noviembre',
+    );
+    expect(vigenciaDelPlan({ ...vencida, diasRestantes: -10, estado: 'suspendida' }, HOY)).toBe(
+      'Venció el 19 de noviembre',
     );
   });
 });
