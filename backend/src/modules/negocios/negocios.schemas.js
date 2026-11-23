@@ -1,6 +1,7 @@
 // @ts-check
 // Esquemas del registro de un negocio nuevo y de su configuración.
 import { z } from 'zod';
+import { CLAVES_MODULOS } from '../../config/modulos.js';
 import { aDecimal } from '../../lib/dinero.js';
 import {
   alMenosUnCampo,
@@ -128,27 +129,50 @@ export const esquemaConfiguracionNegocio = alMenosUnCampo(
 /** Ciclo de pago del plan. */
 const esquemaCicloPago = z.enum(['mensual', 'anual']);
 
+/** Clave de un plan del catálogo ("restaurante"). Que exista se revisa en el servicio. */
+const esquemaClavePlan = z
+  .string()
+  .trim()
+  .regex(/^[a-z0-9_]{2,40}$/, 'plan inválido');
+
 /** POST /negocios/actual/suscripcion/pagos: el negocio pagó un plan. */
 export const esquemaPagoSuscripcion = z.object({
-  // La prueba no se paga: el pago es de un plan.
-  plan: z.enum(['esencial', 'restaurante', 'pro']),
+  plan: esquemaClavePlan,
   cicloPago: esquemaCicloPago,
-  // Para la auditoría: cómo y cuánto pagó, por ejemplo "Nequi, $139.000".
+  // Para la auditoría: cómo y cuánto pagó, por ejemplo "Nequi, $120.000".
   nota: z.string().trim().max(200, 'máximo 200 caracteres').optional(),
 });
 
 /**
- * PATCH /negocios/actual/suscripcion: corrige el plan, el ciclo, el último día pagado o la
- * suspensión a mano. Al menos un valor.
+ * PATCH /negocios/actual/suscripcion: corrige la suscripción y arma el plan personalizado del
+ * negocio. Al menos un valor.
  */
 export const esquemaAjusteSuscripcion = alMenosUnCampo(
   z
     .object({
-      plan: z.enum(['prueba', 'esencial', 'restaurante', 'pro']),
+      plan: esquemaClavePlan,
+      // true: vuelve a la prueba (queda sin ciclo de pago). false: sale de la prueba sin
+      // registrar un pago (necesita un ciclo).
+      enPrueba: z.boolean(),
       cicloPago: esquemaCicloPago,
       // Último día pagado, en fecha de Colombia.
       venceEl: z.iso.date('use el formato AAAA-MM-DD'),
       suspendida: z.boolean(),
+      // Los módulos que el negocio debe tener activos (los interruptores). Se guardan como
+      // diferencia con su plan.
+      modulos: z.array(z.enum(CLAVES_MODULOS, 'módulo inválido')).max(CLAVES_MODULOS.length * 2),
+      // Límite propio de usuarios; null = el del plan.
+      maxUsuarios: z
+        .int('debe ser un número entero')
+        .min(1, 'mínimo 1 usuario')
+        .max(1000, 'máximo 1000 usuarios')
+        .nullable(),
+      // Lo que paga por su ciclo si se acordó un precio distinto; null = el del plan.
+      precioAcordado: esquemaMonto.nullable(),
     })
-    .partial(),
+    .partial()
+    .refine((datos) => !(datos.enPrueba === true && datos.cicloPago), {
+      message: 'la prueba no tiene ciclo de pago',
+      path: ['cicloPago'],
+    }),
 );

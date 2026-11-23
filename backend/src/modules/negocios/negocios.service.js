@@ -10,7 +10,7 @@ import { hashearContrasena } from '../../lib/contrasenas.js';
 import { AppError } from '../../lib/errors.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { crearSesion } from '../auth/auth.service.js';
-import { CAMPOS_SUSCRIPCION, presentarSuscripcion } from './suscripcion.js';
+import { CAMPOS_SUSCRIPCION, presentarConSuscripcion } from './suscripcion.js';
 
 /** @typedef {import('../../lib/tokens.js').DatosSesion} DatosSesion */
 
@@ -38,15 +38,15 @@ export const DATOS_NEGOCIO = /** @type {const} */ ({
  * Datos del negocio para el cliente del API:
  * - si factura electrónicamente: uno no responsable de IVA ni del impuesto al consumo no lo
  *   hace y entrega recibo de venta;
- * - su suscripción a Zenda, con el estado ya calculado (ver suscripcion.js).
+ * - su suscripción a Zenda (plan, ajustes y estado ya calculado), sus módulos activos y su
+ *   límite de usuarios (ver suscripcion.js).
  * @template {{ regimenImpuesto: RegimenImpuesto }} T
- * @param {T & DatosSuscripcion} negocio
+ * @param {T & DatosSuscripcion} registro
  */
-export function presentarNegocio({ plan, cicloPago, venceEl, suspendida, ...negocio }) {
+export function presentarNegocio(registro) {
   return {
-    ...negocio,
-    facturaElectronica: facturaElectronica(negocio.regimenImpuesto),
-    suscripcion: presentarSuscripcion({ plan, cicloPago, venceEl, suspendida }),
+    ...presentarConSuscripcion(registro),
+    facturaElectronica: facturaElectronica(registro.regimenImpuesto),
   };
 }
 

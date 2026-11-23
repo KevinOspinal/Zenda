@@ -14,6 +14,7 @@ import { rutasMesas } from './modules/mesas/mesas.routes.js';
 import { rutasNegocios } from './modules/negocios/negocios.routes.js';
 import { rutasGruposOpciones } from './modules/opciones/opciones.routes.js';
 import { rutasPedidos } from './modules/pedidos/pedidos.routes.js';
+import { rutasPlanes } from './modules/planes/planes.routes.js';
 import { rutasRecibos } from './modules/recibos/recibos.routes.js';
 import { rutasReportes } from './modules/reportes/reportes.routes.js';
 import { rutasUsuarios } from './modules/usuarios/usuarios.routes.js';
@@ -21,6 +22,7 @@ import { rutasUsuarios } from './modules/usuarios/usuarios.routes.js';
 /** @type {ReadonlyArray<[prefijo: string, rutas: import('express').Router]>} */
 export const MODULOS = Object.freeze([
   ['/negocios', rutasNegocios],
+  ['/planes', rutasPlanes],
   ['/auth', rutasAuth],
   ['/usuarios', rutasUsuarios],
   ['/menu', rutasMenu],

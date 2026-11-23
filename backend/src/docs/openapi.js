@@ -14,6 +14,7 @@ import { documentacionMesasYClientes } from './rutas/mesasYClientes.js';
 import { documentacionNegocios } from './rutas/negocios.js';
 import { documentacionOpciones } from './rutas/opciones.js';
 import { documentacionPedidos } from './rutas/pedidos.js';
+import { documentacionPlanes } from './rutas/planes.js';
 import { documentacionRecibos } from './rutas/recibos.js';
 import { documentacionUsuarios } from './rutas/usuarios.js';
 
@@ -273,6 +274,10 @@ export const documentoOpenApi = {
         'Registro de un restaurante o cafetería nuevo y su configuración (propina, recibo, Bre-B y facturación).',
     },
     {
+      name: 'Planes',
+      description: 'Catálogo de planes de Zenda y los módulos que trae cada uno.',
+    },
+    {
       name: 'Autenticación',
       description: 'Iniciar sesión, renovar el token y cerrar sesión. **Empieza aquí.**',
     },
@@ -310,6 +315,7 @@ export const documentoOpenApi = {
   ],
   paths: {
     ...documentacionNegocios,
+    ...documentacionPlanes,
     ...documentacionAuth,
     ...documentacionUsuarios,
     ...documentacionMenu,

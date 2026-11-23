@@ -1,105 +1,179 @@
 // @ts-check
 // Lo que hace el administrador de Zenda con la suscripción de un negocio: registrar un pago
-// (corre el vencimiento 1 mes o 1 año) y corregir el plan, la fecha o la suspensión a mano.
-// Todo queda en la auditoría del negocio. Las reglas de fechas están en suscripcion.js.
+// (corre el vencimiento 1 mes o 1 año) y corregir la suscripción o armar su plan personalizado
+// (plan, prueba, ciclo, fecha, suspensión, módulos, límite de usuarios y precio). Todo queda en
+// la auditoría del negocio. Las reglas de fechas están en suscripcion.js y las de los ajustes
+// en planDelNegocio.js.
 import { ACCIONES, registrarAuditoria } from '../../lib/auditoria.js';
 import { AppError } from '../../lib/errors.js';
 import { fechaParaLaBase, textoDeFecha } from '../../lib/fechas.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { DATOS_NEGOCIO, presentarNegocio } from './negocios.service.js';
+import { CAMPOS_PLAN, ajustesQueQuedan } from './planDelNegocio.js';
 import { CAMPOS_SUSCRIPCION, vencimientoDespuesDelPago } from './suscripcion.js';
 
 /** @typedef {import('../../lib/tokens.js').DatosSesion} DatosSesion */
-/** @typedef {import('./suscripcion.js').Plan} Plan */
+/** @typedef {import('../../lib/negocio.js').TransaccionPrisma} TransaccionPrisma */
 /** @typedef {import('./suscripcion.js').CicloPago} CicloPago */
 /** @typedef {import('./suscripcion.js').DatosSuscripcion} DatosSuscripcion */
+/** @typedef {import('./planDelNegocio.js').PlanDelCatalogo} PlanDelCatalogo */
+/** @typedef {import('./planDelNegocio.js').CambiosDeAjustes} CambiosDeAjustes */
 
 /**
  * La suscripción guardada, en texto, para la auditoría.
- * @param {DatosSuscripcion} datos
+ * @param {Omit<DatosSuscripcion, 'planDeZenda'>} datos
  */
-function paraLaAuditoria({ plan, cicloPago, venceEl, suspendida }) {
-  return { plan, cicloPago, venceEl: textoDeFecha(venceEl), suspendida };
+function paraLaAuditoria(datos) {
+  return {
+    plan: datos.plan,
+    cicloPago: datos.cicloPago,
+    venceEl: textoDeFecha(datos.venceEl),
+    suspendida: datos.suspendida,
+    modulosAgregados: datos.modulosAgregados,
+    modulosQuitados: datos.modulosQuitados,
+    maxUsuarios: datos.maxUsuarios,
+    precioAcordado: datos.precioAcordado === null ? null : datos.precioAcordado.toFixed(2),
+  };
+}
+
+/**
+ * El plan con el que queda el negocio. Si es el mismo que tiene, sirve aunque esté archivado
+ * (lo conserva); uno nuevo tiene que existir y no estar archivado.
+ * @param {TransaccionPrisma} tx
+ * @param {DatosSuscripcion} anterior
+ * @param {string} clave
+ * @returns {Promise<PlanDelCatalogo>}
+ * @throws {AppError} 422 si el plan no existe o está archivado.
+ */
+async function planConElQueQueda(tx, anterior, clave) {
+  if (clave === anterior.plan) return anterior.planDeZenda;
+  const plan = await tx.plan.findUnique({
+    where: { clave },
+    select: { ...CAMPOS_PLAN, archivado: true },
+  });
+  if (!plan || plan.archivado) {
+    throw new AppError(422, 'PLAN_NO_EXISTE', 'Ese plan no existe o ya no se ofrece');
+  }
+  return plan;
+}
+
+/**
+ * Guarda la suscripción nueva, la deja en la auditoría con la anterior y entrega el negocio.
+ * @param {TransaccionPrisma} tx
+ * @param {DatosSesion} sesion
+ * @param {object} cambio
+ * @param {DatosSuscripcion} cambio.anterior
+ * @param {import('@prisma/client').Prisma.TenantUncheckedUpdateInput} cambio.datos
+ * @param {string} cambio.accion
+ * @param {string} [cambio.nota]
+ */
+async function guardarSuscripcion(tx, sesion, { anterior, datos, accion, nota }) {
+  const negocio = await tx.tenant.update({
+    where: { id: sesion.tenantId },
+    data: datos,
+    select: DATOS_NEGOCIO,
+  });
+  await registrarAuditoria(tx, sesion, {
+    accion,
+    entidad: 'tenants',
+    entidadId: sesion.tenantId,
+    detalle: {
+      anterior: paraLaAuditoria(anterior),
+      nuevo: paraLaAuditoria(negocio),
+      ...(nota ? { nota } : {}),
+    },
+  });
+  return presentarNegocio(negocio);
 }
 
 /**
  * Registra que el negocio pagó un plan: el vencimiento se corre 1 mes o 1 año (ver
- * vencimientoDespuesDelPago) y, si Zenda lo había suspendido a mano, se reactiva.
+ * vencimientoDespuesDelPago), sale de la prueba y, si Zenda lo había suspendido a mano, se
+ * reactiva. Si cambia de plan o de ciclo, los ajustes se acomodan (ver ajustesQueQuedan).
  * @param {DatosSesion} sesion
- * @param {{ plan: Exclude<Plan, 'prueba'>, cicloPago: CicloPago, nota?: string }} pago
+ * @param {{ plan: string, cicloPago: CicloPago, nota?: string }} pago
+ * @throws {AppError} 422 si el plan no existe o está archivado.
  */
 export function registrarPagoSuscripcion(sesion, { plan, cicloPago, nota }) {
   return conNegocio(sesion.tenantId, async (tx) => {
-    // 1. Leer la suscripción como está.
+    // 1. Leer la suscripción como está y el plan pagado.
     const anterior = await tx.tenant.findUniqueOrThrow({
       where: { id: sesion.tenantId },
       select: CAMPOS_SUSCRIPCION,
     });
+    const planPagado = await planConElQueQueda(tx, anterior, plan);
 
-    // 2. Calcular hasta cuándo queda pagado y guardar.
+    // 2. Calcular hasta cuándo queda pagado y con qué ajustes.
     const venceEl = vencimientoDespuesDelPago(anterior, cicloPago);
-    const negocio = await tx.tenant.update({
-      where: { id: sesion.tenantId },
-      data: { plan, cicloPago, venceEl: fechaParaLaBase(venceEl), suspendida: false },
-      select: DATOS_NEGOCIO,
+    const ajustes = ajustesQueQuedan({
+      anteriores: anterior,
+      plan: planPagado,
+      cambiaDePlan: plan !== anterior.plan,
+      cambiaDeCiclo: cicloPago !== anterior.cicloPago,
     });
 
-    // 3. Dejarlo en la auditoría, con lo que había antes.
-    await registrarAuditoria(tx, sesion, {
+    // 3. Guardar y dejarlo en la auditoría, con lo que había antes.
+    return guardarSuscripcion(tx, sesion, {
+      anterior,
+      datos: { plan, cicloPago, venceEl: fechaParaLaBase(venceEl), suspendida: false, ...ajustes },
       accion: ACCIONES.REGISTRAR_PAGO_SUSCRIPCION,
-      entidad: 'tenants',
-      entidadId: sesion.tenantId,
-      detalle: {
-        anterior: paraLaAuditoria(anterior),
-        nuevo: paraLaAuditoria(negocio),
-        ...(nota ? { nota } : {}),
-      },
+      nota,
     });
-    return presentarNegocio(negocio);
   });
 }
 
 /**
- * Corrige la suscripción: el plan, el ciclo, el último día pagado o la suspensión a mano.
- * La prueba no tiene ciclo de pago; un plan pagado sí.
+ * Corrige la suscripción y arma el plan personalizado del negocio.
+ * - Plan: cambiarlo no cambia la prueba (un negocio en prueba pasa a probar otro plan).
+ * - Prueba: `enPrueba: true` la vuelve a la prueba (borra el ciclo); dar un ciclo la saca. Un
+ *   negocio fuera de la prueba necesita su ciclo.
+ * - Fecha y suspensión a mano.
+ * - Módulos, límite de usuarios y precio acordado (ver ajustesQueQuedan).
  * @param {DatosSesion} sesion
- * @param {{ plan?: Plan, cicloPago?: CicloPago, venceEl?: string, suspendida?: boolean }} datos
- * @throws {AppError} 422 si queda un plan pagado sin ciclo de pago.
+ * @param {{ plan?: string, enPrueba?: boolean, cicloPago?: CicloPago, venceEl?: string,
+ *   suspendida?: boolean } & CambiosDeAjustes} datos
+ * @throws {AppError} 422 si el plan no existe o queda fuera de la prueba sin ciclo de pago.
  */
 export function ajustarSuscripcion(sesion, datos) {
   return conNegocio(sesion.tenantId, async (tx) => {
-    // 1. Leer la suscripción como está.
+    // 1. Leer la suscripción como está y el plan con el que queda.
     const anterior = await tx.tenant.findUniqueOrThrow({
       where: { id: sesion.tenantId },
       select: CAMPOS_SUSCRIPCION,
     });
+    const clavePlan = datos.plan ?? anterior.plan;
+    const plan = await planConElQueQueda(tx, anterior, clavePlan);
 
-    // 2. El plan y el ciclo van juntos: en la prueba no hay ciclo.
-    const plan = datos.plan ?? anterior.plan;
-    const cicloPago = plan === 'prueba' ? null : (datos.cicloPago ?? anterior.cicloPago);
-    if (plan !== 'prueba' && !cicloPago) {
+    // 2. La prueba no tiene ciclo; fuera de ella, el negocio necesita uno.
+    const cicloPago = datos.enPrueba ? null : (datos.cicloPago ?? anterior.cicloPago);
+    if (datos.enPrueba === false && !cicloPago) {
       throw new AppError(422, 'FALTA_CICLO_DE_PAGO', 'Indique si el plan se paga mensual o anual');
     }
 
-    // 3. Guardar.
-    const negocio = await tx.tenant.update({
-      where: { id: sesion.tenantId },
-      data: {
-        plan,
+    // 3. Los ajustes con los que queda.
+    const ajustes = ajustesQueQuedan({
+      anteriores: anterior,
+      plan,
+      cambiaDePlan: clavePlan !== anterior.plan,
+      cambiaDeCiclo: cicloPago !== anterior.cicloPago,
+      cambios: {
+        modulos: datos.modulos,
+        maxUsuarios: datos.maxUsuarios,
+        precioAcordado: datos.precioAcordado,
+      },
+    });
+
+    // 4. Guardar y dejarlo en la auditoría, con lo que había antes.
+    return guardarSuscripcion(tx, sesion, {
+      anterior,
+      datos: {
+        plan: clavePlan,
         cicloPago,
         venceEl: datos.venceEl ? fechaParaLaBase(datos.venceEl) : undefined,
         suspendida: datos.suspendida,
+        ...ajustes,
       },
-      select: DATOS_NEGOCIO,
-    });
-
-    // 4. Dejarlo en la auditoría, con lo que había antes.
-    await registrarAuditoria(tx, sesion, {
       accion: ACCIONES.CAMBIAR_SUSCRIPCION,
-      entidad: 'tenants',
-      entidadId: sesion.tenantId,
-      detalle: { anterior: paraLaAuditoria(anterior), nuevo: paraLaAuditoria(negocio) },
     });
-    return presentarNegocio(negocio);
   });
 }

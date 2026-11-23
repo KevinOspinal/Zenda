@@ -7,7 +7,7 @@ import {
 } from '../../modules/auth/auth.schemas.js';
 import { TODOS, cuerpo, operacion, respuesta } from '../ayudantes.js';
 import { ID, TOKEN_EJEMPLO, USUARIO_CAJERO } from '../ejemplos.js';
-import { EXPLICACION_SUSCRIPCION, SUSCRIPCION_AL_DIA } from './negocios.js';
+import { EXPLICACION_SUSCRIPCION, PLAN_RESTAURANTE, SUSCRIPCION_AL_DIA } from './negocios.js';
 
 /** Respuesta cuando el negocio no pagó o Zenda lo suspendió. */
 const CUENTA_SUSPENDIDA = respuesta(
@@ -210,6 +210,7 @@ ${EXPLICACION_SUSCRIPCION}`,
             ciudad: 'Cali',
             regimenImpuesto: 'responsable_inc',
             suscripcion: SUSCRIPCION_AL_DIA,
+            ...PLAN_RESTAURANTE,
           },
         }),
       },

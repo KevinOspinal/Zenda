@@ -43,17 +43,6 @@ enum RegimenImpuesto {
   @@map("regimen_impuesto")
 }
 
-/// Plan de Zenda que tiene el negocio. Todo negocio empieza con 1 mes de prueba gratis.
-/// Por ahora el plan es solo el nombre: todos los planes tienen las mismas funciones.
-enum PlanSuscripcion {
-  prueba
-  esencial
-  restaurante
-  pro
-
-  @@map("plan_suscripcion")
-}
-
 /// Cada cuánto paga el negocio su plan.
 enum CicloPago {
   mensual
@@ -176,46 +165,86 @@ enum AmbienteProveedor {
   @@map("ambiente_proveedor")
 }
 
+// ───────────────────────────── Planes de Zenda ─────────────────────────────
+
+/// Catálogo de planes de Zenda. Es una tabla de Zenda, no de un negocio: no lleva tenant_id
+/// ni RLS (como tenants). Los módulos son claves de src/config/modulos.js: lo que no está en
+/// ningún módulo viene en todos los planes.
+model Plan {
+  // Identificador estable que usa el API ("restaurante"). El nombre se puede cambiar; la clave no.
+  clave         String   @id @db.VarChar(40)
+  nombre        String   @db.VarChar(60)
+  // Para quién es, como en la página de ventas.
+  descripcion   String?  @db.VarChar(200)
+  precioMensual Decimal  @map("precio_mensual") @db.Decimal(14, 2)
+  precioAnual   Decimal  @map("precio_anual") @db.Decimal(14, 2)
+  // Null = usuarios ilimitados.
+  maxUsuarios   Int?     @map("max_usuarios")
+  modulos       String[] @default([])
+  // Un plan archivado ya no se puede asignar; los negocios que lo tienen lo conservan.
+  archivado     Boolean  @default(false)
+  // Orden en que se muestran los planes (Esencial, Restaurante, Pro).
+  orden         Int      @default(0)
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  negocios Tenant[]
+
+  @@map("planes")
+}
+
 // ───────────────────────────── Negocios y usuarios ─────────────────────────────
 
 /// Cada restaurante o cafetería que usa el sistema. Es la única tabla sin tenant_id.
 model Tenant {
-  id              String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  nombre          String
-  nit             String          @unique @db.VarChar(20)
-  ciudad          String?
+  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  nombre           String
+  nit              String          @unique @db.VarChar(20)
+  ciudad           String?
   // Suscripción a Zenda (ver src/modules/negocios/suscripcion.js). La maneja solo el
-  // administrador de Zenda; el estado (al día, por vencer, vencida, suspendida) se calcula
-  // con la fecha, no se guarda.
-  plan            PlanSuscripcion @default(prueba)
-  // Null mientras está en prueba.
-  cicloPago       CicloPago?      @map("ciclo_pago")
+  // administrador de Zenda; el estado (prueba, al día, por vencer, vencida, suspendida) se
+  // calcula con la fecha, no se guarda.
+  // Clave del plan del catálogo (tabla planes). En la prueba gratis el negocio prueba este
+  // plan: un negocio nuevo prueba Restaurante.
+  plan             String          @default("restaurante") @db.VarChar(40)
+  // Null mientras está en prueba: así se sabe que aún no ha pagado.
+  cicloPago        CicloPago?      @map("ciclo_pago")
   // Último día pagado (fecha de Colombia). Un negocio nuevo tiene 1 mes de prueba.
-  venceEl         DateTime        @default(dbgenerated("((timezone('America/Bogota'::text, now()))::date + '1 mon'::interval)")) @map("vence_el") @db.Date
+  venceEl          DateTime        @default(dbgenerated("((timezone('America/Bogota'::text, now()))::date + '1 mon'::interval)")) @map("vence_el") @db.Date
   // Zenda la suspendió a mano: nadie del negocio entra, aunque la fecha no haya vencido.
-  suspendida      Boolean         @default(false)
+  suspendida       Boolean         @default(false)
+  // Ajustes del plan para este negocio (plan personalizado). Los módulos activos son los del
+  // plan, más los agregados, menos los quitados (ver src/modules/negocios/planDelNegocio.js).
+  modulosAgregados String[]        @default([]) @map("modulos_agregados")
+  modulosQuitados  String[]        @default([]) @map("modulos_quitados")
+  // Límite de usuarios propio de este negocio; null = el del plan.
+  maxUsuarios      Int?            @map("max_usuarios")
+  // Lo que paga este negocio por su ciclo (mes o año) si se acordó un precio distinto al del
+  // catálogo; null = el precio del plan.
+  precioAcordado   Decimal?        @map("precio_acordado") @db.Decimal(14, 2)
   // Define qué impuesto cobra el negocio: INC 8 %, IVA 19 % (franquicia) o ninguno.
-  regimenImpuesto RegimenImpuesto @default(responsable_inc) @map("regimen_impuesto")
+  regimenImpuesto  RegimenImpuesto @default(responsable_inc) @map("regimen_impuesto")
   // Porcentaje de propina que se le sugiere al cliente (Ley 1935 de 2018: máximo 10 %).
   // En 0 el negocio no sugiere propina.
-  propinaSugerida Decimal         @default(10) @map("propina_sugerida") @db.Decimal(5, 2)
+  propinaSugerida  Decimal         @default(10) @map("propina_sugerida") @db.Decimal(5, 2)
   // Valor del domicilio que se propone en cada pedido a domicilio (se puede cambiar en cada uno).
-  valorDomicilio  Decimal         @default(3000) @map("valor_domicilio") @db.Decimal(14, 2)
+  valorDomicilio   Decimal         @default(3000) @map("valor_domicilio") @db.Decimal(14, 2)
   // Datos que aparecen en el recibo de venta (negocios que no facturan electrónicamente).
-  direccion       String?         @db.VarChar(200)
-  telefono        String?         @db.VarChar(20)
+  direccion        String?         @db.VarChar(200)
+  telefono         String?         @db.VarChar(20)
   // Mensaje al pie del recibo, por ejemplo "¡Gracias por tu compra!".
-  pieRecibo       String?         @map("pie_recibo") @db.VarChar(200)
+  pieRecibo        String?         @map("pie_recibo") @db.VarChar(200)
   // Último número de recibo de venta que se dio (numeración propia y continua).
-  ultimoRecibo    Int             @default(0) @map("ultimo_recibo")
+  ultimoRecibo     Int             @default(0) @map("ultimo_recibo")
   // Cobro por Bre-B (transferencias inmediatas): salen en la precuenta y en el cobro por
   // transferencia. La llave es la del negocio en su banco (celular, correo, documento,
   // @alfanumérica o código de comercio). Del QR se guarda su contenido (el texto que lleva el
   // código), no la imagen: así se dibuja nítido en pantalla y en papel.
-  llaveBreB       String?         @map("llave_bre_b") @db.VarChar(100)
-  qrBreB          String?         @map("qr_bre_b") @db.VarChar(512)
-  creadoEn        DateTime        @default(now()) @map("creado_en") @db.Timestamptz(6)
+  llaveBreB        String?         @map("llave_bre_b") @db.VarChar(100)
+  qrBreB           String?         @map("qr_bre_b") @db.VarChar(512)
+  creadoEn         DateTime        @default(now()) @map("creado_en") @db.Timestamptz(6)
 
+  planDeZenda           Plan                    @relation(fields: [plan], references: [clave], onUpdate: Cascade, onDelete: Restrict)
   usuarios              Usuario[]
   sesiones              SesionUsuario[]
   mesas                 Mesa[]

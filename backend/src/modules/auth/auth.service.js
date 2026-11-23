@@ -13,9 +13,10 @@ import {
   negocioDelRefreshToken,
 } from '../../lib/tokens.js';
 import {
+  CAMPOS_ESTADO_SUSCRIPCION,
   CAMPOS_SUSCRIPCION,
   estaSuspendida,
-  presentarSuscripcion,
+  presentarConSuscripcion,
 } from '../negocios/suscripcion.js';
 
 /** @typedef {import('../../lib/negocio.js').TransaccionPrisma} TransaccionPrisma */
@@ -150,7 +151,7 @@ export async function renovarSesion(refreshToken) {
     if (!puedeEntrarConLaCuentaSuspendida(sesion.usuario.rol)) {
       const negocio = await tx.tenant.findUniqueOrThrow({
         where: { id: tenantId },
-        select: CAMPOS_SUSCRIPCION,
+        select: CAMPOS_ESTADO_SUSCRIPCION,
       });
       if (estaSuspendida(negocio)) return { error: errorCuentaSuspendida() };
     }
@@ -202,7 +203,8 @@ export async function obtenerPerfil({ usuarioId, tenantId }) {
     const negocio = await tx.tenant.findUnique({
       where: { id: tenantId },
       // La ciudad completa las direcciones de los domicilios al abrirlas en el mapa. La
-      // suscripción decide los avisos de la app (prueba, por vencer, vencida).
+      // suscripción decide los avisos de la app (prueba, por vencer, vencida) y qué pantallas
+      // muestra según los módulos del plan.
       select: {
         id: true,
         nombre: true,
@@ -222,13 +224,9 @@ export async function obtenerPerfil({ usuarioId, tenantId }) {
 
   // Se devuelven solo los datos públicos del usuario.
   const { id, nombre, email, rol } = perfil.usuario;
-  const { plan, cicloPago, venceEl, suspendida, ...negocio } = perfil.negocio;
   return {
     usuario: { id, nombre, email, rol },
-    negocio: {
-      ...negocio,
-      suscripcion: presentarSuscripcion({ plan, cicloPago, venceEl, suspendida }),
-    },
+    negocio: presentarConSuscripcion(perfil.negocio),
   };
 }
 

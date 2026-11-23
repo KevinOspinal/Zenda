@@ -11,30 +11,59 @@ import { ID, TOKEN_EJEMPLO } from '../ejemplos.js';
 
 const ID_NEGOCIO_NUEVO = 'f0e1d2c3-b4a5-4697-8879-6a5b4c3d2e1f';
 
+/** Un negocio sin ajustes: tiene exactamente lo de su plan. */
+const SIN_AJUSTES = {
+  modulosAgregados: [],
+  modulosQuitados: [],
+  maxUsuarios: null,
+  precioAcordado: null,
+};
+
 /** Suscripción de un negocio con el plan Restaurante mensual, al día. */
 export const SUSCRIPCION_AL_DIA = {
   plan: 'restaurante',
+  nombrePlan: 'Restaurante',
+  enPrueba: false,
   cicloPago: 'mensual',
+  precio: '120000',
   venceEl: '2026-12-19',
   graciaHasta: '2026-12-22',
   diasRestantes: 29,
   suspendidaAMano: false,
   estado: 'al_dia',
+  ajustes: SIN_AJUSTES,
+};
+
+/** Lo que puede usar un negocio con el plan Restaurante sin ajustes. */
+export const PLAN_RESTAURANTE = {
+  modulos: ['domicilios', 'avisos_mesero', 'inventario', 'clientes', 'reportes'],
+  maxUsuarios: 10,
 };
 
 /** Qué significa cada campo de `suscripcion`, para las descripciones. */
 export const EXPLICACION_SUSCRIPCION = `
 **Suscripción a Zenda** (\`suscripcion\`): la maneja solo el administrador de Zenda. La app
 muestra los avisos con estos datos.
-- \`plan\`: \`prueba\` (el primer mes, gratis), \`esencial\`, \`restaurante\` o \`pro\`.
-- \`cicloPago\`: \`mensual\` o \`anual\`; \`null\` en la prueba.
+- \`plan\`: clave del plan del catálogo (\`esencial\`, \`restaurante\`, \`pro\` u otro; ver
+  \`GET /planes\`). \`nombrePlan\`: cómo se llama.
+- \`enPrueba\`: está en el primer mes gratis, probando su plan (aún no ha pagado).
+- \`cicloPago\`: \`mensual\` o \`anual\`; \`null\` en la prueba. \`precio\`: lo que paga por
+  su ciclo (en la prueba, el del mes).
 - \`venceEl\`: último día pagado (fecha de Colombia). \`diasRestantes\`: 0 si vence hoy,
   negativo si ya venció.
 - \`graciaHasta\`: último día en que funciona sin pagar (3 días después de \`venceEl\`).
 - \`estado\`: \`prueba\`, \`al_dia\`, \`por_vencer\` (faltan 7 días o menos), \`vencida\`
   (en los días de gracia: todo funciona) o \`suspendida\` (nadie del negocio puede ingresar,
   salvo el administrador de Zenda). \`suspendidaAMano\`: Zenda la suspendió aunque la fecha no
-  haya vencido.`;
+  haya vencido.
+- \`ajustes\`: en qué se diferencia este negocio de su plan (su plan personalizado):
+  \`modulosAgregados\`, \`modulosQuitados\`, \`maxUsuarios\` y \`precioAcordado\` (\`null\` =
+  los del plan).
+
+**Lo que puede usar** (fuera de \`suscripcion\`): \`modulos\` son los módulos que tiene
+activos (los de su plan, más los agregados, menos los quitados; ver \`GET /planes\`) y
+\`maxUsuarios\` cuántos usuarios puede tener (\`null\` = ilimitados). La app muestra u oculta
+pantallas con ellos.`;
 
 /** El negocio del demo, como lo entregan GET y PATCH /negocios/actual. */
 const NEGOCIO_ACTUAL = {
@@ -54,6 +83,7 @@ const NEGOCIO_ACTUAL = {
   // Calculado: los no responsables de IVA ni del impuesto al consumo no facturan electrónicamente.
   facturaElectronica: true,
   suscripcion: SUSCRIPCION_AL_DIA,
+  ...PLAN_RESTAURANTE,
 };
 
 export const documentacionNegocios = {
@@ -79,7 +109,9 @@ de Zenda**; el dueño del restaurante se crea después con \`POST /usuarios\`.
   \`REGISTRO_DESHABILITADO\`). Se controla con la variable \`REGISTRO_HABILITADO\`.
 - El negocio empieza sugiriendo una **propina del 10 %**; el dueño la cambia con
   \`PATCH /negocios/actual\`.
-- Empieza con **1 mes de prueba gratis** (\`suscripcion.plan\`: \`prueba\`).`,
+- Empieza con **1 mes de prueba gratis** del plan **Restaurante**
+  (\`suscripcion.enPrueba\`: \`true\`). El administrador de Zenda le puede cambiar el plan
+  que prueba con \`PATCH /negocios/actual/suscripcion\`.`,
       cuerpo: cuerpo(esquemaRegistroNegocio, {
         ejemplo: {
           negocio: {
@@ -115,14 +147,19 @@ de Zenda**; el dueño del restaurante se crea después con \`POST /usuarios\`.
             regimenImpuesto: 'responsable_inc',
             propinaSugerida: '10',
             suscripcion: {
-              plan: 'prueba',
+              plan: 'restaurante',
+              nombrePlan: 'Restaurante',
+              enPrueba: true,
               cicloPago: null,
+              precio: '120000',
               venceEl: '2026-12-19',
               graciaHasta: '2026-12-22',
               diasRestantes: 30,
               suspendidaAMano: false,
               estado: 'prueba',
+              ajustes: SIN_AJUSTES,
             },
+            ...PLAN_RESTAURANTE,
           },
           tokenAcceso: TOKEN_EJEMPLO,
           refreshToken: `${ID_NEGOCIO_NUEVO}.Qm9vbGVhbnNBcmVGdW5CdXRUaGlzSXNKdXN0QW5FeGFtcGxl`,
@@ -229,8 +266,8 @@ mesa (es por el servicio a la mesa).
       resumen: 'Registrar el pago del plan de Zenda',
       roles: ['administrador_zenda'],
       descripcion: `
-El negocio pagó su plan: se guarda el plan y el ciclo, y el último día pagado (\`venceEl\`) se
-corre **1 mes** (mensual) o **1 año** (anual).
+El negocio pagó su plan: se guarda el plan y el ciclo (sale de la prueba), y el último día
+pagado (\`venceEl\`) se corre **1 mes** (mensual) o **1 año** (anual).
 
 **Desde cuándo se cuenta**
 - Si la cuenta funciona (en prueba, al día, por vencer o vencida en los 3 días de gracia), se
@@ -240,12 +277,18 @@ corre **1 mes** (mensual) o **1 año** (anual).
   pudo trabajar.
 - Si Zenda la había suspendido a mano, el pago la reactiva.
 
+**Si cambia de plan o de ciclo**
+- Cambia de plan: el límite de usuarios y el precio acordado vuelven a los del plan nuevo, y los
+  módulos agregados o quitados se acomodan a él (no se agrega lo que el plan ya trae).
+- Cambia de ciclo (mensual a anual o al revés): el precio acordado vuelve al del plan, porque
+  era el de un mes o el de un año.
+
 Queda en la **auditoría** (\`registrar_pago_suscripcion\`) con la suscripción anterior, la
 nueva y la nota. El negocio puede volver a ingresar de inmediato.`,
       cuerpo: cuerpo(esquemaPagoSuscripcion, {
-        ejemplo: { plan: 'restaurante', cicloPago: 'mensual', nota: 'Nequi, $139.000' },
+        ejemplo: { plan: 'restaurante', cicloPago: 'mensual', nota: 'Nequi, $120.000' },
         descripciones: {
-          plan: '`esencial`, `restaurante` o `pro`.',
+          plan: 'Clave de un plan del catálogo (`GET /planes`). Si no existe o está archivado, 422 `PLAN_NO_EXISTE`.',
           cicloPago: '`mensual` (1 mes) o `anual` (1 año).',
           nota: 'Opcional, para la auditoría: cómo y cuánto pagó. Máximo 200 caracteres.',
         },
@@ -261,42 +304,82 @@ nueva y la nota. El negocio puede volver a ingresar de inmediato.`,
           },
         }),
       },
-      errores: ['400'],
+      errores: ['400', '422'],
     }),
   },
 
   '/negocios/actual/suscripcion': {
     patch: operacion({
       etiqueta: 'Negocios',
-      resumen: 'Corregir el plan, la fecha o suspender la cuenta',
+      resumen: 'Corregir la suscripción y armar el plan personalizado',
       roles: ['administrador_zenda'],
       descripcion: `
-Corrige la suscripción a mano. Envía solo lo que cambia. Para un pago normal usa
-\`POST /negocios/actual/suscripcion/pagos\`, que calcula la fecha.
+Corrige la suscripción a mano y arma el **plan personalizado** del negocio. Envía solo lo que
+cambia. Para un pago normal usa \`POST /negocios/actual/suscripcion/pagos\`, que calcula la
+fecha.
 
-- \`plan\`: \`prueba\`, \`esencial\`, \`restaurante\` o \`pro\`. Pasar a \`prueba\` borra
-  el ciclo de pago; un plan pagado necesita \`cicloPago\` (si no lo tiene, 422
-  \`FALTA_CICLO_DE_PAGO\`).
+**Suscripción**
+- \`plan\`: clave de un plan del catálogo (\`GET /planes\`); si no existe o está archivado,
+  422 \`PLAN_NO_EXISTE\`. Cambiarlo no cambia la prueba: un negocio en prueba pasa a probar
+  otro plan.
+- \`enPrueba\`: \`true\` lo vuelve a la prueba (borra el ciclo de pago; no se puede enviar
+  junto con \`cicloPago\`). \`false\` lo saca de la prueba: necesita un ciclo (si no lo
+  tiene, 422 \`FALTA_CICLO_DE_PAGO\`).
+- \`cicloPago\`: \`mensual\` o \`anual\`. Dar un ciclo a un negocio en prueba lo saca de ella.
 - \`venceEl\`: último día pagado (AAAA-MM-DD, fecha de Colombia). Sirve para dar días de
   cortesía o corregir un error.
 - \`suspendida\`: \`true\` suspende la cuenta aunque la fecha no haya vencido (nadie del
   negocio entra, salvo el administrador de Zenda); \`false\` la reactiva si la fecha está al
   día.
 
+**Plan personalizado** (se guarda como diferencia con el plan, en \`suscripcion.ajustes\`)
+- \`modulos\`: los módulos que el negocio debe tener activos, como quedan los interruptores.
+  Se guarda lo que se agrega y lo que se quita frente al plan: si después cambia lo que trae el
+  plan, al negocio le llega sin perder sus ajustes. \`[]\` deja solo lo que viene en todos los
+  planes.
+- \`maxUsuarios\`: límite propio de usuarios (1 a 1000); \`null\` = el del plan.
+- \`precioAcordado\`: lo que paga por su ciclo si se acordó otro precio; \`null\` = el del
+  plan.
+- Si cambia de plan sin enviar estos valores, el límite y el precio vuelven a los del plan nuevo
+  y los módulos agregados o quitados se acomodan a él. Si cambia de ciclo, el precio acordado
+  vuelve al del plan.
+
 Queda en la **auditoría** (\`cambiar_suscripcion\`) con la suscripción anterior y la nueva.`,
       cuerpo: cuerpo(esquemaAjusteSuscripcion, {
-        ejemplo: { suspendida: true },
+        ejemplo: {
+          plan: 'esencial',
+          modulos: ['domicilios'],
+          maxUsuarios: 5,
+          precioAcordado: '85000',
+        },
         descripciones: {
-          plan: '`prueba`, `esencial`, `restaurante` o `pro`.',
+          plan: 'Clave de un plan del catálogo (`GET /planes`).',
+          enPrueba: '`true` vuelve a la prueba; `false` la termina (necesita ciclo).',
           cicloPago: '`mensual` o `anual`.',
           venceEl: 'Último día pagado, AAAA-MM-DD.',
           suspendida: '`true` suspende la cuenta; `false` quita la suspensión a mano.',
+          modulos: 'Módulos que debe tener activos. Claves de `GET /planes` (`modulos`).',
+          maxUsuarios: 'Límite propio de usuarios; `null` = el del plan.',
+          precioAcordado: 'Precio propio por su ciclo, en pesos; `null` = el del plan.',
         },
       }),
       respuestas: {
-        200: respuesta('El negocio con la suscripción corregida.', {
+        200: respuesta('El negocio con su plan personalizado.', {
           ...NEGOCIO_ACTUAL,
-          suscripcion: { ...SUSCRIPCION_AL_DIA, suspendidaAMano: true, estado: 'suspendida' },
+          suscripcion: {
+            ...SUSCRIPCION_AL_DIA,
+            plan: 'esencial',
+            nombrePlan: 'Esencial',
+            precio: '85000',
+            ajustes: {
+              modulosAgregados: ['domicilios'],
+              modulosQuitados: [],
+              maxUsuarios: 5,
+              precioAcordado: '85000',
+            },
+          },
+          modulos: ['domicilios'],
+          maxUsuarios: 5,
         }),
       },
       errores: ['400', '422'],
