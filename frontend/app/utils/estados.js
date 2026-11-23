@@ -221,6 +221,12 @@ export const ACCIONES_AUDITORIA = Object.freeze({
     color: 'warning',
     icono: 'i-lucide-calendar-cog',
   },
+  // Zenda creó el negocio con su dueño desde la consola.
+  crear_negocio: {
+    etiqueta: 'Negocio creado por Zenda',
+    color: 'info',
+    icono: 'i-lucide-store',
+  },
   liquidar_domiciliario: {
     etiqueta: 'Domiciliario liquidado',
     color: 'info',

@@ -135,7 +135,11 @@ function lineasDeDetalle(detalle) {
             <span class="text-sm text-muted">{{ fechaRelativa(registro.fecha) }}</span>
           </div>
           <p class="text-sm text-toned">
-            {{ registro.usuario?.nombre ?? 'Alguien' }}
+            <!-- Lo hizo un usuario del negocio, o Zenda desde su consola. -->
+            {{
+              registro.usuario?.nombre ??
+              (registro.cuentaZenda ? `Zenda · ${registro.cuentaZenda.nombre}` : 'Alguien')
+            }}
             <span v-if="registro.usuario?.rol" class="text-muted"
               >({{ ROLES[registro.usuario.rol]?.etiqueta }})</span
             >
