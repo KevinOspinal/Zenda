@@ -1,9 +1,20 @@
 // @ts-check
-// Documentación de la consola de Zenda (/plataforma): el ingreso de las cuentas de Zenda.
+// Documentación de la consola de Zenda (/plataforma): el ingreso de las cuentas de Zenda y los
+// negocios.
 import { esquemaRefreshToken } from '../../modules/auth/auth.schemas.js';
 import { esquemaLoginConsola } from '../../modules/consola/auth.routes.js';
-import { cuerpo, operacionDeConsola, respuesta } from '../ayudantes.js';
-import { TOKEN_EJEMPLO } from '../ejemplos.js';
+import {
+  esquemaCrearNegocio,
+  esquemaFiltrosNegocios,
+  esquemaIdNegocio,
+} from '../../modules/consola/negocios.schemas.js';
+import {
+  esquemaAjusteSuscripcion,
+  esquemaPagoSuscripcion,
+} from '../../modules/negocios/negocios.schemas.js';
+import { cuerpo, operacionDeConsola, parametros, respuesta } from '../ayudantes.js';
+import { ID, TOKEN_EJEMPLO } from '../ejemplos.js';
+import { EXPLICACION_SUSCRIPCION, PLAN_RESTAURANTE, SUSCRIPCION_AL_DIA } from './negocios.js';
 
 /** Id de ejemplo de una cuenta de Zenda. */
 export const ID_CUENTA_ZENDA = '2c4e6a80-1b3d-4f5a-8c7e-9d0b1a2c3e4f';
@@ -27,6 +38,50 @@ const cuerpoRefresh = cuerpo(esquemaRefreshToken, {
   ejemplo: { refreshToken: 'consola.Vb3k9...' },
   descripciones: { refreshToken: 'El que entregó el ingreso o la última renovación.' },
 });
+
+/** Un negocio en la lista de la consola. */
+const NEGOCIO_EN_LA_LISTA = {
+  id: ID.negocio,
+  nombre: 'La Industria',
+  nit: '900111222',
+  ciudad: 'Cali',
+  regimenImpuesto: 'responsable_inc',
+  creadoEn: '2026-10-27T01:49:59.000Z',
+  facturaElectronica: true,
+  suscripcion: SUSCRIPCION_AL_DIA,
+  ...PLAN_RESTAURANTE,
+  usuarios: { usados: 4, limite: 10 },
+};
+
+/** La ficha de un negocio. */
+const FICHA_DEL_NEGOCIO = {
+  ...NEGOCIO_EN_LA_LISTA,
+  duenos: [{ nombre: 'Rosa Montoya', email: 'dueno@laindustria.test' }],
+  historialDelPlan: [
+    {
+      fecha: '2026-11-19T15:02:11.000Z',
+      accion: 'registrar_pago_suscripcion',
+      autor: { nombre: 'Kevin Acevedo', desdeLaConsola: true },
+      detalle: {
+        anterior: { plan: 'restaurante', cicloPago: null, venceEl: '2026-11-19' },
+        nuevo: { plan: 'restaurante', cicloPago: 'mensual', venceEl: '2026-12-19' },
+        nota: 'Nequi, $120.000',
+      },
+    },
+  ],
+};
+
+const PARAMETRO_ID = parametros('path', esquemaIdNegocio, {
+  id: { descripcion: 'Id del negocio.', ejemplo: ID.negocio },
+});
+
+const EXPLICACION_FICHA = `
+**La ficha** trae lo mismo que la lista, más:
+- \`duenos\`: nombre y correo de los dueños activos, para contactarlos.
+- \`historialDelPlan\`: la creación del negocio, sus pagos y los cambios a su plan, de lo más
+  reciente a lo más antiguo (máximo 50). \`autor.desdeLaConsola\` dice si lo hizo una cuenta
+  de Zenda desde la consola o alguien con cuenta en el negocio (su administrador de Zenda).
+  \`detalle\` trae la suscripción de antes y la de después, y la nota del pago.`;
 
 export const documentacionConsola = {
   '/plataforma/auth/login': {
@@ -114,6 +169,148 @@ siguiente petición (responde 401), sin esperar a que venza el token.`,
           cuenta: { ...CUENTA_ZENDA, ultimoIngreso: '2026-11-24T11:30:00.000Z' },
         }),
       },
+    }),
+  },
+
+  '/plataforma/negocios': {
+    get: operacionDeConsola({
+      etiqueta: 'Consola · Negocios',
+      resumen: 'Todos los negocios con su plan y su estado',
+      descripcion: `
+Todos los negocios que usan Zenda. Van primero los que vencen antes, para ver a quién cobrarle.
+
+Cada uno trae su plan y su estado (\`suscripcion\`), sus módulos activos (\`modulos\`), su
+límite (\`maxUsuarios\`) y cuántos usuarios usa de él (\`usuarios.usados\`: los activos con
+rol dueño, administrador, cajero o mesero).
+
+**Filtros**
+- \`buscar\`: parte del nombre (sin importar mayúsculas) o el inicio del NIT.
+- \`estado\`: \`prueba\`, \`al_dia\`, \`por_vencer\`, \`vencida\` o \`suspendida\`.
+
+La consola no ve la operación de los negocios (pedidos, ventas, clientes) ni su configuración.
+${EXPLICACION_SUSCRIPCION}`,
+      parametros: parametros('query', esquemaFiltrosNegocios, {
+        buscar: { descripcion: 'Parte del nombre o inicio del NIT.', ejemplo: 'industria' },
+        estado: { descripcion: 'Solo los negocios en ese estado.', ejemplo: 'por_vencer' },
+      }),
+      respuestas: {
+        200: respuesta('Los negocios.', { negocios: [NEGOCIO_EN_LA_LISTA] }),
+      },
+      errores: ['400'],
+    }),
+    post: operacionDeConsola({
+      etiqueta: 'Consola · Negocios',
+      resumen: 'Crear un negocio con su dueño',
+      descripcion: `
+Crea el negocio con la cuenta de su **dueño**, que entra con ese correo y esa contraseña (la
+puede cambiar desde su perfil). Empieza con **1 mes de prueba** del plan elegido (\`plan\`,
+por defecto \`restaurante\`).
+
+No depende de \`REGISTRO_HABILITADO\`: es Zenda quien lo crea, por ejemplo al cerrar una venta.
+Queda en la auditoría del negocio (\`crear_negocio\`) y en el historial de la consola.
+
+**Errores:** 409 \`NIT_YA_REGISTRADO\` si el NIT ya existe; 422 \`PLAN_NO_EXISTE\` si el plan
+no existe o está archivado.`,
+      cuerpo: cuerpo(esquemaCrearNegocio, {
+        ejemplo: {
+          negocio: { nombre: 'La Fonda', nit: '901234567', ciudad: 'Medellín' },
+          dueno: { nombre: 'Marta Gómez', email: 'marta@lafonda.co', contrasena: 'Fonda-2026' },
+          plan: 'esencial',
+        },
+        descripciones: {
+          'negocio.nit': 'Solo dígitos, sin puntos ni dígito de verificación. Es el del ingreso.',
+          'negocio.regimenImpuesto':
+            'Qué impuesto cobra; por defecto `responsable_inc` (impuesto al consumo).',
+          'dueno.contrasena': 'Mínimo 8 caracteres, con letras y números.',
+          plan: 'El plan que prueba el primer mes. Por defecto, `restaurante`.',
+        },
+      }),
+      respuestas: {
+        201: respuesta('La ficha del negocio nuevo.', {
+          ...FICHA_DEL_NEGOCIO,
+          id: 'f0e1d2c3-b4a5-4697-8879-6a5b4c3d2e1f',
+          nombre: 'La Fonda',
+          nit: '901234567',
+          ciudad: 'Medellín',
+          suscripcion: {
+            ...SUSCRIPCION_AL_DIA,
+            plan: 'esencial',
+            nombrePlan: 'Esencial',
+            enPrueba: true,
+            cicloPago: null,
+            precio: '70000',
+            estado: 'prueba',
+          },
+          modulos: [],
+          maxUsuarios: 3,
+          usuarios: { usados: 1, limite: 3 },
+          duenos: [{ nombre: 'Marta Gómez', email: 'marta@lafonda.co' }],
+          historialDelPlan: [
+            {
+              fecha: '2026-11-24T14:00:00.000Z',
+              accion: 'crear_negocio',
+              autor: { nombre: 'Kevin Acevedo', desdeLaConsola: true },
+              detalle: { nombre: 'La Fonda', nit: '901234567', plan: 'esencial' },
+            },
+          ],
+        }),
+      },
+      errores: ['400', '409', '422'],
+    }),
+  },
+
+  '/plataforma/negocios/{id}': {
+    get: operacionDeConsola({
+      etiqueta: 'Consola · Negocios',
+      resumen: 'La ficha de un negocio',
+      descripcion: EXPLICACION_FICHA,
+      parametros: PARAMETRO_ID,
+      respuestas: { 200: respuesta('La ficha.', FICHA_DEL_NEGOCIO) },
+      errores: ['400', '404'],
+    }),
+  },
+
+  '/plataforma/negocios/{id}/pagos': {
+    post: operacionDeConsola({
+      etiqueta: 'Consola · Negocios',
+      resumen: 'Registrar un pago del negocio',
+      descripcion: `
+Igual que \`POST /negocios/actual/suscripcion/pagos\`, pero para cualquier negocio y sin entrar
+a él: el último día pagado se corre 1 mes o 1 año, sale de la prueba y, si estaba suspendido,
+se reactiva.
+
+Queda en la auditoría del negocio a nombre de tu cuenta de Zenda y en el historial de la
+consola. Responde con la ficha.
+
+📡 El negocio lo recibe en vivo con \`negocio:plan\`.`,
+      parametros: PARAMETRO_ID,
+      cuerpo: cuerpo(esquemaPagoSuscripcion, {
+        ejemplo: { plan: 'restaurante', cicloPago: 'mensual', nota: 'Nequi, $120.000' },
+      }),
+      respuestas: { 200: respuesta('La ficha, con el pago registrado.', FICHA_DEL_NEGOCIO) },
+      errores: ['400', '404', '422'],
+    }),
+  },
+
+  '/plataforma/negocios/{id}/suscripcion': {
+    patch: operacionDeConsola({
+      etiqueta: 'Consola · Negocios',
+      resumen: 'Corregir la suscripción y armar el plan personalizado',
+      descripcion: `
+Igual que \`PATCH /negocios/actual/suscripcion\` (las mismas reglas), pero para cualquier
+negocio: plan, prueba, ciclo, fecha, suspensión, módulos, límite de usuarios y precio acordado.
+Envía solo lo que cambia.
+
+Queda en la auditoría del negocio a nombre de tu cuenta de Zenda y en el historial de la
+consola. Responde con la ficha.
+
+📡 El negocio lo recibe en vivo con \`negocio:plan\`: su app se ajusta sin volver a ingresar.`,
+      parametros: PARAMETRO_ID,
+      cuerpo: cuerpo(esquemaAjusteSuscripcion, {
+        ejemplo: { modulos: ['domicilios', 'inventario'], maxUsuarios: 5, precioAcordado: 85000 },
+      }),
+      respuestas: { 200: respuesta('La ficha, con el plan como quedó.', FICHA_DEL_NEGOCIO) },
+      errores: ['400', '404', '422'],
     }),
   },
 };

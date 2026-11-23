@@ -11,7 +11,7 @@ import { AppError } from '../../lib/errors.js';
 import { autenticar, obtenerSesion, permitirRoles } from '../../middlewares/auth.js';
 import { limiteRegistro } from '../../middlewares/limitePeticiones.js';
 import { validar } from '../../middlewares/validar.js';
-import { EVENTOS, emitirANegocio } from '../../sockets/eventos.js';
+import { avisarCambioDePlan } from './negocios.eventos.js';
 import {
   esquemaAjusteSuscripcion,
   esquemaConfiguracionNegocio,
@@ -22,16 +22,6 @@ import * as servicio from './negocios.service.js';
 import { ajustarSuscripcion, registrarPagoSuscripcion } from './suscripcion.service.js';
 
 export const rutasNegocios = Router();
-
-/**
- * Avisa a los dispositivos del negocio que cambió su plan, con los mismos datos del plan que da
- * GET /auth/yo. Se llama cuando la transacción ya se confirmó.
- * @param {string} tenantId
- * @param {{ suscripcion: object, modulos: string[], maxUsuarios: number | null }} negocio
- */
-function avisarCambioDePlan(tenantId, { suscripcion, modulos, maxUsuarios }) {
-  emitirANegocio(tenantId, EVENTOS.NEGOCIO_PLAN, { suscripcion, modulos, maxUsuarios });
-}
 
 /**
  * El régimen de impuestos decide si el negocio factura electrónicamente y qué impuesto cobra:

@@ -47,7 +47,11 @@ rutasAuditoria.get('/', validar({ query: esquemaFiltrosAuditoria }), async (_req
       },
       orderBy: { fecha: 'desc' },
       take: 200,
-      include: { usuario: { select: { id: true, nombre: true, rol: true } } },
+      // Quién lo hizo: un usuario del negocio, o una cuenta de Zenda desde la consola.
+      include: {
+        usuario: { select: { id: true, nombre: true, rol: true } },
+        cuentaZenda: { select: { nombre: true } },
+      },
     }),
   );
 

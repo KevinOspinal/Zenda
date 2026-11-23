@@ -342,6 +342,11 @@ export const documentoOpenApi = {
       description:
         'Consola de Zenda: ingreso de las cuentas de Zenda, con su propia sesión (no la de un negocio).',
     },
+    {
+      name: 'Consola · Negocios',
+      description:
+        'Consola de Zenda: todos los negocios con su plan, crear uno, registrar pagos y armar su plan personalizado.',
+    },
   ],
   paths: {
     ...documentacionNegocios,

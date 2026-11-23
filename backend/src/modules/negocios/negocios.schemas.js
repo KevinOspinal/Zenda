@@ -130,7 +130,7 @@ export const esquemaConfiguracionNegocio = alMenosUnCampo(
 const esquemaCicloPago = z.enum(['mensual', 'anual']);
 
 /** Clave de un plan del catálogo ("restaurante"). Que exista se revisa en el servicio. */
-const esquemaClavePlan = z
+export const esquemaClavePlan = z
   .string()
   .trim()
   .regex(/^[a-z0-9_]{2,40}$/, 'plan inválido');

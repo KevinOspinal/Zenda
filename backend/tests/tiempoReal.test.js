@@ -11,7 +11,7 @@ import { prisma } from '../src/lib/db.js';
 import { conNegocio } from '../src/lib/negocio.js';
 import { EVENTOS, registrarServidorSocket } from '../src/sockets/eventos.js';
 import { crearServidorSocket } from '../src/sockets/servidor.js';
-import { crearNegocioDePrueba } from './ayudantes.js';
+import { crearCuentaZendaDePrueba, crearNegocioDePrueba } from './ayudantes.js';
 
 /** @typedef {import('socket.io-client').Socket} SocketCliente */
 
@@ -400,6 +400,19 @@ describe('cambios del plan', () => {
     expect(datos.modulos).toEqual(['inventario', 'auditoria', 'historial_caja']);
     expect(datos.maxUsuarios).toBeNull();
     expect(datos.suscripcion).toMatchObject({ plan: 'pro', enPrueba: false, estado: 'al_dia' });
+  });
+
+  it('la consola de Zenda también avisa al negocio que cambió', async () => {
+    const { encabezado } = await crearCuentaZendaDePrueba('tiempo-real@zenda.test');
+    const evento = esperarEvento(mesero, EVENTOS.NEGOCIO_PLAN);
+    await request(servidorHttp)
+      .patch(`/plataforma/negocios/${negocio.tenantId}/suscripcion`)
+      .set('Authorization', encabezado)
+      .send({ maxUsuarios: 8 });
+
+    const datos = await evento;
+    expect(datos.maxUsuarios).toBe(8);
+    expect(datos.suscripcion.ajustes.maxUsuarios).toBe(8);
   });
 
   it('un dispositivo de otro negocio no se entera', () => {

@@ -3,9 +3,19 @@
 //
 // Se registra dentro de la misma transacción que el cambio: si el cambio se deshace,
 // el registro de auditoría también, y nunca queda un cambio sin su registro.
+//
+// Quien hace el cambio es un usuario del negocio o una cuenta de Zenda desde la consola. Lo que
+// hace una cuenta de Zenda queda también en el historial de la consola.
+import { registrarEnHistorial } from './historialZenda.js';
 
 /** @typedef {import('./negocio.js').TransaccionPrisma} TransaccionPrisma */
-/** @typedef {import('./tokens.js').DatosSesion} DatosSesion */
+
+/**
+ * Quién hizo el cambio, y en qué negocio: un usuario del negocio (su sesión sirve) o una cuenta
+ * de Zenda desde la consola.
+ * @typedef {{ tenantId: string, usuarioId: string }
+ *   | { tenantId: string, cuentaZendaId: string }} AutorDeAuditoria
+ */
 
 /**
  * Acciones que se auditan. Usar siempre estas constantes para poder buscarlas después.
@@ -30,23 +40,27 @@ export const ACCIONES = Object.freeze({
   // La suscripción del negocio a Zenda: la maneja solo el administrador de Zenda.
   REGISTRAR_PAGO_SUSCRIPCION: 'registrar_pago_suscripcion',
   CAMBIAR_SUSCRIPCION: 'cambiar_suscripcion',
+  // Zenda creó el negocio con su dueño desde la consola.
+  CREAR_NEGOCIO: 'crear_negocio',
 });
 
 /**
  * Guarda un registro de auditoría.
  * @param {TransaccionPrisma} tx Transacción del cambio que se audita.
- * @param {DatosSesion} sesion Usuario que hizo el cambio.
+ * @param {AutorDeAuditoria} autor Quién hizo el cambio y en qué negocio.
  * @param {object} registro
  * @param {string} registro.accion Una de `ACCIONES`.
  * @param {string} registro.entidad Tabla afectada, por ejemplo "productos".
  * @param {string} [registro.entidadId] Id del registro afectado.
  * @param {Record<string, unknown>} [registro.detalle] Datos útiles, por ejemplo el valor anterior y el nuevo.
  */
-export async function registrarAuditoria(tx, sesion, { accion, entidad, entidadId, detalle }) {
+export async function registrarAuditoria(tx, autor, { accion, entidad, entidadId, detalle }) {
+  const cuentaZendaId = 'cuentaZendaId' in autor ? autor.cuentaZendaId : undefined;
   await tx.auditoria.create({
     data: {
-      tenantId: sesion.tenantId,
-      usuarioId: sesion.usuarioId,
+      tenantId: autor.tenantId,
+      usuarioId: 'usuarioId' in autor ? autor.usuarioId : undefined,
+      cuentaZendaId,
       accion,
       entidad,
       entidadId,
@@ -54,4 +68,15 @@ export async function registrarAuditoria(tx, sesion, { accion, entidad, entidadI
       detalle: detalle ? JSON.parse(JSON.stringify(detalle)) : undefined,
     },
   });
+
+  // Lo que hace una cuenta de Zenda dentro de un negocio queda también en el historial de la
+  // consola, en la misma transacción.
+  if (cuentaZendaId) {
+    await registrarEnHistorial(tx, cuentaZendaId, {
+      accion,
+      entidad: 'tenants',
+      entidadId: autor.tenantId,
+      detalle: { ...(entidad === 'tenants' ? {} : { entidad, entidadId }), ...detalle },
+    });
+  }
 }

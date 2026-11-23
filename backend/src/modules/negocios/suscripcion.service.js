@@ -12,7 +12,11 @@ import { DATOS_NEGOCIO, presentarNegocio } from './negocios.service.js';
 import { CAMPOS_PLAN, ajustesQueQuedan } from './planDelNegocio.js';
 import { CAMPOS_SUSCRIPCION, vencimientoDespuesDelPago } from './suscripcion.js';
 
-/** @typedef {import('../../lib/tokens.js').DatosSesion} DatosSesion */
+/**
+ * Quién lo hace y en qué negocio: el administrador de Zenda del negocio (su sesión) o una cuenta
+ * de Zenda desde la consola.
+ * @typedef {import('../../lib/auditoria.js').AutorDeAuditoria} AutorDeAuditoria
+ */
 /** @typedef {import('../../lib/negocio.js').TransaccionPrisma} TransaccionPrisma */
 /** @typedef {import('./suscripcion.js').CicloPago} CicloPago */
 /** @typedef {import('./suscripcion.js').DatosSuscripcion} DatosSuscripcion */
@@ -60,7 +64,7 @@ async function planConElQueQueda(tx, anterior, clave) {
 /**
  * Guarda la suscripción nueva, la deja en la auditoría con la anterior y entrega el negocio.
  * @param {TransaccionPrisma} tx
- * @param {DatosSesion} sesion
+ * @param {AutorDeAuditoria} sesion
  * @param {object} cambio
  * @param {DatosSuscripcion} cambio.anterior
  * @param {import('@prisma/client').Prisma.TenantUncheckedUpdateInput} cambio.datos
@@ -90,7 +94,7 @@ async function guardarSuscripcion(tx, sesion, { anterior, datos, accion, nota })
  * Registra que el negocio pagó un plan: el vencimiento se corre 1 mes o 1 año (ver
  * vencimientoDespuesDelPago), sale de la prueba y, si Zenda lo había suspendido a mano, se
  * reactiva. Si cambia de plan o de ciclo, los ajustes se acomodan (ver ajustesQueQuedan).
- * @param {DatosSesion} sesion
+ * @param {AutorDeAuditoria} sesion
  * @param {{ plan: string, cicloPago: CicloPago, nota?: string }} pago
  * @throws {AppError} 422 si el plan no existe o está archivado.
  */
@@ -129,7 +133,7 @@ export function registrarPagoSuscripcion(sesion, { plan, cicloPago, nota }) {
  *   negocio fuera de la prueba necesita su ciclo.
  * - Fecha y suspensión a mano.
  * - Módulos, límite de usuarios y precio acordado (ver ajustesQueQuedan).
- * @param {DatosSesion} sesion
+ * @param {AutorDeAuditoria} sesion
  * @param {{ plan?: string, enPrueba?: boolean, cicloPago?: CicloPago, venceEl?: string,
  *   suspendida?: boolean } & CambiosDeAjustes} datos
  * @throws {AppError} 422 si el plan no existe o queda fuera de la prueba sin ciclo de pago.
