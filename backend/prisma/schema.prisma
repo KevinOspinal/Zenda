@@ -249,9 +249,9 @@ model HistorialZenda {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   cuentaId  String   @map("cuenta_id") @db.Uuid
   accion    String   @db.VarChar(60)
-  // Tabla afectada: "planes" o "tenants".
+  // Tabla afectada: "planes", "tenants" o "cuentas_zenda".
   entidad   String   @db.VarChar(60)
-  // Id del registro afectado: la clave del plan o el id del negocio.
+  // Id del registro afectado: la clave del plan, o el id del negocio o de la cuenta.
   entidadId String?  @map("entidad_id") @db.VarChar(64)
   detalle   Json?
   fecha     DateTime @default(now()) @db.Timestamptz(6)

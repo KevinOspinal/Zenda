@@ -23,7 +23,8 @@ import { firmarTokenAcceso, firmarTokenConsola } from '../src/lib/tokens.js';
  *
  * @param {string} nit NIT único para la prueba (los archivos de prueba comparten la base).
  * @param {{ regimenImpuesto?: 'responsable_inc' | 'franquicia_iva' | 'no_responsable',
- *   plan?: 'esencial' | 'restaurante' | 'pro' }} [opciones]
+ *   plan?: string }} [opciones] plan: la clave de un plan que exista (esencial, restaurante, pro u
+ *   otro creado por la prueba).
  * @returns {Promise<NegocioDePrueba>}
  */
 export async function crearNegocioDePrueba(nit, { regimenImpuesto, plan = 'pro' } = {}) {

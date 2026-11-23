@@ -8,6 +8,7 @@
 import { documentacionAuth } from './rutas/auth.js';
 import { documentacionCaja } from './rutas/caja.js';
 import { documentacionConsola } from './rutas/consola.js';
+import { documentacionConsolaHistorial } from './rutas/consolaHistorial.js';
 import { documentacionConsolaPlanes } from './rutas/consolaPlanes.js';
 import { documentacionDomiciliarios } from './rutas/domiciliarios.js';
 import { documentacionInventarioReportesAuditoria } from './rutas/inventarioReportesAuditoria.js';
@@ -353,6 +354,10 @@ export const documentoOpenApi = {
       description:
         'Consola de Zenda: el catálogo de planes, también los archivados. Crear, editar y archivar planes.',
     },
+    {
+      name: 'Consola · Historial',
+      description: 'Consola de Zenda: qué hizo cada cuenta de Zenda y cuándo.',
+    },
   ],
   paths: {
     ...documentacionNegocios,
@@ -369,6 +374,7 @@ export const documentoOpenApi = {
     ...documentacionInventarioReportesAuditoria,
     ...documentacionConsola,
     ...documentacionConsolaPlanes,
+    ...documentacionConsolaHistorial,
   },
   components: {
     securitySchemes: {
