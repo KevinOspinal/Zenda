@@ -12,7 +12,7 @@
 
 /**
  * @typedef {object} ResumenTurno
- * @property {Record<'efectivo' | 'tarjeta' | 'transferencia' | 'otro', string>} ventasPorMetodo
+ * @property {Record<'efectivo' | 'tarjeta' | 'transferencia' | 'otro' | 'fiado', string>} ventasPorMetodo
  * @property {string} totalCobrado Todos los pagos (ventas + propinas).
  * @property {string} totalVendido Lo vendido por el negocio, sin propinas.
  * @property {string} propinas

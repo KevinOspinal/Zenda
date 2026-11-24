@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AVANCE_EN_COCINA,
+  ventasPorMetodoVisibles,
   ESTADOS_COCINA,
   ESTADOS_MESA,
   ESTADOS_PEDIDO,
@@ -24,7 +25,13 @@ describe('tablas de estados', () => {
       'pagado',
       'anulado',
     ]);
-    expect(Object.keys(METODOS_PAGO)).toEqual(['efectivo', 'tarjeta', 'transferencia', 'otro']);
+    expect(Object.keys(METODOS_PAGO)).toEqual([
+      'efectivo',
+      'tarjeta',
+      'transferencia',
+      'otro',
+      'fiado',
+    ]);
   });
 
   it('todo estado tiene etiqueta e ícono además del color (accesibilidad)', () => {
@@ -130,5 +137,18 @@ describe('aparienciaDeArqueo', () => {
       etiqueta: `Faltan $${ESPACIO_FIJO}500`,
       color: 'error',
     });
+  });
+});
+
+describe('ventasPorMetodoVisibles', () => {
+  it('muestra el fiado solo si hubo (un restaurante no lo ve)', () => {
+    const base = { efectivo: '20000.00', tarjeta: '0.00', transferencia: '0.00', otro: '0.00' };
+    expect(Object.keys(ventasPorMetodoVisibles({ ...base, fiado: '0.00' }))).toEqual([
+      'efectivo',
+      'tarjeta',
+      'transferencia',
+      'otro',
+    ]);
+    expect(ventasPorMetodoVisibles({ ...base, fiado: '11200.00' }).fiado).toBe('11200.00');
   });
 });

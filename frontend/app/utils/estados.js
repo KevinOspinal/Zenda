@@ -109,7 +109,22 @@ export const METODOS_PAGO = Object.freeze({
   tarjeta: { etiqueta: 'Tarjeta', color: 'info', icono: 'i-lucide-credit-card' },
   transferencia: { etiqueta: 'Transferencia', color: 'secondary', icono: 'i-lucide-smartphone' },
   otro: { etiqueta: 'Otro', color: 'neutral', icono: 'i-lucide-wallet' },
+  // SuperZenda: la venta queda en la cuenta del cliente.
+  fiado: { etiqueta: 'Fiado', color: 'warning', icono: 'i-lucide-notebook-pen' },
 });
+
+/**
+ * Las ventas por método de un turno para mostrar: el fiado solo si hubo (un restaurante nunca
+ * fía y no debe verlo).
+ * @param {Record<string, string>} ventasPorMetodo Como las manda el resumen del turno.
+ */
+export function ventasPorMetodoVisibles(ventasPorMetodo) {
+  return Object.fromEntries(
+    Object.entries(ventasPorMetodo).filter(
+      ([metodo, monto]) => metodo !== 'fiado' || Number(monto) !== 0,
+    ),
+  );
+}
 
 /**
  * Estado visual de una mesa: si está ocupada y tiene platos listos, se resalta.

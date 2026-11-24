@@ -229,7 +229,7 @@ const deDondeSale = computed(() => {
 
         <ul class="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
           <li
-            v-for="(monto, metodo) in resumen.ventasPorMetodo"
+            v-for="(monto, metodo) in ventasPorMetodoVisibles(resumen.ventasPorMetodo)"
             :key="metodo"
             class="rounded-lg bg-default p-2 ring-1 ring-default"
           >

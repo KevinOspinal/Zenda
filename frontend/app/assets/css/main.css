@@ -271,11 +271,13 @@ input[type='search']::-webkit-search-cancel-button {
   --zenda-pago-tarjeta: #2a78d6;
   --zenda-pago-transferencia: #eb6834;
   --zenda-pago-otro: #6250d6;
+  --zenda-pago-fiado: #64748b;
 }
 .dark {
   --zenda-pago-tarjeta: #3987e5;
   --zenda-pago-transferencia: #d95926;
   --zenda-pago-otro: #9085e9;
+  --zenda-pago-fiado: #94a3b8;
 }
 
 /* Impresión del recibo de venta y de la precuenta: solo sale la zona del documento, que va

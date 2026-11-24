@@ -167,7 +167,7 @@ async function verTurno(turno) {
           </dl>
           <ul class="space-y-2">
             <li
-              v-for="(monto, metodo) in detalle.resumen.ventasPorMetodo"
+              v-for="(monto, metodo) in ventasPorMetodoVisibles(detalle.resumen.ventasPorMetodo)"
               :key="metodo"
               class="flex items-center justify-between"
             >
