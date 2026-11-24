@@ -81,20 +81,4 @@ describe('lineasDeDetalle en la mercancía (SuperZenda)', () => {
       }),
     ).toEqual([{ nombre: 'Diferencias', valor: 'Arroz: 12 → 10 (−2) · Aceite: 5 → 6 (+1)' }]);
   });
-
-  it('el cupo de fiado: sin cupo y en pesos', () => {
-    expect(
-      lineasDeDetalle({
-        cliente: 'Rosa',
-        cupoAnterior: null,
-        cupoNuevo: '300000.00',
-        saldo: '0.00',
-      }),
-    ).toEqual([
-      { nombre: 'Cliente', valor: 'Rosa' },
-      { nombre: 'Cupo antes', valor: 'Sin cupo' },
-      { nombre: 'Cupo ahora', valor: formatearPesos('300000') },
-      { nombre: 'Debe', valor: formatearPesos('0') },
-    ]);
-  });
 });

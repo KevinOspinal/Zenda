@@ -2,8 +2,7 @@
   La Caja (/caja) de un supermercado (SuperZenda):
   - El supervisor, el administrador y el dueño ven primero cómo van todas las cajas.
   - Luego, la caja de este equipo: su turno (desde cuándo, con qué base y quién la abrió), lo
-    que más se hace (vender, retiro, egreso, abrir el cajón; con fiado, recibir un abono), el
-    resumen, el efectivo que salió
+    que más se hace (vender, retiro, egreso, abrir el cajón), el resumen, el efectivo que salió
     y lo cobrado con cada método. Desde aquí se cierra con arqueo.
   Atajos en PC: N vender, R últimos recibos (si el negocio entrega recibo de venta).
 -->
@@ -32,7 +31,6 @@ function mover(tipo) {
   moviendo.value = true;
 }
 const ACCIONES_DE_EFECTIVO = /** @type {const} */ (['retiro', 'egreso', 'apertura_cajon']);
-const recibiendoAbono = ref(false);
 
 // Cerrar la caja: se usa una copia del turno, porque al cerrarse el turno deja de existir
 // y el resumen del arqueo debe seguir visible.
@@ -152,15 +150,6 @@ defineShortcuts({
             </span>
           </button>
         </div>
-        <UButton
-          v-if="sesion.tiene('clientes')"
-          color="neutral"
-          variant="outline"
-          size="lg"
-          icon="i-lucide-hand-coins"
-          label="Recibir abono de fiado"
-          @click="recibiendoAbono = true"
-        />
 
         <ResumenTurno :resumen="caja.turno.resumen" :monto-inicial="caja.turno.montoInicial" />
 
@@ -177,7 +166,6 @@ defineShortcuts({
 
     <!-- Fuera de las condiciones: el resultado del cierre debe seguir visible. -->
     <MovimientoDeCaja v-model:abierto="moviendo" :tipo="tipoMovimiento" />
-    <RecibirAbono v-if="sesion.tiene('clientes')" v-model:abierto="recibiendoAbono" />
     <CerrarCaja v-model:abierto="cerrando" :turno="turnoParaCerrar" />
     <UltimosRecibos v-if="entregaRecibos" v-model:abierto="verRecibos" />
   </div>

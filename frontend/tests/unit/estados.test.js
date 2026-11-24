@@ -30,7 +30,7 @@ describe('tablas de estados', () => {
       'tarjeta',
       'transferencia',
       'otro',
-      'fiado',
+      'puntos',
     ]);
   });
 
@@ -141,14 +141,14 @@ describe('aparienciaDeArqueo', () => {
 });
 
 describe('ventasPorMetodoVisibles', () => {
-  it('muestra el fiado solo si hubo (un restaurante no lo ve)', () => {
+  it('muestra el puntos solo si hubo (un restaurante no lo ve)', () => {
     const base = { efectivo: '20000.00', tarjeta: '0.00', transferencia: '0.00', otro: '0.00' };
-    expect(Object.keys(ventasPorMetodoVisibles({ ...base, fiado: '0.00' }))).toEqual([
+    expect(Object.keys(ventasPorMetodoVisibles({ ...base, puntos: '0.00' }))).toEqual([
       'efectivo',
       'tarjeta',
       'transferencia',
       'otro',
     ]);
-    expect(ventasPorMetodoVisibles({ ...base, fiado: '11200.00' }).fiado).toBe('11200.00');
+    expect(ventasPorMetodoVisibles({ ...base, puntos: '11200.00' }).puntos).toBe('11200.00');
   });
 });

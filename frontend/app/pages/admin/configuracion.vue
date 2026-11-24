@@ -184,6 +184,11 @@ async function guardar() {
           <AdministrarCajas />
         </div>
         <CajaDelSupermercado :negocio="negocio" @guardado="(guardado) => (negocio = guardado)" />
+        <ProgramaDePuntos
+          v-if="sesion.tiene('clientes')"
+          :negocio="negocio"
+          @guardado="(guardado) => (negocio = guardado)"
+        />
       </template>
 
       <section

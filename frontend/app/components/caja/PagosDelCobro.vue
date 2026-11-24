@@ -3,8 +3,8 @@
   grandes. En efectivo se escribe (o se toca) con cuánto paga el cliente para calcular el
   cambio; en tarjeta o transferencia, la referencia es opcional. En transferencia aparecen el
   QR y la llave Bre-B del negocio (PagoConBreB). "Pagar con otro método también" reparte la
-  cuenta en varios métodos (pago mixto). En SuperZenda (con `con-fiado`) también se puede fiar:
-  ese pago queda en la cuenta del cliente que se elige en el cobro.
+  cuenta en varios métodos (pago mixto). En SuperZenda (con `con-puntos`) también se paga con los
+  puntos del cliente que se elige en el cobro.
 -->
 <script setup>
 const props = defineProps({
@@ -16,8 +16,8 @@ const props = defineProps({
     ]),
     required: true,
   },
-  /** Muestra el método Fiado (solo SuperZenda con el módulo de clientes). */
-  conFiado: { type: Boolean, default: false },
+  /** Muestra el método Puntos (solo SuperZenda con el módulo de clientes). */
+  conPuntos: { type: Boolean, default: false },
 });
 
 const pagos = defineModel({
@@ -27,7 +27,7 @@ const pagos = defineModel({
 
 const METODOS = computed(() =>
   Object.entries(METODOS_PAGO)
-    .filter(([valor]) => props.conFiado || valor !== 'fiado')
+    .filter(([valor]) => props.conPuntos || valor !== 'puntos')
     .map(([valor, apariencia]) => ({ valor, ...apariencia })),
 );
 /** Más de 4 pagos no tiene sentido en un restaurante (el backend acepta hasta 10). */
@@ -146,9 +146,9 @@ function quitarPago(indice) {
         v-if="pago.metodo === 'transferencia'"
         :monto="mixto ? pago.monto || '0' : aPagar"
       />
-      <p v-if="pago.metodo === 'fiado'" class="flex items-center gap-2 text-sm text-muted">
-        <UIcon name="i-lucide-notebook-pen" class="size-4 shrink-0 text-warning" />
-        Queda en la cuenta del cliente: elígelo abajo.
+      <p v-if="pago.metodo === 'puntos'" class="flex items-center gap-2 text-sm text-muted">
+        <UIcon name="i-lucide-star" class="size-4 shrink-0 text-warning" />
+        Se paga con los puntos del cliente: elígelo abajo.
       </p>
       <UFormField v-else-if="pago.metodo !== 'efectivo'" label="Referencia" hint="Opcional">
         <UInput

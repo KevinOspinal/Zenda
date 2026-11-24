@@ -10,7 +10,7 @@ export const COLOR_METODO = Object.freeze({
   tarjeta: 'var(--zenda-pago-tarjeta)',
   transferencia: 'var(--zenda-pago-transferencia)',
   otro: 'var(--zenda-pago-otro)',
-  fiado: 'var(--zenda-pago-fiado)',
+  puntos: 'var(--zenda-pago-puntos)',
 });
 
 /**

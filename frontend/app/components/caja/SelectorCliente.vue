@@ -2,7 +2,7 @@
   Cliente para la factura, opcional: sin cliente, la factura va a "consumidor final".
   Se busca por nombre o número de documento, o se registra uno nuevo ahí mismo (si el
   documento ya estaba registrado, se puede usar ese cliente de una vez).
-  En SuperZenda también elige a quién se le fía o quién abona (`etiqueta`, `abrir`).
+  En SuperZenda también elige quién gana o usa sus puntos (`etiqueta`, `abrir`).
 -->
 <script setup>
 /** @typedef {import('~/stores/clientes.js').Cliente} Cliente */

@@ -109,19 +109,19 @@ export const METODOS_PAGO = Object.freeze({
   tarjeta: { etiqueta: 'Tarjeta', color: 'info', icono: 'i-lucide-credit-card' },
   transferencia: { etiqueta: 'Transferencia', color: 'secondary', icono: 'i-lucide-smartphone' },
   otro: { etiqueta: 'Otro', color: 'neutral', icono: 'i-lucide-wallet' },
-  // SuperZenda: la venta queda en la cuenta del cliente.
-  fiado: { etiqueta: 'Fiado', color: 'warning', icono: 'i-lucide-notebook-pen' },
+  // SuperZenda: con los puntos que el cliente acumuló en sus compras.
+  puntos: { etiqueta: 'Puntos', color: 'warning', icono: 'i-lucide-star' },
 });
 
 /**
- * Las ventas por método de un turno para mostrar: el fiado solo si hubo (un restaurante nunca
- * fía y no debe verlo).
+ * Las ventas por método de un turno para mostrar: lo pagado con puntos solo si hubo (un
+ * restaurante no tiene puntos y no debe verlo).
  * @param {Record<string, string>} ventasPorMetodo Como las manda el resumen del turno.
  */
 export function ventasPorMetodoVisibles(ventasPorMetodo) {
   return Object.fromEntries(
     Object.entries(ventasPorMetodo).filter(
-      ([metodo, monto]) => metodo !== 'fiado' || Number(monto) !== 0,
+      ([metodo, monto]) => metodo !== 'puntos' || Number(monto) !== 0,
     ),
   );
 }
@@ -286,12 +286,6 @@ export const ACCIONES_AUDITORIA = Object.freeze({
     icono: 'i-lucide-hand-coins',
   },
   registrar_merma: { etiqueta: 'Merma', color: 'error', icono: 'i-lucide-package-x' },
-  recibir_abono: { etiqueta: 'Abono de fiado', color: 'success', icono: 'i-lucide-hand-coins' },
-  cambiar_cupo_fiado: {
-    etiqueta: 'Cupo de fiado',
-    color: 'warning',
-    icono: 'i-lucide-notebook-pen',
-  },
   contar_inventario: {
     etiqueta: 'Conteo de inventario',
     color: 'warning',

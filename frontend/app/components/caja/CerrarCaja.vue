@@ -4,7 +4,7 @@
   pedidos sin cobrar, no se puede cerrar (regla del backend). Al terminar muestra el
   resultado: cuadra, sobra o falta.
   En SuperZenda se cierra la caja de este equipo: dice cuál y de dónde sale lo que debería
-  haber (base + efectivo cobrado + abonos de fiado en efectivo − retiros − egresos). No hay propinas.
+  haber (base + efectivo cobrado − retiros − egresos). No hay propinas.
 -->
 <script setup>
 const props = defineProps({
@@ -84,9 +84,6 @@ const deDondeSale = computed(() => {
     `Base ${formatearPesos(props.turno.montoInicial)}`,
     `+ ${formatearPesos(resumen.value.ventasPorMetodo.efectivo)} en efectivo`,
   ];
-  if (aDecimal(resumen.value.abonosEnEfectivo ?? 0).greaterThan(0)) {
-    partes.push(`+ ${formatearPesos(resumen.value.abonosEnEfectivo ?? 0)} de abonos de fiado`);
-  }
   if (aDecimal(resumen.value.retiros ?? 0).greaterThan(0)) {
     partes.push(`− ${formatearPesos(resumen.value.retiros ?? 0)} de retiros`);
   }
