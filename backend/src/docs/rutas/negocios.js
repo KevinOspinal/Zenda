@@ -72,6 +72,7 @@ const NEGOCIO_ACTUAL = {
   nit: '900111222',
   ciudad: 'Cali',
   regimenImpuesto: 'responsable_inc',
+  tipoNegocio: 'restaurante',
   propinaSugerida: '10',
   valorDomicilio: '3000',
   direccion: 'Carrera 2 # 98-22',
@@ -243,7 +244,8 @@ mesa (es por el servicio a la mesa).
         ejemplo: { regimenImpuesto: 'no_responsable', direccion: 'Carrera 2 # 98-22' },
         descripciones: {
           propinaSugerida:
-            'Porcentaje de 0 a 10, con máximo 2 decimales. 0 desactiva la sugerencia.',
+            'Porcentaje de 0 a 10, con máximo 2 decimales. 0 desactiva la sugerencia. En un ' +
+            'supermercado (SuperZenda) solo 0: no hay propina (422 `PROPINA_NO_APLICA`).',
           valorDomicilio: 'Valor del domicilio por defecto, en pesos.',
           llaveBreB: 'Llave Bre-B del negocio. null la borra.',
           qrBreB: 'Contenido del QR de cobro del banco (no la imagen). null lo borra.',
@@ -322,7 +324,8 @@ fecha.
 
 **Suscripción**
 - \`plan\`: clave de un plan del catálogo (\`GET /planes\`); si no existe o está archivado,
-  422 \`PLAN_NO_EXISTE\`. Cambiarlo no cambia la prueba: un negocio en prueba pasa a probar
+  422 \`PLAN_NO_EXISTE\`; si es del otro tipo de negocio (un plan de restaurante para un
+  supermercado), 422 \`PLAN_DE_OTRO_TIPO\`. Cambiarlo no cambia la prueba: un negocio en prueba pasa a probar
   otro plan.
 - \`enPrueba\`: \`true\` lo vuelve a la prueba (borra el ciclo de pago; no se puede enviar
   junto con \`cicloPago\`). \`false\` lo saca de la prueba: necesita un ciclo (si no lo

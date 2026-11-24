@@ -32,6 +32,7 @@ import {
   devolverInventarioPorAnulacion,
 } from '../inventario/movimientos.js';
 import { exigirQueTengaModulo, tieneModulo } from '../negocios/modulosDelNegocio.js';
+import { tipoDelNegocio } from '../negocios/nichoDelNegocio.js';
 import {
   GRUPOS_DEL_PRODUCTO,
   gruposParaPedir,
@@ -634,8 +635,12 @@ async function cobrarEnTransaccion(tx, sesion, pedidoId, { pagos, propina = '0',
   // 2. Un domicilio contra entrega se cobra cuando el domiciliario trae el dinero.
   if (pedido.tipo === 'domicilio') await exigirQueSePuedaCobrarElDomicilio(tx, pedidoId);
 
-  // 3. La propina no puede ser mayor que el total: protege de errores de digitación
-  //    (por ejemplo un cero de más).
+  // 3. En un supermercado (SuperZenda) no hay propina. En un restaurante, la propina no puede
+  //    ser mayor que el total: protege de errores de digitación (por ejemplo un cero de más).
+  const tipo = await tipoDelNegocio(tx, sesion.tenantId);
+  if (tipo === 'supermercado' && aDecimal(propina).greaterThan(0)) {
+    throw new AppError(422, 'PROPINA_NO_APLICA', 'En SuperZenda no hay propina');
+  }
   if (aDecimal(propina).greaterThan(pedido.total)) {
     throw new AppError(
       422,
@@ -671,6 +676,13 @@ async function cobrarEnTransaccion(tx, sesion, pedidoId, { pagos, propina = '0',
     data: { estado: 'pagado', cerradoEn: new Date(), clienteId, propina },
   });
   if (actualizados.count !== 1) throw errorPedidoCerrado();
+  // En un supermercado lo vendido sale con el cliente al pagar: no hay cocina que lo prepare.
+  if (tipo === 'supermercado') {
+    await tx.itemPedido.updateMany({
+      where: { pedidoId, estadoCocina: { not: 'entregado' } },
+      data: { estadoCocina: 'entregado' },
+    });
+  }
 
   // 7. Registrar los pagos, con lo que entregó el cliente en efectivo (para el recibo).
   await tx.pago.createMany({

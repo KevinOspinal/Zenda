@@ -205,6 +205,7 @@ describe('catálogo de planes', () => {
       clave: 'domicilios',
       nombre: 'Domicilios',
       descripcion: expect.any(String),
+      nichos: ['restaurante'],
     });
   });
 

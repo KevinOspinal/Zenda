@@ -8,6 +8,7 @@ import { IMPUESTO_POR_REGIMEN, facturaElectronica } from '../../config/impuestos
 import { ACCIONES, registrarAuditoria } from '../../lib/auditoria.js';
 import { hashearContrasena } from '../../lib/contrasenas.js';
 import { AppError } from '../../lib/errors.js';
+import { aDecimal } from '../../lib/dinero.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { crearSesion } from '../auth/auth.service.js';
 import { CAMPOS_SUSCRIPCION, presentarConSuscripcion } from './suscripcion.js';
@@ -143,6 +144,7 @@ const CAMBIOS_AUDITADOS = /** @type {const} */ ([
  * cobro por Bre-B quedan en la auditoría con el valor anterior. Un régimen nuevo cambia el
  * impuesto de los productos y de las opciones (ver ajustarImpuestos); las ventas pasadas y lo que ya
  * se pidió no cambian.
+ * En un supermercado (SuperZenda) no hay propina: la sugerida no puede ser mayor que 0.
  * @param {DatosSesion} sesion
  * @param {{ propinaSugerida?: string, valorDomicilio?: string,
  *   regimenImpuesto?: RegimenImpuesto, direccion?: string | null, telefono?: string | null,
@@ -159,17 +161,26 @@ export function actualizarNegocioActual(sesion, datos) {
         regimenImpuesto: true,
         llaveBreB: true,
         qrBreB: true,
+        tipoNegocio: true,
       },
     });
 
-    // 2. Guardar el cambio.
+    // 2. En un supermercado no hay propina: la sugerida se queda en 0.
+    if (
+      anterior.tipoNegocio === 'supermercado' &&
+      aDecimal(datos.propinaSugerida ?? 0).greaterThan(0)
+    ) {
+      throw new AppError(422, 'PROPINA_NO_APLICA', 'En SuperZenda no se sugiere propina');
+    }
+
+    // 3. Guardar el cambio.
     const negocio = await tx.tenant.update({
       where: { id: sesion.tenantId },
       data: datos,
       select: DATOS_NEGOCIO,
     });
 
-    // 3. Registrar en la auditoría los valores que cambiaron.
+    // 4. Registrar en la auditoría los valores que cambiaron.
     for (const [campo, accion] of CAMBIOS_AUDITADOS) {
       if (anterior[campo].equals(negocio[campo])) continue;
       await registrarAuditoria(tx, sesion, {
@@ -180,7 +191,7 @@ export function actualizarNegocioActual(sesion, datos) {
       });
     }
 
-    // 4. La llave o el QR de Bre-B: es por donde entra la plata de las transferencias. Si
+    // 5. La llave o el QR de Bre-B: es por donde entra la plata de las transferencias. Si
     //    alguien los cambia por los suyos, debe quedar quién fue y qué había antes.
     const detalleBreB = cambiosDeBreB(anterior, negocio);
     if (detalleBreB) {
@@ -192,7 +203,7 @@ export function actualizarNegocioActual(sesion, datos) {
       });
     }
 
-    // 5. Un régimen nuevo cambia el impuesto de los productos.
+    // 6. Un régimen nuevo cambia el impuesto de los productos.
     if (anterior.regimenImpuesto !== negocio.regimenImpuesto) {
       const productosActualizados = await ajustarImpuestos(
         tx.producto,

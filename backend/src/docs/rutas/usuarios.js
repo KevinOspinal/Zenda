@@ -33,7 +33,8 @@ const DESCRIPCIONES = {
   email: 'Correo con el que inicia sesión. Único en el negocio; no importan las mayúsculas.',
   rol:
     '`dueno`, `administrador`, `cajero`, `mesero` o `cocina`. El administrador de Zenda no se ' +
-    'asigna desde aquí: lo crea el registro del negocio.',
+    'asigna desde aquí: lo crea el registro del negocio. Un supermercado (SuperZenda) no tiene ' +
+    'meseros ni cocina (422 `ROL_NO_DISPONIBLE`).',
   contrasena: 'Contraseña inicial: mínimo 8 caracteres, con al menos una letra y un número.',
   activo: '`false` desactiva al empleado (no puede iniciar sesión); `true` lo reactiva.',
   contrasenaNueva: 'Mínimo 8 caracteres, con al menos una letra y un número.',

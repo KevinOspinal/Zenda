@@ -9,7 +9,9 @@ import { ACCIONES, registrarAuditoria } from '../../lib/auditoria.js';
 import { hashearContrasena } from '../../lib/contrasenas.js';
 import { AppError } from '../../lib/errors.js';
 import { conNegocio } from '../../lib/negocio.js';
+import { NICHOS, rolDelNicho } from '../../config/nichos.js';
 import { revocarSesionesDeUsuario } from '../auth/auth.service.js';
+import { tipoDelNegocio } from '../negocios/nichoDelNegocio.js';
 import { cuentaParaElLimite, exigirCupoDeUsuarios } from './limiteDeUsuarios.js';
 
 /** @typedef {import('../../lib/tokens.js').DatosSesion} DatosSesion */
@@ -75,6 +77,9 @@ export async function crearUsuario(sesion, { contrasena, ...datos }) {
   const passwordHash = await hashearContrasena(contrasena);
 
   const usuario = await conNegocio(sesion.tenantId, async (tx) => {
+    // 0. El rol tiene que existir en el tipo del negocio (un supermercado no tiene meseros).
+    await exigirRolDelNicho(tx, sesion.tenantId, datos.rol);
+
     // 1. El plan debe tener cupo para uno más (la cocina no cuenta).
     if (cuentaParaElLimite({ rol: datos.rol, activo: true })) {
       await exigirCupoDeUsuarios(tx, sesion.tenantId);
@@ -152,6 +157,10 @@ export async function actualizarUsuario(sesion, id, datos) {
       );
     }
 
+    // 3b. Un rol nuevo tiene que existir en el tipo del negocio.
+    if (cambiaRol)
+      await exigirRolDelNicho(tx, sesion.tenantId, /** @type {RolAsignable} */ (datos.rol));
+
     // 4. Si pasa a contar para el límite del plan (se reactiva, o pasa de cocina a otro rol),
     //    el plan debe tener cupo.
     const contaba = cuentaParaElLimite(actual);
@@ -228,4 +237,18 @@ export async function restablecerContrasena(sesion, id, { contrasenaNueva }) {
 
 function errorUsuarioNoEncontrado() {
   return new AppError(404, 'NO_ENCONTRADO', 'El usuario no existe');
+}
+
+/**
+ * Exige que el rol exista en el tipo del negocio: un supermercado (SuperZenda) no tiene meseros
+ * ni pantalla de cocina.
+ * @param {import('../../lib/negocio.js').TransaccionPrisma} tx
+ * @param {string} tenantId
+ * @param {RolAsignable} rol
+ * @throws {AppError} 422 ROL_NO_DISPONIBLE.
+ */
+async function exigirRolDelNicho(tx, tenantId, rol) {
+  const tipo = await tipoDelNegocio(tx, tenantId);
+  if (rolDelNicho(rol, tipo)) return;
+  throw new AppError(422, 'ROL_NO_DISPONIBLE', `El rol ${rol} no existe en ${NICHOS[tipo].marca}`);
 }

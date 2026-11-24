@@ -1,9 +1,11 @@
 // @ts-check
 // Rutas de los grupos de opciones de los productos. Todos los roles pueden consultarlos; solo
-// el administrador de Zenda, el dueño y el administrador los editan, igual que el menú.
+// el administrador de Zenda, el dueño y el administrador los editan, igual que el menú. Son de
+// los restaurantes (término de la carne, adiciones...): un supermercado no los tiene.
 import { Router } from 'express';
 import { esquemaParamsId } from '../../lib/esquemas.js';
 import { autenticar, obtenerSesion, permitirRoles } from '../../middlewares/auth.js';
+import { exigirNicho } from '../../middlewares/nichos.js';
 import { validar } from '../../middlewares/validar.js';
 import { esquemaGrupoOpciones } from './opciones.schemas.js';
 import * as servicio from './opciones.service.js';
@@ -12,7 +14,7 @@ import * as servicio from './opciones.service.js';
 const editanMenu = permitirRoles('administrador_zenda', 'dueno', 'administrador');
 
 export const rutasGruposOpciones = Router();
-rutasGruposOpciones.use(autenticar);
+rutasGruposOpciones.use(autenticar, exigirNicho('restaurante'));
 
 // GET /grupos-opciones
 rutasGruposOpciones.get('/', async (_req, res) => {

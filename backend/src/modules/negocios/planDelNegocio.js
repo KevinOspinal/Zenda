@@ -18,6 +18,7 @@ export const CAMPOS_PLAN = /** @type {const} */ ({
   precioAnual: true,
   maxUsuarios: true,
   modulos: true,
+  tipoNegocio: true,
 });
 
 /**
@@ -29,6 +30,7 @@ export const CAMPOS_PLAN = /** @type {const} */ ({
  * @property {Decimal} precioAnual
  * @property {number | null} maxUsuarios Null = usuarios ilimitados.
  * @property {string[]} modulos
+ * @property {import('../../config/nichos.js').TipoNegocio} tipoNegocio Para qué tipo de negocio es.
  */
 
 /**

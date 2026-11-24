@@ -96,6 +96,33 @@ function modulosDeExpress() {
 }
 
 /**
+ * Tipo de negocio que exige cada ruta real según su exigirNicho, con la clave de
+ * rutasDeExpress: "get /mesas" → 'restaurante'. Un exigirNicho del router (router.use) aplica a
+ * todas sus rutas. Las rutas de los dos tipos no aparecen.
+ * @returns {Map<string, string>}
+ */
+function nichosDeExpress() {
+  const nichos = new Map();
+  for (const [prefijo, router] of MODULOS) {
+    /** @type {string | undefined} */
+    let delRouter;
+    for (const capa of /** @type {any[]} */ (router.stack)) {
+      if (!capa.route) {
+        delRouter = capa.handle.nichoRequerido ?? delRouter;
+        continue;
+      }
+      const deLaRuta = capa.route.stack
+        .map((/** @type {any} */ c) => c.handle.nichoRequerido)
+        .find(Boolean);
+      const nicho = deLaRuta ?? delRouter;
+      if (!nicho) continue;
+      for (const clave of clavesDeLaRuta(prefijo, capa)) nichos.set(clave, nicho);
+    }
+  }
+  return nichos;
+}
+
+/**
  * Qué sesión pide cada ruta real: 'consola' (autenticarConsola), 'negocio' (autenticar) o
  * 'ninguna' (pública). Un middleware del router (router.use) aplica a todas sus rutas.
  * @returns {Map<string, 'consola' | 'negocio' | 'ninguna'>}
@@ -233,6 +260,20 @@ describe('documentación Swagger', () => {
       .map(([clave, operacion]) => [clave, operacion['x-modulo']]);
 
     expect(Object.fromEntries(enSwagger)).toEqual(Object.fromEntries(modulosDeExpress()));
+  });
+
+  it('cada ruta documenta exactamente el tipo de negocio que necesita', () => {
+    // La lectura funciona: uno de todo el router, uno de una sola ruta y una ruta del mismo
+    // router que es de los dos tipos.
+    expect(nichosDeExpress().get('get /mesas')).toBe('restaurante');
+    expect(nichosDeExpress().get('post /pedidos/{id}/enviar-cocina')).toBe('restaurante');
+    expect(nichosDeExpress().has('post /pedidos/{id}/cobrar')).toBe(false);
+
+    const enSwagger = operacionesDocumentadas()
+      .filter(([, operacion]) => operacion['x-nicho'])
+      .map(([clave, operacion]) => [clave, operacion['x-nicho']]);
+
+    expect(Object.fromEntries(enSwagger)).toEqual(Object.fromEntries(nichosDeExpress()));
   });
 
   it('la consola de Zenda usa solo su sesión, y las rutas de los negocios nunca la usan', () => {

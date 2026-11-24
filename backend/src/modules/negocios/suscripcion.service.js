@@ -9,6 +9,7 @@ import { AppError } from '../../lib/errors.js';
 import { fechaParaLaBase, textoDeFecha } from '../../lib/fechas.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { DATOS_NEGOCIO, presentarNegocio } from './negocios.service.js';
+import { exigirModulosDelNicho, exigirPlanDelNicho } from './nichoDelNegocio.js';
 import { CAMPOS_PLAN, ajustesQueQuedan } from './planDelNegocio.js';
 import { CAMPOS_SUSCRIPCION, vencimientoDespuesDelPago } from './suscripcion.js';
 
@@ -42,12 +43,12 @@ function paraLaAuditoria(datos) {
 
 /**
  * El plan con el que queda el negocio. Si es el mismo que tiene, sirve aunque esté archivado
- * (lo conserva); uno nuevo tiene que existir y no estar archivado.
+ * (lo conserva); uno nuevo tiene que existir, no estar archivado y ser del tipo del negocio.
  * @param {TransaccionPrisma} tx
- * @param {DatosSuscripcion} anterior
+ * @param {DatosSuscripcion & { tipoNegocio: import('../../config/nichos.js').TipoNegocio }} anterior
  * @param {string} clave
  * @returns {Promise<PlanDelCatalogo>}
- * @throws {AppError} 422 si el plan no existe o está archivado.
+ * @throws {AppError} 422 si el plan no existe, está archivado o es de otro tipo de negocio.
  */
 async function planConElQueQueda(tx, anterior, clave) {
   if (clave === anterior.plan) return anterior.planDeZenda;
@@ -58,6 +59,7 @@ async function planConElQueQueda(tx, anterior, clave) {
   if (!plan || plan.archivado) {
     throw new AppError(422, 'PLAN_NO_EXISTE', 'Ese plan no existe o ya no se ofrece');
   }
+  exigirPlanDelNicho(plan, anterior.tipoNegocio);
   return plan;
 }
 
@@ -96,7 +98,7 @@ async function guardarSuscripcion(tx, sesion, { anterior, datos, accion, nota })
  * reactiva. Si cambia de plan o de ciclo, los ajustes se acomodan (ver ajustesQueQuedan).
  * @param {AutorDeAuditoria} sesion
  * @param {{ plan: string, cicloPago: CicloPago, nota?: string }} pago
- * @throws {AppError} 422 si el plan no existe o está archivado.
+ * @throws {AppError} 422 si el plan no existe, está archivado o es de otro tipo de negocio.
  */
 export function registrarPagoSuscripcion(sesion, { plan, cicloPago, nota }) {
   return conNegocio(sesion.tenantId, async (tx) => {
@@ -136,7 +138,8 @@ export function registrarPagoSuscripcion(sesion, { plan, cicloPago, nota }) {
  * @param {AutorDeAuditoria} sesion
  * @param {{ plan?: string, enPrueba?: boolean, cicloPago?: CicloPago, venceEl?: string,
  *   suspendida?: boolean } & CambiosDeAjustes} datos
- * @throws {AppError} 422 si el plan no existe o queda fuera de la prueba sin ciclo de pago.
+ * @throws {AppError} 422 si el plan no existe o es de otro tipo de negocio, si un módulo es de
+ *   otro tipo de negocio o si queda fuera de la prueba sin ciclo de pago.
  */
 export function ajustarSuscripcion(sesion, datos) {
   return conNegocio(sesion.tenantId, async (tx) => {
@@ -148,13 +151,16 @@ export function ajustarSuscripcion(sesion, datos) {
     const clavePlan = datos.plan ?? anterior.plan;
     const plan = await planConElQueQueda(tx, anterior, clavePlan);
 
-    // 2. La prueba no tiene ciclo; fuera de ella, el negocio necesita uno.
+    // 2. Los módulos que se encienden tienen que ser del tipo del negocio.
+    if (datos.modulos) exigirModulosDelNicho(datos.modulos, anterior.tipoNegocio);
+
+    // 3. La prueba no tiene ciclo; fuera de ella, el negocio necesita uno.
     const cicloPago = datos.enPrueba ? null : (datos.cicloPago ?? anterior.cicloPago);
     if (datos.enPrueba === false && !cicloPago) {
       throw new AppError(422, 'FALTA_CICLO_DE_PAGO', 'Indique si el plan se paga mensual o anual');
     }
 
-    // 3. Los ajustes con los que queda.
+    // 4. Los ajustes con los que queda.
     const ajustes = ajustesQueQuedan({
       anteriores: anterior,
       plan,
@@ -167,7 +173,7 @@ export function ajustarSuscripcion(sesion, datos) {
       },
     });
 
-    // 4. Guardar y dejarlo en la auditoría, con lo que había antes.
+    // 5. Guardar y dejarlo en la auditoría, con lo que había antes.
     return guardarSuscripcion(tx, sesion, {
       anterior,
       datos: {

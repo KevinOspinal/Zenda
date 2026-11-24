@@ -38,6 +38,7 @@ export default function prepararBaseDePruebas() {
   ejecutarPrisma(
     ['db', 'execute', '--stdin'],
     `TRUNCATE tenants, cuentas_zenda CASCADE;
-     DELETE FROM planes WHERE clave NOT IN ('esencial', 'restaurante', 'pro');`,
+     DELETE FROM planes
+       WHERE clave NOT IN ('esencial', 'restaurante', 'pro', 'super_esencial', 'super', 'super_pro');`,
   );
 }

@@ -3,12 +3,12 @@
 // públicos (están en la página de ventas) y la app lo usa para decir en qué plan viene un
 // módulo que el negocio no tiene.
 import { Router } from 'express';
-import { autenticar } from '../../middlewares/auth.js';
+import { autenticar, obtenerSesion } from '../../middlewares/auth.js';
 import { obtenerCatalogo } from './planes.service.js';
 
 export const rutasPlanes = Router();
 
-// GET /planes → { planes, modulos }
+// GET /planes → { planes, modulos } del tipo del negocio
 rutasPlanes.get('/', autenticar, async (_req, res) => {
-  res.json(await obtenerCatalogo());
+  res.json(await obtenerCatalogo(obtenerSesion(res).tenantId));
 });

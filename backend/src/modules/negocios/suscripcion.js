@@ -57,8 +57,13 @@ export const CAMPOS_ESTADO_SUSCRIPCION = /** @type {const} */ ({
   suspendida: true,
 });
 
-/** Campos de la suscripción para pedirlos con `select` de Prisma (incluye el plan). */
+/**
+ * Campos de la suscripción para pedirlos con `select` de Prisma (incluye el plan). Va también
+ * el tipo de negocio: decide qué planes y qué módulos puede tener, y la app lo usa para su marca
+ * y sus pantallas (sale suelto en el negocio, no dentro de `suscripcion`).
+ */
 export const CAMPOS_SUSCRIPCION = /** @type {const} */ ({
+  tipoNegocio: true,
   plan: true,
   cicloPago: true,
   venceEl: true,

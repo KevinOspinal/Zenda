@@ -351,6 +351,7 @@ Quita un ítem y recalcula los totales. Solo si **la cocina no ha empezado a pre
       etiqueta: 'Pedidos',
       resumen: 'Avanzar el estado de cocina de un producto',
       roles: TODOS,
+      nicho: 'restaurante',
       descripcion: `
 La cocina avanza cada ítem por separado, **solo hacia adelante**:
 
@@ -384,6 +385,7 @@ Si un pedido cobrado entrega un plato, también \`mesa:estado\`.`,
       etiqueta: 'Pedidos',
       resumen: 'Avanzar todos los platos de un pedido a la vez',
       roles: TODOS,
+      nicho: 'restaurante',
       descripcion: `
 Avanza de una vez los platos que pueden pasar a ese estado:
 - \`listo\`: los pendientes y los que se preparan ("Todo listo" de la cocina).
@@ -413,6 +415,7 @@ platos, también \`mesa:estado\`.`,
       etiqueta: 'Pedidos',
       resumen: 'Enviar el pedido a cocina',
       roles: ATIENDEN,
+      nicho: 'restaurante',
       descripcion: `
 Cambia el pedido a \`enviado_a_cocina\`. Sin cuerpo. El pedido debe tener al menos un
 producto (si no, 409 \`PEDIDO_VACIO\`). Repetirlo no es un error.
@@ -446,6 +449,7 @@ cantidades y notas. Si ya estaba cobrado, también \`mesa:estado\`.`,
       etiqueta: 'Pedidos',
       resumen: 'Dividir la cuenta',
       roles: ATIENDEN,
+      nicho: 'restaurante',
       descripcion: `
 Para cuando en una mesa cada persona paga lo suyo: pasa productos a una **cuenta nueva
 en la misma mesa**. Cada cuenta se cobra por separado, así **cada persona puede tener su
@@ -536,6 +540,8 @@ cliente en efectivo (\`recibido\`) queda guardado en el pago, para mostrar el ca
   caja y los reportes la muestran aparte.
 - No puede ser mayor que el total del pedido (422 \`PROPINA_EXCEDE_TOTAL\`), para evitar
   errores como un cero de más.
+- En un supermercado (SuperZenda) no hay propina (422 \`PROPINA_NO_APLICA\`), y lo vendido
+  queda **entregado** al cobrar: sale con el cliente, no pasa por una cocina.
 
 **Reglas**
 - Los pagos deben sumar **exactamente** el total **más la propina** (si no, 422

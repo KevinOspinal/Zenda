@@ -2,6 +2,7 @@
 // Esquemas de los planes en la consola de Zenda.
 import { z } from 'zod';
 import { CLAVES_MODULOS } from '../../config/modulos.js';
+import { TIPOS_NEGOCIO } from '../../config/nichos.js';
 import { alMenosUnCampo, esquemaMonto, textoObligatorio } from '../../lib/esquemas.js';
 import { esquemaClavePlan } from '../negocios/negocios.schemas.js';
 
@@ -38,6 +39,11 @@ export const esquemaCrearPlan = z.object({
       'usa de 2 a 40 letras minúsculas sin tildes, números o _, empezando por una letra',
     ),
   nombre: camposDelPlan.nombre,
+  // Para qué tipo de negocio es: restaurante (Zenda) o supermercado (SuperZenda). No se cambia
+  // después.
+  tipoNegocio: z
+    .enum(TIPOS_NEGOCIO, 'el tipo debe ser restaurante o supermercado')
+    .default('restaurante'),
   descripcion: camposDelPlan.descripcion.optional(),
   precioMensual: camposDelPlan.precioMensual,
   precioAnual: camposDelPlan.precioAnual,
@@ -48,7 +54,7 @@ export const esquemaCrearPlan = z.object({
   orden: camposDelPlan.orden.optional(),
 });
 
-/** PATCH /plataforma/planes/:clave: al menos un valor. La clave no se cambia. */
+/** PATCH /plataforma/planes/:clave: al menos un valor. La clave y el tipo no se cambian. */
 export const esquemaEditarPlan = alMenosUnCampo(
   z
     .object({

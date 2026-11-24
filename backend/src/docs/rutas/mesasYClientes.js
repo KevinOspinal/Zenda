@@ -46,6 +46,7 @@ export const documentacionMesasYClientes = {
       etiqueta: 'Mesas',
       resumen: 'Listar las mesas (mapa del local)',
       roles: TODOS,
+      nicho: 'restaurante',
       descripcion: `
 Todas las mesas con su estado (\`libre\` u \`ocupada\`), ordenadas por zona y nombre.
 
@@ -56,6 +57,7 @@ Todas las mesas con su estado (\`libre\` u \`ocupada\`), ordenadas por zona y no
       etiqueta: 'Mesas',
       resumen: 'Crear una mesa',
       roles: [...EDITAN_MESAS],
+      nicho: 'restaurante',
       descripcion: 'Agrega una mesa al local. Siempre se crea **libre**.',
       cuerpo: cuerpo(esquemaCrearMesa, {
         ejemplo: { nombre: 'Mesa 11', zona: 'Terraza', capacidad: 4 },
@@ -73,6 +75,7 @@ Todas las mesas con su estado (\`libre\` u \`ocupada\`), ordenadas por zona y no
       etiqueta: 'Mesas',
       resumen: 'Ver una mesa',
       roles: TODOS,
+      nicho: 'restaurante',
       descripcion: 'Detalle de una mesa con su estado actual.',
       parametros: idMesa,
       respuestas: { 200: respuesta('La mesa.', MESA) },
@@ -82,6 +85,7 @@ Todas las mesas con su estado (\`libre\` u \`ocupada\`), ordenadas por zona y no
       etiqueta: 'Mesas',
       resumen: 'Editar una mesa',
       roles: [...EDITAN_MESAS],
+      nicho: 'restaurante',
       descripcion: `
 Cambia el nombre, la zona o la capacidad. Envía solo lo que cambia.
 
@@ -98,6 +102,7 @@ El **estado** (libre u ocupada) no se edita aquí: lo cambian los pedidos autom�
       etiqueta: 'Mesas',
       resumen: 'Eliminar una mesa',
       roles: [...EDITAN_MESAS],
+      nicho: 'restaurante',
       descripcion: `
 Elimina una mesa que **nunca ha tenido pedidos**. Si ya tuvo, responde 409 \`EN_USO\`
 para no perder el historial de ventas.`,

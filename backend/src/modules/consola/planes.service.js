@@ -6,25 +6,28 @@
 // Los ajustes de cada negocio (su plan personalizado) no se tocan: se guardan como diferencia
 // con su plan, así que lo que se acordó con cada uno se conserva.
 import { Prisma } from '@prisma/client';
+import { PLAN_INICIAL } from '../../config/nichos.js';
 import { prisma } from '../../lib/db.js';
 import { aDecimal } from '../../lib/dinero.js';
 import { AppError } from '../../lib/errors.js';
 import { ACCIONES_CONSOLA, registrarEnHistorial } from '../../lib/historialZenda.js';
+import { exigirModulosDelNicho } from '../negocios/nichoDelNegocio.js';
 import { ordenarModulos } from '../negocios/planDelNegocio.js';
 import { CAMPOS_SUSCRIPCION, presentarConSuscripcion } from '../negocios/suscripcion.js';
 import { catalogoDeModulos } from '../planes/planes.service.js';
 
 /**
- * El plan que reciben los negocios nuevos (el valor por defecto de tenants.plan, en
- * prisma/schema.prisma). No se puede archivar: los negocios nuevos quedarían con un plan que ya
- * no se ofrece.
+ * Los planes que reciben los negocios nuevos de cada tipo (ver PLAN_INICIAL; el de los
+ * restaurantes es el valor por defecto de tenants.plan, en prisma/schema.prisma). No se pueden
+ * archivar: los negocios nuevos quedarían con un plan que ya no se ofrece.
  */
-export const PLAN_POR_DEFECTO = 'restaurante';
+const PLANES_INICIALES = new Set(Object.values(PLAN_INICIAL));
 
 /** Lo que la consola lee de cada plan, con cuántos negocios lo tienen. */
 const CAMPOS_DEL_PLAN = /** @type {const} */ ({
   clave: true,
   nombre: true,
+  tipoNegocio: true,
   descripcion: true,
   precioMensual: true,
   precioAnual: true,
@@ -53,6 +56,7 @@ const CAMPOS_QUE_VEN_LOS_NEGOCIOS = /** @type {const} */ ([
 const CAMPOS_DEL_HISTORIAL = [
   'clave',
   'nombre',
+  'tipoNegocio',
   'descripcion',
   'precioMensual',
   'precioAnual',
@@ -86,13 +90,16 @@ export async function listarPlanes() {
 }
 
 /**
- * Crea un plan. Queda en el historial de la consola.
+ * Crea un plan para un tipo de negocio. Queda en el historial de la consola.
  * @param {string} cuentaZendaId Quién lo crea.
  * @param {Omit<CambiosDelPlan, 'archivado'> & { clave: string, nombre: string,
- *   precioMensual: string, precioAnual: string, maxUsuarios: number | null, modulos: string[] }} datos
- * @throws {AppError} 409 si ya existe un plan con esa clave (aunque esté archivado).
+ *   tipoNegocio: import('../../config/nichos.js').TipoNegocio, precioMensual: string,
+ *   precioAnual: string, maxUsuarios: number | null, modulos: string[] }} datos
+ * @throws {AppError} 409 si ya existe un plan con esa clave (aunque esté archivado); 422 si un
+ *   módulo es de otro tipo de negocio.
  */
 export async function crearPlan(cuentaZendaId, datos) {
+  exigirModulosDelNicho(datos.modulos, datos.tipoNegocio);
   // Si no se dice dónde va, queda de último.
   const orden = datos.orden ?? (await siguienteOrden());
 
@@ -127,10 +134,11 @@ export async function crearPlan(cuentaZendaId, datos) {
  * @param {CambiosDelPlan} cambios
  * @returns {Promise<{ plan: ReturnType<typeof presentarPlan>, cambiaParaLosNegocios: boolean }>}
  *   `cambiaParaLosNegocios`: cambió algo que ven los negocios que lo tienen (hay que avisarles).
- * @throws {AppError} 404 si el plan no existe; 422 si se intenta archivar el plan por defecto.
+ * @throws {AppError} 404 si el plan no existe; 422 si se intenta archivar el plan inicial de un
+ *   tipo de negocio o si un módulo es de otro tipo de negocio.
  */
 export async function editarPlan(cuentaZendaId, clave, cambios) {
-  if (cambios.archivado === true && clave === PLAN_POR_DEFECTO) {
+  if (cambios.archivado === true && PLANES_INICIALES.has(clave)) {
     throw new AppError(
       422,
       'PLAN_POR_DEFECTO',
@@ -147,6 +155,7 @@ export async function editarPlan(cuentaZendaId, clave, cambios) {
     if (!registro) {
       throw new AppError(404, 'PLAN_NO_EXISTE', 'No existe un plan con esa clave');
     }
+    if (datos.modulos) exigirModulosDelNicho(datos.modulos, registro.tipoNegocio);
     const antes = presentarPlan(registro);
 
     // 2. Lo que de verdad cambia. Si nada cambia, no se guarda ni se avisa.

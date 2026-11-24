@@ -5,10 +5,12 @@
 // peticiones: si cambia una validación, la documentación cambia sola.
 import { z } from 'zod';
 import { MODULOS_OPCIONALES } from '../config/modulos.js';
+import { NICHOS } from '../config/nichos.js';
 import { ROLES } from '../config/roles.js';
 
 /** @typedef {import('../config/roles.js').Rol} Rol */
 /** @typedef {import('../config/modulos.js').ClaveModulo} ClaveModulo */
+/** @typedef {import('../config/nichos.js').TipoNegocio} TipoNegocio */
 /** @typedef {Record<string, any>} Objeto */
 
 /** Nombre legible de cada rol. */
@@ -117,6 +119,8 @@ export function respuesta(descripcion, ejemplo) {
  * @param {Rol[] | null} op.roles Quién puede usarlo; null si es público (no requiere token).
  * @param {ClaveModulo} [op.modulo] Módulo del plan que necesita la ruta (exigirModulo): sin él,
  *   responde 403 MODULO_NO_INCLUIDO.
+ * @param {TipoNegocio} [op.nicho] Tipo de negocio que necesita la ruta (exigirNicho): en otro
+ *   tipo, responde 403 NO_DISPONIBLE_EN_ESTE_NEGOCIO.
  * @param {Objeto[]} [op.parametros]
  * @param {Objeto} [op.cuerpo]
  * @param {Record<string, Objeto>} op.respuestas Respuestas exitosas por código.
@@ -127,18 +131,25 @@ export function operacion(op) {
   const publica = op.roles === null;
   const errores = /** @type {string[]} */ ([...(op.errores ?? [])]);
   if (!publica) errores.unshift('401');
-  const puedeNegarse = (op.roles && op.roles.length < TODOS.length) || op.modulo;
+  const puedeNegarse = (op.roles && op.roles.length < TODOS.length) || op.modulo || op.nicho;
   if (!publica && puedeNegarse && !errores.includes('403')) errores.push('403');
 
   return {
     tags: [op.etiqueta],
     summary: op.resumen,
-    description: [textoRoles(op.roles), textoModulo(op.modulo), op.descripcion.trim()]
+    description: [
+      textoRoles(op.roles),
+      textoNicho(op.nicho),
+      textoModulo(op.modulo),
+      op.descripcion.trim(),
+    ]
       .filter(Boolean)
       .join('\n\n'),
-    // Los roles y el módulo también van legibles por máquina: la prueba de la documentación
-    // los compara con los de cada ruta (permitirRoles y exigirModulo).
+    // Los roles, el tipo de negocio y el módulo también van legibles por máquina: la prueba de
+    // la documentación los compara con los de cada ruta (permitirRoles, exigirNicho y
+    // exigirModulo).
     'x-roles': op.roles,
+    ...(op.nicho ? { 'x-nicho': op.nicho } : {}),
     ...(op.modulo ? { 'x-modulo': op.modulo } : {}),
     // Un arreglo vacío anula la autenticación global: el endpoint es público.
     ...(publica ? { security: [] } : {}),
@@ -212,6 +223,19 @@ function textoRoles(roles) {
 }
 
 /**
+ * Texto del tipo de negocio que necesita una ruta, para su descripción.
+ * @param {TipoNegocio} [nicho]
+ */
+function textoNicho(nicho) {
+  if (!nicho) return '';
+  return (
+    `🏷️ **Solo en ${NICHOS[nicho].marca}** (${NICHOS[nicho].nombre.toLowerCase()}). En otro tipo ` +
+    'de negocio responde 403 `NO_DISPONIBLE_EN_ESTE_NEGOCIO`.'
+  );
+}
+
+/**
+ * Texto del módulo del plan que necesita una ruta, para su descripción.
  * @param {ClaveModulo} [modulo]
  */
 function textoModulo(modulo) {

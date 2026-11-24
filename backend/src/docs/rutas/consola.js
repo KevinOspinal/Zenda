@@ -46,6 +46,7 @@ const NEGOCIO_EN_LA_LISTA = {
   nit: '900111222',
   ciudad: 'Cali',
   regimenImpuesto: 'responsable_inc',
+  tipoNegocio: 'restaurante',
   creadoEn: '2026-10-27T01:49:59.000Z',
   facturaElectronica: true,
   suscripcion: SUSCRIPCION_AL_DIA,
@@ -203,14 +204,20 @@ ${EXPLICACION_SUSCRIPCION}`,
       resumen: 'Crear un negocio con su dueño',
       descripcion: `
 Crea el negocio con la cuenta de su **dueño**, que entra con ese correo y esa contraseña (la
-puede cambiar desde su perfil). Empieza con **1 mes de prueba** del plan elegido (\`plan\`,
-por defecto \`restaurante\`).
+puede cambiar desde su perfil).
+
+**Tipo de negocio** (\`tipoNegocio\`): \`restaurante\` (Zenda, por defecto) o \`supermercado\`
+(SuperZenda). No se cambia después: decide su marca, sus pantallas, sus módulos y los planes
+que puede tener. Un supermercado no tiene mesas, cocina, meseros ni propina.
+
+Empieza con **1 mes de prueba** del plan elegido (\`plan\`, de su tipo). Por defecto,
+\`restaurante\` para un restaurante y \`super\` para un supermercado.
 
 No depende de \`REGISTRO_HABILITADO\`: es Zenda quien lo crea, por ejemplo al cerrar una venta.
 Queda en la auditoría del negocio (\`crear_negocio\`) y en el historial de la consola.
 
 **Errores:** 409 \`NIT_YA_REGISTRADO\` si el NIT ya existe; 422 \`PLAN_NO_EXISTE\` si el plan
-no existe o está archivado.`,
+no existe o está archivado; 422 \`PLAN_DE_OTRO_TIPO\` si el plan es del otro tipo de negocio.`,
       cuerpo: cuerpo(esquemaCrearNegocio, {
         ejemplo: {
           negocio: { nombre: 'La Fonda', nit: '901234567', ciudad: 'Medellín' },
@@ -222,7 +229,9 @@ no existe o está archivado.`,
           'negocio.regimenImpuesto':
             'Qué impuesto cobra; por defecto `responsable_inc` (impuesto al consumo).',
           'dueno.contrasena': 'Mínimo 8 caracteres, con letras y números.',
-          plan: 'El plan que prueba el primer mes. Por defecto, `restaurante`.',
+          tipoNegocio:
+            '`restaurante` (Zenda) o `supermercado` (SuperZenda). Por defecto, `restaurante`.',
+          plan: 'El plan de su tipo que prueba el primer mes. Por defecto, `restaurante` o `super`.',
         },
       }),
       respuestas: {

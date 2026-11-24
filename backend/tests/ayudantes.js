@@ -18,22 +18,39 @@ import { firmarTokenAcceso, firmarTokenConsola } from '../src/lib/tokens.js';
  * Crea un negocio con un usuario de cada rol y firma un token de acceso para cada uno.
  * Los tokens se firman directamente (sin pasar por el login) para que las pruebas sean rápidas.
  *
- * El negocio queda en el plan Pro, que trae todos los módulos y no tiene límite de usuarios: así
- * cada prueba prueba su función y no el plan. Las pruebas de los planes piden el suyo.
+ * El negocio queda en el plan más completo de su tipo (Pro o Super Pro), que trae todos los
+ * módulos y no tiene límite de usuarios: así cada prueba prueba su función y no el plan. Las
+ * pruebas de los planes piden el suyo.
+ *
+ * Un supermercado (SuperZenda) no tiene meseros ni cocina: no se crean esos usuarios.
  *
  * @param {string} nit NIT único para la prueba (los archivos de prueba comparten la base).
  * @param {{ regimenImpuesto?: 'responsable_inc' | 'franquicia_iva' | 'no_responsable',
- *   plan?: string }} [opciones] plan: la clave de un plan que exista (esencial, restaurante, pro u
+ *   plan?: string, tipoNegocio?: 'restaurante' | 'supermercado' }} [opciones] plan: la clave de
+ *   un plan de su tipo que exista (esencial, restaurante, pro, super_esencial, super, super_pro u
  *   otro creado por la prueba).
  * @returns {Promise<NegocioDePrueba>}
  */
-export async function crearNegocioDePrueba(nit, { regimenImpuesto, plan = 'pro' } = {}) {
+export async function crearNegocioDePrueba(
+  nit,
+  { regimenImpuesto, tipoNegocio = 'restaurante', plan } = {},
+) {
+  const esSupermercado = tipoNegocio === 'supermercado';
   const negocio = await prisma.tenant.create({
-    data: { nombre: `Negocio ${nit}`, nit, regimenImpuesto, plan },
+    data: {
+      nombre: `Negocio ${nit}`,
+      nit,
+      regimenImpuesto,
+      tipoNegocio,
+      plan: plan ?? (esSupermercado ? 'super_pro' : 'pro'),
+      ...(esSupermercado ? { propinaSugerida: 0 } : {}),
+    },
   });
 
   /** @type {Rol[]} */
-  const roles = ['administrador_zenda', 'dueno', 'administrador', 'cajero', 'mesero', 'cocina'];
+  const roles = esSupermercado
+    ? ['administrador_zenda', 'dueno', 'administrador', 'cajero']
+    : ['administrador_zenda', 'dueno', 'administrador', 'cajero', 'mesero', 'cocina'];
   /** @type {Partial<Record<Rol, string>>} */
   const encabezados = {};
   /** @type {Partial<Record<Rol, string>>} */

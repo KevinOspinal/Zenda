@@ -27,6 +27,7 @@ const PLAN_EN_LA_CONSOLA = {
 const PLAN_NUEVO = {
   clave: 'cafeteria_plus',
   nombre: 'Cafetería Plus',
+  tipoNegocio: 'restaurante',
   descripcion: 'Cafeterías con domicilios',
   precioMensual: '95000',
   precioAnual: '950000',
@@ -71,11 +72,17 @@ los negocios. Si no se manda \`orden\`, queda de último. Queda en el historial 
 
 \`maxUsuarios\` es obligatorio: \`null\` (ilimitados) hay que pedirlo a propósito.
 
-**Errores:** 409 \`PLAN_YA_EXISTE\` si ya hay un plan con esa clave (aunque esté archivado).`,
+\`tipoNegocio\` dice para quién es: \`restaurante\` (Zenda, por defecto) o \`supermercado\`
+(SuperZenda). No se cambia después, y sus módulos tienen que ser de ese tipo.
+
+**Errores:** 409 \`PLAN_YA_EXISTE\` si ya hay un plan con esa clave (aunque esté archivado);
+422 \`MODULO_DE_OTRO_TIPO\` si trae un módulo del otro tipo de negocio.`,
       cuerpo: cuerpo(esquemaCrearPlan, {
         ejemplo: PLAN_NUEVO,
         descripciones: {
           clave: 'Identificador del plan en el API. No se puede cambiar después.',
+          tipoNegocio:
+            '`restaurante` (Zenda) o `supermercado` (SuperZenda). Por defecto, `restaurante`.',
           maxUsuarios:
             'Usuarios con rol dueño, administrador, cajero o mesero. `null` = ilimitados.',
           modulos: 'Los módulos opcionales que trae (ver `modulos` en la lista).',
@@ -92,7 +99,7 @@ los negocios. Si no se manda \`orden\`, queda de último. Queda en el historial 
           negocios: 0,
         }),
       },
-      errores: ['400', '409'],
+      errores: ['400', '409', '422'],
     }),
   },
 
@@ -111,13 +118,18 @@ tengan quitada en sus ajustes. Si un negocio ya tiene más usuarios que el lími
 le desactiva ninguno: solo no puede crear más.
 
 **Archivar** (\`archivado: true\`): el plan ya no se ofrece ni se puede asignar; los negocios
-que lo tienen lo conservan. El plan con el que empiezan los negocios nuevos
-(\`restaurante\`) no se puede archivar.
+que lo tienen lo conservan. Los planes con los que empiezan los negocios nuevos
+(\`restaurante\` y \`super\`) no se pueden archivar.
+
+**Tipo de negocio:** cada plan es de un tipo (\`tipoNegocio\`), que no se cambia. Sus módulos
+tienen que ser de ese tipo (si no, 422 \`MODULO_DE_OTRO_TIPO\`): por ejemplo, los avisos al
+mesero no van en un plan de SuperZenda.
 
 📡 Si cambia algo que ven los negocios (nombre, precios, límite o módulos), cada negocio con
 este plan lo recibe en vivo con \`negocio:plan\`.
 
-**Errores:** 404 \`PLAN_NO_EXISTE\`; 422 \`PLAN_POR_DEFECTO\` al archivar \`restaurante\`.`,
+**Errores:** 404 \`PLAN_NO_EXISTE\`; 422 \`PLAN_POR_DEFECTO\` al archivar \`restaurante\` o
+\`super\`; 422 \`MODULO_DE_OTRO_TIPO\`.`,
       parametros: parametros('path', esquemaClaveDelPlan, {
         clave: { descripcion: 'Clave del plan.', ejemplo: 'restaurante' },
       }),

@@ -34,6 +34,16 @@ enum RolUsuario {
   @@map("rol_usuario")
 }
 
+/// Tipo de negocio (ver src/config/nichos.js): restaurante (Zenda) o supermercado (SuperZenda).
+/// Se elige al crear el negocio y no cambia. Decide su marca, sus pantallas, sus módulos y los
+/// planes que puede tener.
+enum TipoNegocio {
+  restaurante
+  supermercado
+
+  @@map("tipo_negocio")
+}
+
 /// Régimen del negocio frente a los impuestos al consumo (ver src/config/impuestos.js).
 enum RegimenImpuesto {
   responsable_inc
@@ -172,21 +182,24 @@ enum AmbienteProveedor {
 /// ningún módulo viene en todos los planes.
 model Plan {
   // Identificador estable que usa el API ("restaurante"). El nombre se puede cambiar; la clave no.
-  clave         String   @id @db.VarChar(40)
-  nombre        String   @db.VarChar(60)
+  clave         String      @id @db.VarChar(40)
+  nombre        String      @db.VarChar(60)
   // Para quién es, como en la página de ventas.
-  descripcion   String?  @db.VarChar(200)
-  precioMensual Decimal  @map("precio_mensual") @db.Decimal(14, 2)
-  precioAnual   Decimal  @map("precio_anual") @db.Decimal(14, 2)
+  descripcion   String?     @db.VarChar(200)
+  precioMensual Decimal     @map("precio_mensual") @db.Decimal(14, 2)
+  precioAnual   Decimal     @map("precio_anual") @db.Decimal(14, 2)
   // Null = usuarios ilimitados.
-  maxUsuarios   Int?     @map("max_usuarios")
-  modulos       String[] @default([])
+  maxUsuarios   Int?        @map("max_usuarios")
+  modulos       String[]    @default([])
   // Un plan archivado ya no se puede asignar; los negocios que lo tienen lo conservan.
-  archivado     Boolean  @default(false)
+  archivado     Boolean     @default(false)
+  // Para qué tipo de negocio es el plan: un negocio solo puede tener planes de su tipo. No
+  // cambia después de crear el plan.
+  tipoNegocio   TipoNegocio @default(restaurante) @map("tipo_negocio")
   // Orden en que se muestran los planes (Esencial, Restaurante, Pro).
-  orden         Int      @default(0)
-  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
-  actualizadoEn DateTime @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+  orden         Int         @default(0)
+  creadoEn      DateTime    @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn DateTime    @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
 
   negocios Tenant[]
 
@@ -277,6 +290,8 @@ model Tenant {
   // Clave del plan del catálogo (tabla planes). En la prueba gratis el negocio prueba este
   // plan: un negocio nuevo prueba Restaurante.
   plan             String          @default("restaurante") @db.VarChar(40)
+  // Restaurante (Zenda) o supermercado (SuperZenda). Su plan tiene que ser del mismo tipo.
+  tipoNegocio      TipoNegocio     @default(restaurante) @map("tipo_negocio")
   // Null mientras está en prueba: así se sabe que aún no ha pagado.
   cicloPago        CicloPago?      @map("ciclo_pago")
   // Último día pagado (fecha de Colombia). Un negocio nuevo tiene 1 mes de prueba.

@@ -12,15 +12,18 @@ import { Prisma } from '@prisma/client';
 import { ACCIONES, registrarAuditoria } from '../../lib/auditoria.js';
 import { hashearContrasena } from '../../lib/contrasenas.js';
 import { prisma } from '../../lib/db.js';
+import { NICHOS, PLAN_INICIAL } from '../../config/nichos.js';
 import { AppError } from '../../lib/errors.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { presentarNegocio } from '../negocios/negocios.service.js';
+import { exigirPlanDelNicho } from '../negocios/nichoDelNegocio.js';
 import { CAMPOS_SUSCRIPCION } from '../negocios/suscripcion.js';
 import { ajustarSuscripcion, registrarPagoSuscripcion } from '../negocios/suscripcion.service.js';
 import { ROLES_CON_LIMITE } from '../usuarios/limiteDeUsuarios.js';
 
 /** @typedef {import('../../lib/negocio.js').TransaccionPrisma} TransaccionPrisma */
 /** @typedef {import('../negocios/suscripcion.js').EstadoSuscripcion} EstadoSuscripcion */
+/** @typedef {import('../../config/nichos.js').TipoNegocio} TipoNegocio */
 
 /** Lo que la consola lee de cada negocio: quién es y su suscripción. */
 const CAMPOS_NEGOCIO = /** @type {const} */ ({
@@ -44,20 +47,23 @@ const ACCIONES_DEL_PLAN = [
 const MAXIMO_MOVIMIENTOS = 50;
 
 /**
- * Todos los negocios con su plan, su estado, sus módulos y cuántos usuarios usa de su límite.
- * Van primero los que vencen antes: así se ve a quién cobrarle.
- * @param {{ buscar?: string, estado?: EstadoSuscripcion }} filtros
+ * Todos los negocios con su tipo, su plan, su estado, sus módulos y cuántos usuarios usa de su
+ * límite. Van primero los que vencen antes: así se ve a quién cobrarle.
+ * @param {{ buscar?: string, estado?: EstadoSuscripcion, tipo?: TipoNegocio }} filtros
  */
-export async function listarNegocios({ buscar, estado }) {
+export async function listarNegocios({ buscar, estado, tipo }) {
   const registros = await prisma.tenant.findMany({
-    where: buscar
-      ? {
-          OR: [
-            { nombre: { contains: buscar, mode: 'insensitive' } },
-            { nit: { startsWith: buscar } },
-          ],
-        }
-      : undefined,
+    where: {
+      ...(tipo ? { tipoNegocio: tipo } : {}),
+      ...(buscar
+        ? {
+            OR: [
+              { nombre: { contains: buscar, mode: 'insensitive' } },
+              { nit: { startsWith: buscar } },
+            ],
+          }
+        : {}),
+    },
     select: CAMPOS_NEGOCIO,
     orderBy: [{ venceEl: 'asc' }, { nombre: 'asc' }],
   });
@@ -134,26 +140,31 @@ export async function fichaDelNegocio(tenantId) {
 }
 
 /**
- * Crea un negocio con la cuenta de su dueño. Empieza con el mes de prueba del plan elegido. No
- * depende de REGISTRO_HABILITADO: es Zenda quien lo crea.
+ * Crea un negocio con la cuenta de su dueño. Es de un tipo (restaurante o supermercado) que no
+ * cambia después, y empieza con el mes de prueba del plan elegido o del plan inicial de su tipo.
+ * No depende de REGISTRO_HABILITADO: es Zenda quien lo crea.
  * @param {string} cuentaZendaId Quién lo crea.
  * @param {{
  *   negocio: { nombre: string, nit: string, ciudad?: string,
  *     regimenImpuesto: 'responsable_inc' | 'franquicia_iva' | 'no_responsable' },
+ *   tipoNegocio: TipoNegocio,
  *   dueno: { nombre: string, email: string, contrasena: string },
- *   plan: string,
+ *   plan?: string,
  * }} datos
- * @throws {AppError} 422 si el plan no existe o está archivado; 409 si el NIT ya está registrado.
+ * @throws {AppError} 422 si el plan no existe, está archivado o es de otro tipo de negocio; 409
+ *   si el NIT ya está registrado.
  */
-export async function crearNegocio(cuentaZendaId, { negocio, dueno, plan }) {
-  // 1. El plan tiene que existir y ofrecerse.
+export async function crearNegocio(cuentaZendaId, { negocio, tipoNegocio, dueno, plan }) {
+  // 1. El plan tiene que existir, ofrecerse y ser del tipo del negocio.
+  const clavePlan = plan ?? PLAN_INICIAL[tipoNegocio];
   const delCatalogo = await prisma.plan.findUnique({
-    where: { clave: plan },
-    select: { archivado: true },
+    where: { clave: clavePlan },
+    select: { nombre: true, archivado: true, tipoNegocio: true },
   });
   if (!delCatalogo || delCatalogo.archivado) {
     throw new AppError(422, 'PLAN_NO_EXISTE', 'Ese plan no existe o ya no se ofrece');
   }
+  exigirPlanDelNicho(delCatalogo, tipoNegocio);
 
   // 2. El hash va fuera de la transacción (argon2 es lento a propósito) y el id se genera aquí
   //    porque hay que fijar el negocio activo antes de crearlo (RLS).
@@ -164,7 +175,16 @@ export async function crearNegocio(cuentaZendaId, { negocio, dueno, plan }) {
   //    todo o nada.
   try {
     await conNegocio(tenantId, async (tx) => {
-      await tx.tenant.create({ data: { id: tenantId, ...negocio, plan } });
+      await tx.tenant.create({
+        data: {
+          id: tenantId,
+          ...negocio,
+          tipoNegocio,
+          plan: clavePlan,
+          // En un supermercado no hay propina.
+          ...(tipoNegocio === 'supermercado' ? { propinaSugerida: 0 } : {}),
+        },
+      });
       const usuario = await tx.usuario.create({
         data: {
           tenantId,
@@ -184,7 +204,8 @@ export async function crearNegocio(cuentaZendaId, { negocio, dueno, plan }) {
           detalle: {
             nombre: negocio.nombre,
             nit: negocio.nit,
-            plan,
+            tipo: NICHOS[tipoNegocio].marca,
+            plan: clavePlan,
             dueno: { id: usuario.id, nombre: dueno.nombre, email: dueno.email },
           },
         },

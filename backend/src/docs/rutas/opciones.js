@@ -40,6 +40,7 @@ export const documentacionOpciones = {
       etiqueta: 'Menú',
       resumen: 'Listar los grupos de opciones',
       roles: TODOS,
+      nicho: 'restaurante',
       descripcion: `
 Los grupos de opciones del negocio (término, adiciones, quitar...) con todas sus opciones,
 también las inactivas, y en cuántos productos se usa cada uno (\`productos\`).
@@ -52,6 +53,7 @@ Un producto los lleva con \`gruposOpciones\` (ver \`/productos\`). Para tomar pe
       etiqueta: 'Menú',
       resumen: 'Crear un grupo de opciones',
       roles: [...EDITAN_MENU],
+      nicho: 'restaurante',
       descripcion: `
 Crea un grupo con sus opciones. Ejemplos:
 - **Término de la carne**: \`minimo: 1, maximo: 1\` (elegir uno, obligatorio).
@@ -82,6 +84,7 @@ ${REGLAS_GRUPO}`,
       etiqueta: 'Menú',
       resumen: 'Editar un grupo de opciones',
       roles: [...EDITAN_MENU],
+      nicho: 'restaurante',
       descripcion: `
 Reemplaza el grupo con lo que se envía: se manda **completo**, con todas sus opciones.
 - Las opciones con \`id\` se actualizan; las que no traen \`id\` se crean.
@@ -112,6 +115,7 @@ ${REGLAS_GRUPO}`,
       etiqueta: 'Menú',
       resumen: 'Borrar un grupo de opciones',
       roles: [...EDITAN_MENU],
+      nicho: 'restaurante',
       descripcion: `
 Borra el grupo con sus opciones y lo quita de los productos que lo llevaban. Las ventas pasadas
 conservan su copia de las opciones elegidas.`,

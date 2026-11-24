@@ -1,10 +1,12 @@
 // @ts-check
 // Datos de ejemplo para desarrollo y para el demo.
 //
-// Crea dos negocios:
+// Crea tres negocios:
 // - "La Industria": comidas rápidas con su menú real, usuarios de todos los roles, 10 mesas y
 //   dos domiciliarios (uno con acceso a Zenda).
 // - "Cafetería El Trigal": negocio pequeño que sirve para comprobar el aislamiento entre negocios.
+// - "Supermercado El Ahorro": un supermercado de SuperZenda (ver src/config/nichos.js), sin
+//   mesas ni cocina, con productos de mercado.
 //
 // Uso: npm run db:seed   (necesita SEED_CONTRASENA en el .env)
 //
@@ -16,11 +18,14 @@ import { z } from 'zod';
 import { hashearContrasena } from '../src/lib/contrasenas.js';
 import { prisma } from '../src/lib/db.js';
 import { conNegocio } from '../src/lib/negocio.js';
+import { menuElAhorro } from './datos/menuElAhorro.js';
 import { menuLaIndustria } from './datos/menuLaIndustria.js';
 
 /** @typedef {import('../src/lib/negocio.js').TransaccionPrisma} TransaccionPrisma */
 /** @typedef {import('./datos/menuLaIndustria.js').CategoriaMenu} CategoriaMenu */
 /** @typedef {'administrador_zenda' | 'dueno' | 'administrador' | 'cajero' | 'mesero' | 'cocina'} Rol */
+/** @typedef {import('../src/config/nichos.js').TipoNegocio} TipoNegocio */
+/** @typedef {import('../src/config/impuestos.js').RegimenImpuesto} RegimenImpuesto */
 
 /**
  * @typedef {object} DatosNegocio
@@ -32,6 +37,10 @@ import { menuLaIndustria } from './datos/menuLaIndustria.js';
  * @property {{ nombre: string, telefono: string, email?: string }[]} [domiciliarios] Con
  *   `email`, el domiciliario tiene acceso a Zenda (usuario con rol domiciliario).
  * @property {CategoriaMenu[]} menu
+ * @property {TipoNegocio} [tipoNegocio] Por defecto, restaurante.
+ * @property {string} [plan] Por defecto, el de los negocios nuevos (Restaurante).
+ * @property {RegimenImpuesto} [regimenImpuesto] Por defecto, responsable del INC.
+ * @property {string} [propinaSugerida] Por defecto, 10 %.
  */
 
 /** @type {DatosNegocio} */
@@ -92,6 +101,30 @@ const EL_TRIGAL = {
   ],
 };
 
+/**
+ * Supermercado de SuperZenda: sin mesas, cocina ni meseros. No responsable de IVA por ahora
+ * (entrega recibo de venta): el IVA por producto llega en la fase de productos de SuperZenda.
+ * @type {DatosNegocio}
+ */
+const EL_AHORRO = {
+  nombre: 'Supermercado El Ahorro',
+  nit: '900777888',
+  ciudad: 'Medellín',
+  tipoNegocio: 'supermercado',
+  plan: 'super',
+  regimenImpuesto: 'no_responsable',
+  propinaSugerida: '0',
+  usuarios: [
+    { nombre: 'Soporte Zenda', email: 'zenda@elahorro.test', rol: 'administrador_zenda' },
+    { nombre: 'Gloria Restrepo', email: 'dueno@elahorro.test', rol: 'dueno' },
+    { nombre: 'Hernán Zapata', email: 'admin@elahorro.test', rol: 'administrador' },
+    { nombre: 'Yuliana Mejía', email: 'caja1@elahorro.test', rol: 'cajero' },
+    { nombre: 'Sebastián Ortiz', email: 'caja2@elahorro.test', rol: 'cajero' },
+  ],
+  mesas: [],
+  menu: menuElAhorro,
+};
+
 /** Clientes ficticios para facturar a nombre de alguien en el demo. */
 const CLIENTES_DE_PRUEBA = [
   {
@@ -118,7 +151,7 @@ export async function sembrarDatos({ contrasena }) {
   const passwordHash = await hashearContrasena(contrasena);
 
   const resultados = [];
-  for (const negocio of [LA_INDUSTRIA, EL_TRIGAL]) {
+  for (const negocio of [LA_INDUSTRIA, EL_TRIGAL, EL_AHORRO]) {
     const creado = await crearNegocio(negocio, passwordHash);
     resultados.push({ nombre: negocio.nombre, creado });
   }
@@ -141,7 +174,16 @@ async function crearNegocio(datos, passwordHash) {
 
   await conNegocio(tenantId, async (tx) => {
     await tx.tenant.create({
-      data: { id: tenantId, nombre: datos.nombre, nit: datos.nit, ciudad: datos.ciudad },
+      data: {
+        id: tenantId,
+        nombre: datos.nombre,
+        nit: datos.nit,
+        ciudad: datos.ciudad,
+        tipoNegocio: datos.tipoNegocio,
+        plan: datos.plan,
+        regimenImpuesto: datos.regimenImpuesto,
+        propinaSugerida: datos.propinaSugerida,
+      },
     });
 
     // 3. Usuarios, mesas y clientes.
@@ -170,8 +212,11 @@ async function crearNegocio(datos, passwordHash) {
       data: CLIENTES_DE_PRUEBA.map((cliente) => ({ ...cliente, tenantId })),
     });
 
-    // 4. Menú: categorías en el orden de la carta y sus productos.
-    await crearMenu(tx, tenantId, datos.menu);
+    // 4. Menú: categorías en el orden de la carta y sus productos. Un restaurante
+    //    independiente cobra INC del 8 % en todo el consumo; el supermercado de ejemplo no es
+    //    responsable de impuestos (ver src/config/impuestos.js).
+    const tipoImpuesto = datos.tipoNegocio === 'supermercado' ? 'exento' : 'impoconsumo';
+    await crearMenu(tx, tenantId, datos.menu, tipoImpuesto);
   });
 
   return true;
@@ -182,8 +227,9 @@ async function crearNegocio(datos, passwordHash) {
  * @param {TransaccionPrisma} tx
  * @param {string} tenantId
  * @param {CategoriaMenu[]} menu
+ * @param {'impoconsumo' | 'iva' | 'exento'} tipoImpuesto Impuesto de todos los productos.
  */
-async function crearMenu(tx, tenantId, menu) {
+async function crearMenu(tx, tenantId, menu, tipoImpuesto) {
   for (const [orden, categoria] of menu.entries()) {
     const { id: categoriaId } = await tx.categoria.create({
       data: { tenantId, nombre: categoria.nombre, orden },
@@ -197,8 +243,7 @@ async function crearMenu(tx, tenantId, menu) {
           nombre: producto.nombre,
           descripcion: producto.descripcion,
           precio: producto.precio,
-          // Restaurante independiente: todo el consumo paga INC del 8 % (ver src/config/impuestos.js).
-          tipoImpuesto: 'impoconsumo',
+          tipoImpuesto,
           controlaStock: producto.controlaStock ?? false,
           stock: producto.stock ?? '0',
         },
@@ -229,9 +274,13 @@ async function ejecutarDesdeTerminal() {
   for (const { nombre, creado } of resultados) {
     console.log(creado ? `✔ Creado: ${nombre}` : `• Ya existía, no se modificó: ${nombre}`);
   }
-  console.log('\nUsuarios de La Industria (NIT 900111222), contraseña = SEED_CONTRASENA:');
-  for (const usuario of LA_INDUSTRIA.usuarios) {
-    console.log(`  ${usuario.rol.padEnd(14)} ${usuario.email}`);
+  for (const negocio of [LA_INDUSTRIA, EL_AHORRO]) {
+    console.log(
+      `\nUsuarios de ${negocio.nombre} (NIT ${negocio.nit}), contraseña = SEED_CONTRASENA:`,
+    );
+    for (const usuario of negocio.usuarios) {
+      console.log(`  ${usuario.rol.padEnd(14)} ${usuario.email}`);
+    }
   }
 }
 
