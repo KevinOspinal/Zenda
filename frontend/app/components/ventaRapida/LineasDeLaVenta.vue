@@ -4,6 +4,7 @@
   Lo que se vende por unidades tiene − y +; lo pesado muestra su peso y solo se quita.
   En el celular cada línea ocupa dos renglones: el producto con su valor, y debajo la cantidad.
   Quitar o bajar una cantidad lo autoriza un supervisor (lo pide la pantalla, no esta lista).
+  Una línea con promoción muestra cuál es, el valor sin ella tachado y el valor con ella.
 -->
 <script setup>
 const props = defineProps({
@@ -12,6 +13,13 @@ const props = defineProps({
       Array
     ),
     required: true,
+  },
+  /** El descuento de cada línea con promoción, por id de línea (ver utils/promociones.js). */
+  descuentos: {
+    type:
+      /** @type {import('vue').PropType<Map<string,
+       *   import('~/utils/promociones.js').DescuentoDeLinea>>} */ (Map),
+    default: () => new Map(),
   },
   elegidaId: { type: String, default: '' },
   bloqueada: { type: Boolean, default: false },
@@ -74,6 +82,14 @@ function precioUnitario(linea) {
           <p class="cifra truncate text-sm text-muted">
             <template v-if="linea.marca">{{ linea.marca }} · </template>{{ precioUnitario(linea) }}
           </p>
+          <UBadge
+            v-if="descuentos.get(linea.id)"
+            color="success"
+            variant="subtle"
+            icon="i-lucide-tag"
+            class="mt-1 max-w-full"
+            :label="descuentos.get(linea.id)?.promocion.nombre"
+          />
         </div>
 
         <!-- Cantidad: − y + por unidades; el peso, si se pesó. -->
@@ -113,8 +129,19 @@ function precioUnitario(linea) {
           class="cifra order-3 justify-self-start sm:order-none sm:justify-self-auto"
         />
 
-        <p class="cifra order-2 text-right text-lg font-bold text-highlighted sm:order-none">
-          {{ formatearPesos(subtotalDeLinea(linea)) }}
+        <p class="cifra order-2 text-right sm:order-none">
+          <template v-if="descuentos.get(linea.id)">
+            <span class="block text-sm text-muted line-through">
+              <span class="sr-only">Antes </span>{{ formatearPesos(subtotalDeLinea(linea)) }}
+            </span>
+            <span class="block text-lg font-bold text-success">
+              <span class="sr-only">Con la promoción </span>
+              {{ formatearPesos(valorConDescuento(linea, descuentos.get(linea.id)?.descuento)) }}
+            </span>
+          </template>
+          <span v-else class="text-lg font-bold text-highlighted">
+            {{ formatearPesos(subtotalDeLinea(linea)) }}
+          </span>
         </p>
         <UButton
           icon="i-lucide-trash-2"

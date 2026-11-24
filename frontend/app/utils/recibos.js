@@ -17,7 +17,8 @@ export function numeroDeRecibo(numero) {
 
 /**
  * Cada producto del pedido con su valor (cantidad × precio, con las adiciones incluidas) y el
- * texto de sus opciones ("3/4 · Queso +$ 2.160"; vacío si no tiene).
+ * texto de sus opciones ("3/4 · Queso +$ 2.160"; vacío si no tiene). En SuperZenda trae también
+ * lo que le descontó una promoción y cuál fue (el recibo lo muestra debajo, en negativo).
  * @param {any} pedido Pedido completo (forma del API).
  */
 export function lineasDelRecibo(pedido) {
@@ -28,6 +29,8 @@ export function lineasDelRecibo(pedido) {
     opciones: textoDeOpciones(item.opciones),
     notas: item.notas ?? null,
     valor: aDecimal(item.precioUnitario).times(item.cantidad),
+    descuento: aDecimal(item.descuento ?? 0),
+    promocion: item.promocion?.nombre ?? null,
   }));
 }
 

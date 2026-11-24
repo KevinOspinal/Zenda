@@ -29,6 +29,13 @@ const ventaRapida = useVentaRapidaStore();
         :valor="ventaRapida.total"
         class="text-5xl font-bold tracking-tight text-highlighted xl:text-6xl"
       />
+      <p
+        v-if="ventaRapida.ahorro.greaterThan(0)"
+        class="mt-1 flex items-center justify-center gap-1.5 text-sm font-semibold text-success"
+      >
+        <UIcon name="i-lucide-tag" class="size-4" />
+        <span class="cifra">Se ahorra {{ formatearPesos(ventaRapida.ahorro) }}</span>
+      </p>
     </div>
 
     <UButton

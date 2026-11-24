@@ -286,6 +286,10 @@ export const ACCIONES_AUDITORIA = Object.freeze({
     icono: 'i-lucide-hand-coins',
   },
   registrar_merma: { etiqueta: 'Merma', color: 'error', icono: 'i-lucide-package-x' },
+  // Promociones (SuperZenda).
+  crear_promocion: { etiqueta: 'Promoción creada', color: 'success', icono: 'i-lucide-tag' },
+  editar_promocion: { etiqueta: 'Promoción cambiada', color: 'info', icono: 'i-lucide-tag' },
+  eliminar_promocion: { etiqueta: 'Promoción eliminada', color: 'error', icono: 'i-lucide-tag' },
   contar_inventario: {
     etiqueta: 'Conteo de inventario',
     color: 'warning',

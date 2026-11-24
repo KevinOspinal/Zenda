@@ -42,7 +42,7 @@ describe('qué tiene el negocio', () => {
       'reportes',
       'nuevo',
     ]);
-    expect(CLAVES_MODULOS).toHaveLength(7);
+    expect(CLAVES_MODULOS).toHaveLength(8);
   });
 
   it('el plan que trae un módulo es el más sencillo del catálogo que lo tiene', () => {

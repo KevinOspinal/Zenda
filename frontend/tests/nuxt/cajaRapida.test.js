@@ -267,6 +267,45 @@ describe('cobrar de una vez', () => {
     expect(venta.uuidVenta).not.toBe(uuid);
   });
 
+  it('con promociones, el total ya trae el descuento y es el que se manda al cobrar', async () => {
+    useSesionStore().negocio = { ...EL_AHORRO, modulos: ['promociones'] };
+    simularBackend(fetchFalso, {
+      'GET /promociones/hoy': () => [
+        {
+          id: 'pr1',
+          productoId: 'leche',
+          nombre: 'Leche 3x2',
+          tipo: 'lleve_pague',
+          porcentaje: null,
+          lleve: 3,
+          pague: 2,
+          cantidadMinima: null,
+          precioPromocion: null,
+        },
+      ],
+      'POST /ventas': () => ({ pedido: { id: 'p1' }, cambio: '0', advertencias: [] }),
+    });
+    useCajaStore().elegirCaja({ id: 'c2', nombre: 'Caja 2' });
+    const venta = useVentaRapidaStore();
+    await venta.cargarPromociones();
+    venta.agregarProducto(LECHE, { cantidad: '3', pesado: false });
+
+    // 3 × 4200 = 12600, una gratis: 8400.
+    expect(venta.total.toString()).toBe('8400');
+    expect(venta.ahorro.toString()).toBe('4200');
+    expect(venta.descuentos.get(venta.lineas[0]?.id ?? '')?.promocion.nombre).toBe('Leche 3x2');
+
+    await venta.cobrar({ pagos: [{ metodo: 'efectivo', monto: '8400' }] });
+    expect(cuerpoDe('POST /ventas')?.totalEsperado).toBe('8400');
+  });
+
+  it('sin el módulo de promociones, la caja no las pide', async () => {
+    useSesionStore().negocio = { ...EL_AHORRO, modulos: ['inventario'] };
+    simularBackend(fetchFalso, {});
+    await useVentaRapidaStore().cargarPromociones();
+    expect(llamadas()).not.toContain('GET /promociones/hoy');
+  });
+
   it('si la señal falla, repite con el mismo uuid (el API no cobra dos veces)', async () => {
     vi.useFakeTimers();
     let intentos = 0;

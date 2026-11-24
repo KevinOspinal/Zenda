@@ -1,0 +1,230 @@
+// Las promociones en la caja: la misma cuenta del backend (si no coincide, el cobro responde
+// TOTAL_CAMBIO) y el formulario de la gerencia.
+import { describe, expect, it } from 'vitest';
+import {
+  describirPromocion,
+  descuentoDeLaPromocion,
+  ejemploDeLaPromocion,
+  formularioDePromocion,
+  problemaDeLaPromocion,
+  promocionParaApi,
+  totalConPromociones,
+} from '../../app/utils/promociones.js';
+
+/** @param {object} datos */
+const promocion = (datos) => ({
+  id: 'p1',
+  productoId: 'gaseosa',
+  nombre: 'Promo',
+  porcentaje: null,
+  lleve: null,
+  pague: null,
+  cantidadMinima: null,
+  precioPromocion: null,
+  ...datos,
+});
+
+/** @param {string} id @param {string} productoId @param {string} precio @param {string} cantidad */
+const linea = (id, productoId, precio, cantidad, unidad = 'unidad') => ({
+  id,
+  productoId,
+  precio,
+  cantidad,
+  unidad,
+});
+
+describe('la cuenta de cada promoción (como el backend)', () => {
+  it('descuento: el porcentaje, redondeado a pesos', () => {
+    const veinte = promocion({ tipo: 'descuento', porcentaje: '20.00' });
+    expect(
+      descuentoDeLaPromocion(veinte, {
+        precio: '3500',
+        cantidad: '3',
+        unidad: 'unidad',
+      }).toString(),
+    ).toBe('2100');
+    // 15 % de 3333 = 499,95 → 500.
+    const quince = promocion({ tipo: 'descuento', porcentaje: '15.00' });
+    expect(
+      descuentoDeLaPromocion(quince, {
+        precio: '3333',
+        cantidad: '1',
+        unidad: 'unidad',
+      }).toString(),
+    ).toBe('500');
+  });
+
+  it('lleve 3 pague 2: una gratis por cada 3, y solo por unidades', () => {
+    const tresPorDos = promocion({ tipo: 'lleve_pague', lleve: 3, pague: 2 });
+    const datos = { precio: '3500', unidad: 'unidad' };
+    expect(descuentoDeLaPromocion(tresPorDos, { ...datos, cantidad: '2' }).toString()).toBe('0');
+    expect(descuentoDeLaPromocion(tresPorDos, { ...datos, cantidad: '7' }).toString()).toBe('7000');
+    expect(
+      descuentoDeLaPromocion(tresPorDos, {
+        precio: '3500',
+        cantidad: '3',
+        unidad: 'kilogramo',
+      }).toString(),
+    ).toBe('0');
+  });
+
+  it('precio por cantidad: desde la mínima, cada unidad (o kilo) al precio de la promoción', () => {
+    const porKilos = promocion({
+      tipo: 'precio_por_cantidad',
+      cantidadMinima: '2',
+      precioPromocion: '3000.00',
+    });
+    const datos = { precio: '3600', unidad: 'kilogramo' };
+    expect(descuentoDeLaPromocion(porKilos, { ...datos, cantidad: '1.999' }).toString()).toBe('0');
+    // (3600 − 3000) × 2,345 = 1407.
+    expect(descuentoDeLaPromocion(porKilos, { ...datos, cantidad: '2.345' }).toString()).toBe(
+      '1407',
+    );
+  });
+});
+
+describe('el total de la venta con promociones', () => {
+  it('gana la que más descuenta y se cuenta toda la cantidad del producto', () => {
+    const promociones = [
+      promocion({ id: 'diez', nombre: '10 %', tipo: 'descuento', porcentaje: '10.00' }),
+      promocion({ id: 'tres', nombre: '3x2', tipo: 'lleve_pague', lleve: 3, pague: 2 }),
+    ];
+    const lineas = [
+      linea('a', 'gaseosa', '3500', '2'),
+      linea('b', 'pan', '500', '4'),
+      linea('c', 'gaseosa', '3500', '1'),
+    ];
+    const { total, ahorro, descuentos } = totalConPromociones(lineas, promociones);
+    // 3 gaseosas: 3x2 descuenta 3500 (el 10 % solo 1050).
+    expect(ahorro.toString()).toBe('3500');
+    expect(total.toString()).toBe('9000');
+    // El descuento se reparte en orden: la primera línea vale 7000 y se lleva todo.
+    expect(descuentos.get('a')?.descuento.toString()).toBe('3500');
+    expect(descuentos.get('a')?.promocion.id).toBe('tres');
+    expect(descuentos.has('c')).toBe(false);
+    expect(descuentos.has('b')).toBe(false);
+  });
+
+  it('el descuento pasa a la siguiente línea si no cabe en una', () => {
+    const promociones = [
+      promocion({ tipo: 'precio_por_cantidad', cantidadMinima: '2', precioPromocion: '1000.00' }),
+    ];
+    const lineas = [linea('a', 'gaseosa', '3000', '1'), linea('b', 'gaseosa', '3000', '2')];
+    const { total, descuentos } = totalConPromociones(lineas, promociones);
+    // 3 × (3000 − 1000) = 6000: 3000 en la primera, 3000 en la segunda.
+    expect(descuentos.get('a')?.descuento.toString()).toBe('3000');
+    expect(descuentos.get('b')?.descuento.toString()).toBe('3000');
+    expect(total.toString()).toBe('3000');
+  });
+
+  it('sin promociones, el total es el de siempre', () => {
+    const { total, ahorro } = totalConPromociones(
+      [linea('a', 'tomate', '3990', '1.250', 'kilogramo')],
+      [],
+    );
+    expect(total.toFixed(2)).toBe('4987.50');
+    expect(ahorro.toString()).toBe('0');
+  });
+});
+
+describe('cómo se lee una promoción', () => {
+  it('cada tipo con sus datos', () => {
+    expect(describirPromocion(promocion({ tipo: 'descuento', porcentaje: '12.50' }))).toBe(
+      '12,5 % menos',
+    );
+    expect(describirPromocion(promocion({ tipo: 'lleve_pague', lleve: 3, pague: 2 }))).toBe(
+      'Lleve 3 pague 2',
+    );
+    const porKilos = promocion({
+      tipo: 'precio_por_cantidad',
+      cantidadMinima: '2',
+      precioPromocion: '3000.00',
+    });
+    expect(describirPromocion(porKilos, 'kilogramo')).toMatch(/^Desde 2\s+kg, a \$\s3\.000 \/ kg$/);
+  });
+});
+
+describe('el formulario de la gerencia', () => {
+  const gaseosa = { id: 'gaseosa', nombre: 'Gaseosa', precio: '3500.00', unidad: 'unidad' };
+  const tomate = { id: 'tomate', nombre: 'Tomate', precio: '3600.00', unidad: 'kilogramo' };
+
+  it('pide producto, nombre y los datos de su tipo', () => {
+    const vacio = formularioDePromocion();
+    expect(problemaDeLaPromocion(vacio)).toBe('Elige el producto de la promoción');
+    const conProducto = { ...vacio, producto: gaseosa, nombre: 'Gaseosa 20 %' };
+    expect(problemaDeLaPromocion(conProducto)).toMatch(/entre 1 % y 99 %/);
+    expect(problemaDeLaPromocion({ ...conProducto, porcentaje: '20' })).toBe('');
+    expect(
+      problemaDeLaPromocion({ ...conProducto, tipo: 'lleve_pague', lleve: '2', pague: '2' }),
+    ).toBe('Lleve tiene que ser más que pague');
+    expect(
+      problemaDeLaPromocion({ ...conProducto, producto: tomate, tipo: 'lleve_pague' }),
+    ).toMatch(/solo para productos que se venden por unidad/);
+    expect(
+      problemaDeLaPromocion({
+        ...conProducto,
+        tipo: 'precio_por_cantidad',
+        cantidadMinima: '3',
+        precioPromocion: '3500',
+      }),
+    ).toMatch(/tiene que ser menor/);
+    expect(
+      problemaDeLaPromocion({
+        ...conProducto,
+        porcentaje: '20',
+        desde: '2026-12-10',
+        hasta: '2026-12-01',
+      }),
+    ).toBe('La fecha final no puede ser antes de la inicial');
+  });
+
+  it('manda al API solo los datos de su tipo', () => {
+    const formulario = {
+      ...formularioDePromocion(),
+      producto: gaseosa,
+      nombre: ' Gaseosa 3x2 ',
+      tipo: /** @type {const} */ ('lleve_pague'),
+      porcentaje: '20',
+    };
+    expect(promocionParaApi(formulario)).toEqual({
+      productoId: 'gaseosa',
+      nombre: 'Gaseosa 3x2',
+      tipo: 'lleve_pague',
+      lleve: 3,
+      pague: 2,
+      desde: null,
+      hasta: null,
+      activa: true,
+    });
+  });
+
+  it('el ejemplo muestra lo que paga el cliente con lo justo para que aplique', () => {
+    const ejemplo = ejemploDeLaPromocion({
+      ...formularioDePromocion(),
+      producto: gaseosa,
+      nombre: 'x',
+      tipo: 'lleve_pague',
+    });
+    expect(ejemplo?.cantidad).toBe('3');
+    expect(ejemplo?.sinPromocion.toString()).toBe('10500');
+    expect(ejemplo?.conPromocion.toString()).toBe('7000');
+  });
+
+  it('una promoción guardada vuelve al formulario como texto', () => {
+    const guardada = {
+      producto: tomate,
+      nombre: 'Tomate por kilos',
+      tipo: 'precio_por_cantidad',
+      cantidadMinima: '2.000',
+      precioPromocion: '3000.00',
+      desde: '2026-12-01',
+      hasta: null,
+      activa: false,
+    };
+    const formulario = formularioDePromocion(guardada);
+    expect(formulario.cantidadMinima).toBe('2');
+    expect(formulario.precioPromocion).toBe('3000');
+    expect(formulario.hasta).toBe('');
+    expect(formulario.activa).toBe(false);
+  });
+});

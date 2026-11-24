@@ -11,6 +11,8 @@
 //   veces. Mientras no se sepa si llegó, la venta no se cambia (ver `cobroEnDuda`).
 // - Quitar productos o cancelar la venta lo autoriza un supervisor (ver AutorizarEnCaja): este
 //   store solo hace el cambio una vez autorizado.
+// - Con el módulo de promociones, el total ya trae las de hoy (GET /promociones/hoy), con la
+//   misma cuenta del API (utils/promociones.js).
 
 /** @typedef {import('~/utils/ventaRapida.js').LineaDeVenta} LineaDeVenta */
 /** @typedef {import('~/utils/ventaRapida.js').VentaEnEspera} VentaEnEspera */
@@ -48,7 +50,16 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
   const uuidVenta = computed(() => guardada.value.uuidVenta);
   /** Un cobro se quedó sin respuesta: hasta saber si llegó, la venta no se cambia. */
   const cobroEnDuda = computed(() => guardada.value.cobroEnDuda);
-  const total = computed(() => totalDeVenta(lineas.value));
+  /** Las promociones que rigen hoy (vacío sin el módulo o mientras cargan). */
+  const promocionesDeHoy = ref(
+    /** @type {import('~/utils/promociones.js').PromocionDeHoy[]} */ ([]),
+  );
+  const conPromociones = computed(() => totalConPromociones(lineas.value, promocionesDeHoy.value));
+  const total = computed(() => conPromociones.value.total);
+  /** Lo que el cliente se ahorra con las promociones. */
+  const ahorro = computed(() => conPromociones.value.ahorro);
+  /** El descuento de cada línea que tiene promoción, por id de línea. */
+  const descuentos = computed(() => conPromociones.value.descuentos);
   const articulos = computed(() => articulosDeVenta(lineas.value));
   const vacia = computed(() => lineas.value.length === 0);
 
@@ -219,6 +230,27 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
     }
   }
 
+  /** Trae las promociones de hoy, si el negocio tiene el módulo. Sin ellas, la caja sigue. */
+  async function cargarPromociones() {
+    if (!sesion.tiene('promociones')) {
+      promocionesDeHoy.value = [];
+      return;
+    }
+    try {
+      promocionesDeHoy.value = await useApi().get('/promociones/hoy');
+    } catch {
+      // Si no cargan, el API las aplica igual y responde TOTAL_CAMBIO: ahí se vuelven a pedir.
+    }
+  }
+
+  /**
+   * Lo que vale una venta (la de ahora o una en espera) con las promociones de hoy.
+   * @param {LineaDeVenta[]} lineasDeLaVenta
+   */
+  function totalDe(lineasDeLaVenta) {
+    return totalConPromociones(lineasDeLaVenta, promocionesDeHoy.value).total;
+  }
+
   // ───────────────────────────── Cambiar la venta ─────────────────────────────
 
   /**
@@ -369,7 +401,11 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
       // otra respuesta dice que no se cobró (si ya estaba, el API la habría devuelto).
       guardada.value.cobroEnDuda = esFallaPasajera(error);
       if (error instanceof ErrorApi && error.codigo === 'TOTAL_CAMBIO') {
-        preciosQueCambiaron.value = await actualizarLosPrecios();
+        // Cambió un precio o una promoción: se ponen al día los dos.
+        [preciosQueCambiaron.value] = await Promise.all([
+          actualizarLosPrecios(),
+          cargarPromociones(),
+        ]);
       }
       if (error instanceof ErrorApi && error.codigo === 'CAJA_CERRADA') caja.alCerrarse();
       // Otra persona abrió esta caja: la caja lo dice y deja elegir otra.
@@ -412,6 +448,9 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
     uuidVenta,
     cobroEnDuda,
     total,
+    ahorro,
+    descuentos,
+    promocionesDeHoy,
     articulos,
     vacia,
     cantidadPendiente,
@@ -424,6 +463,8 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
     agregarElegido,
     agregarProducto,
     cargarTeclasRapidas,
+    cargarPromociones,
+    totalDe,
     cambiarCantidad,
     quitarLinea,
     moverEleccion,

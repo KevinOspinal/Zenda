@@ -67,6 +67,7 @@ watch(algunaVentanaAbierta, (abierta) => {
 onMounted(() => {
   ventaRapida.prepararParaElNegocio();
   ventaRapida.cargarTeclasRapidas();
+  ventaRapida.cargarPromociones();
 });
 
 // ───────────────────────────── Agregar ─────────────────────────────
@@ -151,7 +152,7 @@ function quitar(id) {
   pedirAutorizacion({
     accion: 'quitar_producto',
     productos: [{ productoId: linea.productoId, cantidad: linea.cantidad }],
-    descripcion: `Quitar ${formatearExistencias(linea.cantidad, linea.unidad)} de ${linea.nombre} · ${formatearPesos(subtotalDeLinea(linea))}`,
+    descripcion: `Quitar ${formatearExistencias(linea.cantidad, linea.unidad)} de ${linea.nombre} · ${formatearPesos(valorConDescuento(linea, ventaRapida.descuentos.get(linea.id)?.descuento))}`,
     hacer: () => ventaRapida.quitarLinea(id),
   });
 }
@@ -172,7 +173,7 @@ function descartarEnEspera(venta) {
   pedirAutorizacion({
     accion: 'cancelar_venta',
     productos: itemsParaApi(venta.lineas),
-    descripcion: `Descartar la venta en espera · ${formatearPesos(totalDeVenta(venta.lineas))}`,
+    descripcion: `Descartar la venta en espera · ${formatearPesos(ventaRapida.totalDe(venta.lineas))}`,
     hacer: () => ventaRapida.descartarDeEspera(venta.uuidVenta),
   });
 }
@@ -244,6 +245,7 @@ defineShortcuts({
         />
         <LineasDeLaVenta
           :lineas="ventaRapida.lineas"
+          :descuentos="ventaRapida.descuentos"
           :elegida-id="ventaRapida.lineaElegidaId"
           :bloqueada="ventaRapida.cobroEnDuda"
           class="max-h-[60vh] flex-1 lg:max-h-none"

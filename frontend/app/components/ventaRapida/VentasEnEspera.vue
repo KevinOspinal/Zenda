@@ -77,7 +77,7 @@ function hora(fecha) {
           >
             <div class="min-w-0 flex-1">
               <p class="cifra text-lg font-bold text-highlighted">
-                {{ formatearPesos(totalDeVenta(venta.lineas)) }}
+                {{ formatearPesos(ventaRapida.totalDe(venta.lineas)) }}
               </p>
               <p class="truncate text-sm text-muted">
                 {{ hora(venta.guardadaEn) }} · {{ articulosDeVenta(venta.lineas) }} artículos ·

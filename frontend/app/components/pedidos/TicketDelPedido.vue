@@ -1,7 +1,8 @@
 <!--
   La cuenta de un pedido cerrado, como un recibo: cada producto con su cantidad y su valor,
   el domicilio y la propina si los hay, el total y cómo se pagó. Los valores vienen del API;
-  aquí solo se multiplica cantidad por precio para mostrar cada línea.
+  aquí solo se multiplica cantidad por precio (menos el descuento de la promoción, en SuperZenda)
+  para mostrar cada línea.
 -->
 <script setup>
 const props = defineProps({
@@ -12,9 +13,14 @@ const props = defineProps({
 const lineas = computed(() =>
   (props.pedido.items ?? []).map((/** @type {any} */ item) => ({
     ...item,
-    valor: aDecimal(item.precioUnitario).times(item.cantidad),
+    valor: aDecimal(item.precioUnitario)
+      .times(item.cantidad)
+      .minus(item.descuento ?? 0),
+    descuento: aDecimal(item.descuento ?? 0),
   })),
 );
+/** Lo que se ahorró el cliente con las promociones. */
+const ahorro = computed(() => sumar(lineas.value.map((linea) => linea.descuento)));
 /** El estado de cocina de cada plato solo dice algo si el pedido pasó por la cocina. */
 const pasoPorCocina = computed(() => Boolean(props.pedido.enviadoACocinaEn));
 const valorDomicilio = computed(() => aDecimal(props.pedido.valorDomicilio ?? 0));
@@ -44,6 +50,13 @@ const pagos = computed(() => props.pedido.pagos ?? []);
             {{ textoDeOpciones(linea.opciones) }}
           </span>
           <span v-if="linea.notas" class="block text-sm text-muted">{{ linea.notas }}</span>
+          <span
+            v-if="linea.descuento.greaterThan(0)"
+            class="cifra flex items-center gap-1 text-sm text-success"
+          >
+            <UIcon name="i-lucide-tag" class="size-4 shrink-0" />
+            {{ linea.promocion?.nombre ?? 'Promoción' }} · −{{ formatearPesos(linea.descuento) }}
+          </span>
           <ChipEstado
             v-if="pasoPorCocina"
             :apariencia="ESTADOS_COCINA[linea.estadoCocina]"
@@ -58,6 +71,10 @@ const pagos = computed(() => props.pedido.pagos ?? []);
       <div v-if="valorDomicilio.greaterThan(0)" class="flex justify-between text-sm text-muted">
         <dt>Domicilio</dt>
         <dd>{{ formatearPesos(valorDomicilio) }}</dd>
+      </div>
+      <div v-if="ahorro.greaterThan(0)" class="flex justify-between text-sm text-success">
+        <dt>Ahorro con promociones</dt>
+        <dd>−{{ formatearPesos(ahorro) }}</dd>
       </div>
       <div class="flex items-baseline justify-between">
         <dt class="font-semibold text-toned">Total</dt>

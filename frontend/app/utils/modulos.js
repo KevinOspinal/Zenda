@@ -15,6 +15,7 @@ export const NOMBRES_MODULO = Object.freeze({
   reportes: 'Tablero del dueño',
   auditoria: 'Auditoría',
   historial_caja: 'Historial de turnos de caja',
+  promociones: 'Promociones',
 });
 
 /** @typedef {keyof typeof NOMBRES_MODULO} ClaveModulo */
@@ -28,6 +29,8 @@ export const CLAVES_MODULOS = /** @type {ClaveModulo[]} */ (Object.keys(NOMBRES_
  * ni meseros a quienes avisar.
  */
 const SOLO_RESTAURANTES = Object.freeze(['domicilios', 'avisos_mesero']);
+/** Y los que solo puede tener un supermercado: las promociones que la caja aplica sola. */
+const SOLO_SUPERMERCADOS = Object.freeze(['promociones']);
 
 /**
  * Indica si un módulo lo puede tener un tipo de negocio.
@@ -35,7 +38,8 @@ const SOLO_RESTAURANTES = Object.freeze(['domicilios', 'avisos_mesero']);
  * @param {string} [tipo] El tipo del negocio (sin él, restaurante).
  */
 export function esModuloDelNicho(clave, tipo = 'restaurante') {
-  return tipo === 'restaurante' || !SOLO_RESTAURANTES.includes(clave);
+  if (tipo === 'restaurante') return !SOLO_SUPERMERCADOS.includes(clave);
+  return !SOLO_RESTAURANTES.includes(clave);
 }
 
 /**
