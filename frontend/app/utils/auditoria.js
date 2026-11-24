@@ -1,7 +1,8 @@
 // @ts-check
 // Cómo se muestra el detalle de un registro de la auditoría: el nombre legible de cada dato y su
 // valor en una línea. Son funciones puras, para probarlas fácil (tests/unit/auditoria.test.js).
-import { formatearCantidad, formatearPesos } from './dinero.js';
+import { CAUSAS_MERMA, FORMAS_DE_PAGO_COMPRA, METODOS_PAGO_PROVEEDOR } from './compras.js';
+import { aDecimal, formatearCantidad, formatearPesos } from './dinero.js';
 import { esSuscripcionGuardada, resumenDeSuscripcion } from './suscripcion.js';
 
 /** Nombres legibles de los datos que guarda cada registro. */
@@ -42,6 +43,21 @@ export const NOMBRES_DETALLE = Object.freeze({
   monto: 'Valor',
   retiros: 'Retiros',
   egresos: 'Egresos',
+  // Mercancía (SuperZenda): compras, pagos a proveedores, mermas y conteos.
+  proveedor: 'Proveedor',
+  numeroFactura: 'Factura',
+  formaPago: 'Pago',
+  venceEl: 'Vence',
+  costosCambiados: 'Costos que cambiaron',
+  metodo: 'Método',
+  saldoAnterior: 'Debía',
+  saldoNuevo: 'Queda debiendo',
+  causa: 'Causa',
+  valor: 'Valor al costo',
+  stockAnterior: 'Existencias antes',
+  stockNuevo: 'Existencias ahora',
+  ajustados: 'Ajustados',
+  diferencias: 'Diferencias',
 });
 
 /** Los datos que son dinero: se muestran en pesos ("$ 9.800" y no "9800.00"). */
@@ -55,7 +71,48 @@ const CLAVES_EN_PESOS = new Set([
   'monto',
   'retiros',
   'egresos',
+  'saldoAnterior',
+  'saldoNuevo',
+  'valor',
 ]);
+
+/** Los datos que guardan una clave ("credito", "vencido"): se muestran con su nombre. */
+const NOMBRES_DE_VALORES = Object.freeze({
+  formaPago: (/** @type {string} */ clave) =>
+    FORMAS_DE_PAGO_COMPRA[/** @type {keyof typeof FORMAS_DE_PAGO_COMPRA} */ (clave)]?.etiqueta,
+  causa: (/** @type {string} */ clave) =>
+    CAUSAS_MERMA[/** @type {keyof typeof CAUSAS_MERMA} */ (clave)]?.etiqueta,
+  metodo: (/** @type {string} */ clave) =>
+    METODOS_PAGO_PROVEEDOR.find((metodo) => metodo.value === clave)?.label,
+});
+
+/**
+ * Una diferencia de un conteo, como la guarda la auditoría.
+ * @param {unknown} valor
+ * @returns {valor is { producto: string, antes: string, contado: string, diferencia: string }}
+ */
+function esDiferenciaDeConteo(valor) {
+  return (
+    typeof valor === 'object' &&
+    valor !== null &&
+    typeof (/** @type {any} */ (valor).producto) === 'string' &&
+    typeof (/** @type {any} */ (valor).diferencia) === 'string'
+  );
+}
+
+/**
+ * Las diferencias de un conteo: "Arroz Diana: 12 → 10 (−2) · Aceite: 5 → 6 (+1)".
+ * @param {{ producto: string, antes: string, contado: string, diferencia: string }[]} lista
+ */
+function diferenciasEnUnaLinea(lista) {
+  return lista
+    .map((item) => {
+      const diferencia = aDecimal(item.diferencia);
+      const signo = diferencia.isNegative() ? '−' : '+';
+      return `${item.producto}: ${formatearCantidad(item.antes)} → ${formatearCantidad(item.contado)} (${signo}${formatearCantidad(diferencia.abs().toString())})`;
+    })
+    .join(' · ');
+}
 
 /**
  * Un producto quitado en la caja, como lo guarda la auditoría.
@@ -80,6 +137,9 @@ function valorEnUnaLinea(valor) {
   if (valor === null || valor === undefined) return null;
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
   if (esSuscripcionGuardada(valor)) return resumenDeSuscripcion(valor);
+  if (Array.isArray(valor) && valor.length && valor.every(esDiferenciaDeConteo)) {
+    return diferenciasEnUnaLinea(valor);
+  }
   // Lo quitado en la caja: "2 × Leche entera ($ 8.400) · 1,25 × Tomate ($ 6.000)".
   if (Array.isArray(valor) && valor.length && valor.every(esProductoQuitado)) {
     return valor
@@ -106,7 +166,13 @@ function valorEnUnaLinea(valor) {
 export function lineasDeDetalle(detalle) {
   return Object.entries(detalle ?? {}).flatMap(([clave, valor]) => {
     const enPesos = CLAVES_EN_PESOS.has(clave) && /^-?\d+(\.\d+)?$/.test(String(valor));
-    const enUnaLinea = enPesos ? formatearPesos(String(valor)) : valorEnUnaLinea(valor);
+    const nombreDelValor =
+      typeof valor === 'string'
+        ? NOMBRES_DE_VALORES[/** @type {keyof typeof NOMBRES_DE_VALORES} */ (clave)]?.(valor)
+        : undefined;
+    const enUnaLinea = enPesos
+      ? formatearPesos(String(valor))
+      : (nombreDelValor ?? valorEnUnaLinea(valor));
     if (enUnaLinea === null) return [];
     return [
       {

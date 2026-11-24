@@ -4,7 +4,7 @@
 // (celular) con el historial, registrar una compra y la recarga en vivo al cobrar.
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import PaginaInventario from '~/pages/admin/inventario.vue';
+import PaginaInventario from '~/pages/admin/inventario/index.vue';
 import { useInventarioStore } from '~/stores/inventario.js';
 import { useSesionStore } from '~/stores/sesion.js';
 import { simularBackend } from './ayudantes.js';

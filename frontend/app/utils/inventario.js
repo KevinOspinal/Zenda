@@ -9,10 +9,13 @@
 // Son funciones puras, sin Vue ni el API, para probarlas fácil (tests/unit/inventario.test.js).
 import { aDecimal } from './dinero.js';
 import { diaEnColombia, formatearFechaCorta } from './fechas.js';
+import { puede } from './roles.js';
 
 /**
- * Producto del inventario tal como lo envía el API (GET /inventario).
- * @typedef {{ id: string, nombre: string, stock: string, activo: boolean }} ProductoDeInventario
+ * Producto del inventario tal como lo envía el API (GET /inventario). `unidad` y
+ * `stockMinimo` son de SuperZenda (en un restaurante, "unidad" y null).
+ * @typedef {{ id: string, nombre: string, stock: string, activo: boolean,
+ *   unidad?: string, stockMinimo?: string | null }} ProductoDeInventario
  */
 /**
  * Movimiento del inventario (GET /inventario/:id/movimientos). `cantidad` es positiva en las
@@ -287,4 +290,39 @@ export function resumenDeLaSemana(movimientos, ahora = new Date()) {
     compradas: compradas.toString(),
     incompleto: movimientos.length >= LIMITE_MOVIMIENTOS && masAntiguo >= desde,
   };
+}
+
+// ───────────────────────────── Acciones sobre un producto ─────────────────────────────
+
+/** @typedef {'compra' | 'ajuste' | 'merma'} AccionDeInventario */
+
+/**
+ * Cómo se muestra cada acción sobre un producto del inventario. `para` completa la etiqueta
+ * accesible: "Registrar una merma de Arroz".
+ * @type {Readonly<Record<AccionDeInventario, { etiqueta: string, icono: string, para: string }>>}
+ */
+export const ACCIONES_DE_INVENTARIO = Object.freeze({
+  compra: { etiqueta: 'Compra', icono: 'i-lucide-truck', para: 'Registrar una compra de' },
+  merma: { etiqueta: 'Merma', icono: 'i-lucide-trash-2', para: 'Registrar una merma de' },
+  ajuste: { etiqueta: 'Ajustar', icono: 'i-lucide-scale', para: 'Ajustar el stock de' },
+});
+
+/**
+ * Las acciones que un rol tiene sobre cada producto, en orden. En un supermercado la compra no
+ * va aquí: se registra en Compras, con el proveedor y el costo. Allí la merma (también para el
+ * supervisor) reemplaza a la compra.
+ * @param {import('./roles.js').Rol | null | undefined} rol
+ * @param {string} [tipoNegocio] Sin él, restaurante.
+ * @returns {AccionDeInventario[]}
+ */
+export function accionesDeInventario(rol, tipoNegocio = 'restaurante') {
+  /** @type {AccionDeInventario[]} */
+  const acciones = [];
+  if (tipoNegocio === 'supermercado') {
+    if (puede(rol, 'contarInventario')) acciones.push('merma');
+    if (puede(rol, 'registrarInventario')) acciones.push('ajuste');
+    return acciones;
+  }
+  if (puede(rol, 'registrarInventario')) acciones.push('compra', 'ajuste');
+  return acciones;
 }

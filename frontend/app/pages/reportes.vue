@@ -1,6 +1,8 @@
 <!--
   Tablero del dueño: cómo va el negocio en el periodo elegido.
-  - Indicadores: ventas, número de ventas, ticket promedio, propinas y anulaciones.
+  - Indicadores: ventas, número de ventas, ticket promedio, propinas (en SuperZenda, el margen)
+    y anulaciones.
+  - SuperZenda: el margen por producto (lo vendido menos lo que costó).
   - Ventas por hora (con la hora pico) y, si el periodo tiene varios días, por día.
   - Productos más vendidos, métodos de pago, ventas por canal (tipo de pedido y origen) y las
     adiciones y opciones más pedidas (si se vendió alguna).
@@ -14,6 +16,10 @@ const resumen = ref(/** @type {any} */ (null));
 const porProducto = ref(/** @type {any} */ (null));
 const porMetodo = ref(/** @type {any} */ (null));
 const porOpcion = ref(/** @type {any} */ (null));
+const margen = ref(/** @type {any} */ (null));
+const sesion = useSesionStore();
+/** El margen sale del costo de las compras: es de SuperZenda. */
+const conMargen = computed(() => sesion.tipoNegocio === 'supermercado');
 const cargando = ref(true);
 const error = ref('');
 
@@ -33,9 +39,10 @@ async function cargar() {
       api.get('/reportes/por-producto', consulta),
       api.get('/reportes/por-metodo-pago', consulta),
       api.get('/reportes/por-opcion', consulta),
+      conMargen.value ? api.get('/reportes/margen', consulta) : null,
     ]);
     if (estaCarga !== ultimaCarga) return;
-    [resumen.value, porProducto.value, porMetodo.value, porOpcion.value] = respuestas;
+    [resumen.value, porProducto.value, porMetodo.value, porOpcion.value, margen.value] = respuestas;
   } catch (fallo) {
     if (estaCarga !== ultimaCarga) return;
     error.value = fallo instanceof ErrorApi ? fallo.message : MENSAJE_ERROR_GENERICO;
@@ -111,6 +118,18 @@ const ANCHO_DE_VENTAS = 'col-span-2 lg:col-span-4 xl:col-span-1';
           :valor="resumen.ticketPromedio"
         />
         <TarjetaIndicador
+          v-if="margen"
+          titulo="Margen"
+          icono="i-lucide-piggy-bank"
+          :valor="margen.margen"
+          :detalle="
+            aDecimal(margen.ventasConCosto).isZero()
+              ? 'Registra compras con costo para ver el margen'
+              : `${formatearPorcentaje(margen.margenPorcentaje)} de lo vendido sin impuestos`
+          "
+        />
+        <TarjetaIndicador
+          v-else
           titulo="Propinas"
           icono="i-lucide-hand-coins"
           :valor="resumen.propinas"
@@ -151,6 +170,7 @@ const ANCHO_DE_VENTAS = 'col-span-2 lg:col-span-4 xl:col-span-1';
 
         <div class="grid gap-5 xl:grid-cols-2">
           <TopProductos :productos="porProducto.productos" />
+          <MargenPorProducto v-if="margen?.productos.length" :margen="margen" />
           <MetodosDePago v-if="variosDias" :metodos="porMetodo.metodos" :total="porMetodo.total" />
           <VentasPorCanal
             v-if="resumen.porTipo && resumen.porOrigen"

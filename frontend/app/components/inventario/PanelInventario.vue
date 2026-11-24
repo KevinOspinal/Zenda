@@ -1,9 +1,9 @@
 <!--
   Vista rápida de un producto, al lado del inventario (tablet horizontal y PC): el inventario
   sigue a la vista y tocar otro producto cambia lo que se ve aquí. Arriba, el producto con su
-  categoría; en el centro, su stock, la gráfica y el historial (DetalleStock); abajo, «Compra» y
-  «Ajustar» para quien puede. Los movimientos los registra la página (evento
-  `registrar`), con el mismo modal que usan las tarjetas.
+  categoría; en el centro, su stock, la gráfica y el historial (DetalleStock); abajo, sus
+  acciones (las mismas de la tarjeta) y, para la gerencia, el kardex con costos. Los movimientos
+  los registra la página (evento `registrar`), con el mismo modal que usan las tarjetas.
 -->
 <script setup>
 /** @typedef {import('~/utils/inventario.js').ProductoDeInventario} ProductoDeInventario */
@@ -19,13 +19,22 @@ const props = defineProps({
     ),
     default: null,
   },
-  puedeRegistrar: { type: Boolean, default: false },
+  /** Las acciones de abajo, en orden (ver accionesDeInventario). */
+  acciones: {
+    type: /** @type {import('vue').PropType<import('~/utils/inventario.js').AccionDeInventario[]>} */ (
+      Array
+    ),
+    default: () => [],
+  },
+  /** Muestra «Ver kardex» (lleva costos: solo la gerencia). */
+  conKardex: { type: Boolean, default: false },
 });
 
 const emit = defineEmits({
   cerrar: () => true,
-  /** @param {'compra' | 'ajuste'} _tipo */
+  /** @param {import('~/utils/inventario.js').AccionDeInventario} _tipo */
   registrar: (_tipo) => true,
+  kardex: () => true,
 });
 
 const icono = computed(() => props.categoria?.apariencia ?? null);
@@ -70,23 +79,29 @@ const detalle = computed(() =>
       <DetalleStock :producto="producto" />
     </div>
 
-    <footer v-if="puedeRegistrar" class="grid grid-cols-2 gap-2 border-t border-default p-4">
+    <footer v-if="acciones.length || conKardex" class="space-y-2 border-t border-default p-4">
       <UButton
+        v-if="conKardex"
         block
-        size="xl"
-        icon="i-lucide-truck"
-        label="Compra"
-        @click="emit('registrar', 'compra')"
-      />
-      <UButton
-        block
-        size="xl"
         color="neutral"
-        variant="soft"
-        icon="i-lucide-scale"
-        label="Ajustar"
-        @click="emit('registrar', 'ajuste')"
+        variant="ghost"
+        icon="i-lucide-list-ordered"
+        label="Ver kardex"
+        @click="emit('kardex')"
       />
+      <div v-if="acciones.length" class="grid gap-2" :class="acciones.length > 1 && 'grid-cols-2'">
+        <UButton
+          v-for="(accion, posicion) in acciones"
+          :key="accion"
+          block
+          size="xl"
+          :color="posicion === 0 ? 'primary' : 'neutral'"
+          :variant="posicion === 0 ? 'solid' : 'soft'"
+          :icon="ACCIONES_DE_INVENTARIO[accion].icono"
+          :label="ACCIONES_DE_INVENTARIO[accion].etiqueta"
+          @click="emit('registrar', accion)"
+        />
+      </div>
     </footer>
   </aside>
 </template>

@@ -14,6 +14,8 @@ const props = defineProps({
   autofocus: { type: Boolean, default: false },
   /** Nombre accesible si el campo no está dentro de un UFormField con etiqueta. */
   etiqueta: { type: String, default: '' },
+  /** Muestra el valor en pesos dentro del campo. Sin él, para campos angostos (una tabla). */
+  conFormato: { type: Boolean, default: true },
 });
 
 const valor = defineModel({ type: String, default: '' });
@@ -55,7 +57,7 @@ const formateado = computed(() =>
     <template #leading>
       <span class="font-semibold text-muted">$</span>
     </template>
-    <template #trailing>
+    <template v-if="conFormato" #trailing>
       <span class="cifra text-sm text-muted">{{ formateado }}</span>
     </template>
   </UInput>

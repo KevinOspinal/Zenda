@@ -71,6 +71,15 @@ export function formatearFechaCorta(fecha) {
   return `${parte('weekday')} ${parte('day')} ${parte('month')}`;
 }
 
+/**
+ * Un día AAAA-MM-DD (sin hora, como el vencimiento de una compra) en fecha corta: "mar 15 dic".
+ * No se lee como fecha UTC: el 15 a medianoche UTC todavía es el 14 en Colombia.
+ * @param {string} dia
+ */
+export function formatearDia(dia) {
+  return formatearFechaCorta(`${dia}T12:00:00-05:00`);
+}
+
 const MES_Y_ANIO = new Intl.DateTimeFormat('es-CO', {
   month: 'short',
   year: 'numeric',

@@ -7,7 +7,10 @@
     de cada grupo, lo más urgente va primero.
   - Tocar un producto abre al lado una vista rápida en tablet horizontal y PC (PanelInventario)
     y una hoja desde abajo en el celular: su stock, la gráfica de cómo ha cambiado y el historial.
-  - «Compra» y «Ajustar» están en cada tarjeta y en la vista rápida (para quien puede).
+  - Las acciones están en cada tarjeta y en la vista rápida, según el rol y el negocio (ver
+    accionesDeInventario): «Compra» y «Ajustar» en un restaurante; «Merma» y «Ajustar» en un
+    supermercado, donde las compras se registran en Compras (con proveedor y costo) y arriba
+    están «Contar inventario» y «Registrar compra». La gerencia ve además el kardex.
   - En vivo: cobrar descuenta del inventario y anular lo devuelve; los productos que cambian se
     resaltan y su número cuenta hasta el nuevo.
   - Movimiento: las tarjetas entran en cascada y, al filtrar o al cambiar de estado, se
@@ -20,7 +23,9 @@ const inventario = useInventarioStore();
 const sesion = useSesionStore();
 const toast = useToast();
 const pantallaGrande = useMediaQuery('(min-width: 1024px)');
-const puedeRegistrar = computed(() => puede(sesion.rol, 'registrarInventario'));
+const acciones = computed(() => accionesDeInventario(sesion.rol, sesion.tipoNegocio));
+const conKardex = computed(() => puede(sesion.rol, 'verKardex'));
+const esSupermercado = computed(() => sesion.tipoNegocio === 'supermercado');
 
 const { filtro, busqueda, conteo, visibles, grupos, elegidoId, elegido, verTodos } =
   useVistaDeInventario();
@@ -45,35 +50,51 @@ watch(pantallaGrande, (grande) => {
   else elegidoId.value = null;
 });
 
-// ── Compras y ajustes ──
+// ── Compras, ajustes y mermas ──
 const movimientoAbierto = ref(false);
-const tipoMovimiento = ref(/** @type {'compra' | 'ajuste'} */ ('compra'));
+const mermaAbierta = ref(false);
+const tipoMovimiento = ref(
+  /** @type {import('~/utils/inventario.js').AccionDeInventario} */ ('compra'),
+);
 const productoDelMovimiento = ref(
   /** @type {import('~/utils/inventario.js').ProductoDeInventario | null} */ (null),
 );
 /**
  * @param {import('~/utils/inventario.js').ProductoDeInventario} producto
- * @param {'compra' | 'ajuste'} tipo
+ * @param {import('~/utils/inventario.js').AccionDeInventario} tipo
  */
 function registrarMovimiento(producto, tipo) {
   productoDelMovimiento.value = producto;
   tipoMovimiento.value = tipo;
-  movimientoAbierto.value = true;
+  if (tipo === 'merma') mermaAbierta.value = true;
+  else movimientoAbierto.value = true;
 }
+/** Lo que dice el aviso de cada acción. */
+const TITULO_DEL_AVISO = Object.freeze({
+  compra: 'Compra registrada',
+  ajuste: 'Ajuste registrado',
+  merma: 'Merma registrada',
+});
 /** @param {{ productoId: string, nombre: string, stock: string }} resultado */
 function alRegistrar(resultado) {
   inventario.alRegistrarMovimiento(resultado);
+  const unidad = productoDelMovimiento.value?.unidad;
   toast.add({
-    title: tipoMovimiento.value === 'compra' ? 'Compra registrada' : 'Ajuste registrado',
-    description: `${resultado.nombre}: quedan ${formatearCantidad(resultado.stock)}`,
+    title: TITULO_DEL_AVISO[tipoMovimiento.value],
+    description: `${resultado.nombre}: quedan ${formatearExistencias(resultado.stock, unidad)}`,
     icon: 'i-lucide-circle-check',
     color: 'success',
   });
 }
 
+// ── Kardex (gerencia) ──
+const kardexAbierto = ref(false);
+
 // Escape cierra la vista rápida (si no hay un modal abierto: ahí Escape cierra el modal).
 onKeyStroke('Escape', () => {
-  if (!movimientoAbierto.value) elegidoId.value = null;
+  if (!movimientoAbierto.value && !mermaAbierta.value && !kardexAbierto.value) {
+    elegidoId.value = null;
+  }
 });
 
 /** Retraso de la cascada de entrada: las primeras doce tarjetas, una tras otra. */
@@ -82,9 +103,31 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
 
 <template>
   <div class="space-y-5">
-    <p class="text-muted">
-      Productos que descuentan inventario al cobrarse (actívalo en cada producto del menú).
-    </p>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="text-muted">
+        {{
+          esSupermercado
+            ? 'Productos que descuentan existencias al venderse (actívalo en cada producto).'
+            : 'Productos que descuentan inventario al cobrarse (actívalo en cada producto del menú).'
+        }}
+      </p>
+      <div v-if="esSupermercado" class="flex flex-wrap gap-2">
+        <UButton
+          v-if="puede(sesion.rol, 'contarInventario')"
+          to="/admin/inventario/conteo"
+          icon="i-lucide-clipboard-check"
+          color="neutral"
+          variant="outline"
+          label="Contar inventario"
+        />
+        <UButton
+          v-if="puede(sesion.rol, 'registrarCompras')"
+          to="/compras/nueva"
+          icon="i-lucide-truck"
+          label="Registrar compra"
+        />
+      </div>
+    </div>
 
     <!-- Cargando: los contadores y las tarjetas con su forma. -->
     <div
@@ -111,8 +154,18 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
       v-else-if="!inventario.productos.length"
       icon="i-lucide-package"
       title="Ningún producto controla inventario"
-      description="En el menú, activa «Controla inventario» en los productos que quieras contar (por ejemplo, bebidas)."
-      :actions="[{ label: 'Ir al menú', icon: 'i-lucide-book-open-text', to: '/admin/menu' }]"
+      :description="
+        esSupermercado
+          ? 'En Productos, activa «Controla inventario» en los que quieras contar.'
+          : 'En el menú, activa «Controla inventario» en los productos que quieras contar (por ejemplo, bebidas).'
+      "
+      :actions="[
+        {
+          label: esSupermercado ? 'Ir a Productos' : 'Ir al menú',
+          icon: esSupermercado ? 'i-lucide-shopping-basket' : 'i-lucide-book-open-text',
+          to: '/admin/menu',
+        },
+      ]"
     />
 
     <!-- El inventario a la izquierda y, en tablet horizontal y PC, la vista rápida a la derecha. -->
@@ -193,7 +246,7 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
                 :categoria="inventario.categoriaPorProducto.get(producto.id) ?? null"
                 :resaltado="inventario.resaltados.has(producto.id)"
                 :seleccionado="elegidoId === producto.id && pantallaGrande"
-                :puede-registrar="puedeRegistrar"
+                :acciones="acciones"
                 @seleccionar="elegir"
                 @registrar="registrarMovimiento"
               />
@@ -209,10 +262,12 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
           v-if="pantallaGrande && elegido"
           :producto="elegido"
           :categoria="inventario.categoriaPorProducto.get(elegido.id) ?? null"
-          :puede-registrar="puedeRegistrar"
+          :acciones="acciones"
+          :con-kardex="conKardex"
           class="sticky top-22 w-80 shrink-0 xl:w-96"
           @cerrar="elegidoId = null"
           @registrar="(tipo) => elegido && registrarMovimiento(elegido, tipo)"
+          @kardex="kardexAbierto = true"
         />
       </Transition>
     </div>
@@ -231,24 +286,37 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
       <template #body>
         <DetalleStock v-if="elegido" :producto="elegido" />
       </template>
-      <template v-if="puedeRegistrar && elegido" #footer>
-        <div class="grid w-full grid-cols-2 gap-2">
+      <template v-if="(acciones.length || conKardex) && elegido" #footer>
+        <div class="w-full space-y-2">
           <UButton
+            v-if="conKardex"
             block
-            size="xl"
-            icon="i-lucide-truck"
-            label="Compra"
-            @click="registrarMovimiento(elegido, 'compra')"
-          />
-          <UButton
-            block
-            size="xl"
             color="neutral"
-            variant="soft"
-            icon="i-lucide-scale"
-            label="Ajustar"
-            @click="registrarMovimiento(elegido, 'ajuste')"
+            variant="ghost"
+            icon="i-lucide-list-ordered"
+            label="Ver kardex"
+            @click="
+              hojaAbierta = false;
+              kardexAbierto = true;
+            "
           />
+          <div
+            v-if="acciones.length"
+            class="grid gap-2"
+            :class="acciones.length > 1 && 'grid-cols-2'"
+          >
+            <UButton
+              v-for="(accion, posicion) in acciones"
+              :key="accion"
+              block
+              size="xl"
+              :color="posicion === 0 ? 'primary' : 'neutral'"
+              :variant="posicion === 0 ? 'solid' : 'soft'"
+              :icon="ACCIONES_DE_INVENTARIO[accion].icono"
+              :label="ACCIONES_DE_INVENTARIO[accion].etiqueta"
+              @click="registrarMovimiento(elegido, accion)"
+            />
+          </div>
         </div>
       </template>
     </USlideover>
@@ -256,9 +324,15 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
     <MovimientoInventario
       v-model:abierto="movimientoAbierto"
       :producto="productoDelMovimiento"
-      :tipo="tipoMovimiento"
+      :tipo="tipoMovimiento === 'ajuste' ? 'ajuste' : 'compra'"
       @registrado="alRegistrar"
     />
+    <RegistrarMerma
+      v-model:abierto="mermaAbierta"
+      :producto="productoDelMovimiento"
+      @registrado="alRegistrar"
+    />
+    <KardexDelProducto v-model:abierto="kardexAbierto" :producto="elegido" />
   </div>
 </template>
 

@@ -263,4 +263,17 @@ export const ACCIONES_AUDITORIA = Object.freeze({
     color: 'info',
     icono: 'i-lucide-hand-coins',
   },
+  // Mercancía (SuperZenda): compras a proveedores, sus pagos, mermas y conteos.
+  crear_compra: { etiqueta: 'Compra registrada', color: 'info', icono: 'i-lucide-truck' },
+  pagar_proveedor: {
+    etiqueta: 'Pago a proveedor',
+    color: 'warning',
+    icono: 'i-lucide-hand-coins',
+  },
+  registrar_merma: { etiqueta: 'Merma', color: 'error', icono: 'i-lucide-package-x' },
+  contar_inventario: {
+    etiqueta: 'Conteo de inventario',
+    color: 'warning',
+    icono: 'i-lucide-clipboard-check',
+  },
 });

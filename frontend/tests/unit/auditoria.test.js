@@ -3,6 +3,7 @@
 // lo que se quitó en la caja de SuperZenda y quién lo autorizó.
 import { describe, expect, it } from 'vitest';
 import { lineasDeDetalle } from '../../app/utils/auditoria.js';
+import { formatearPesos } from '../../app/utils/dinero.js';
 
 describe('lineasDeDetalle', () => {
   it('cada dato con su nombre legible, y el dinero en pesos', () => {
@@ -49,5 +50,35 @@ describe('lineasDeDetalle', () => {
 
   it('un número de productos (precios en bloque) sigue siendo un número', () => {
     expect(lineasDeDetalle({ productos: 12 })).toEqual([{ nombre: 'Productos', valor: '12' }]);
+  });
+});
+
+describe('lineasDeDetalle en la mercancía (SuperZenda)', () => {
+  it('pago a proveedor: saldos en pesos y el método con su nombre', () => {
+    expect(
+      lineasDeDetalle({ proveedor: 'Lácteos', metodo: 'transferencia', saldoNuevo: '3600.00' }),
+    ).toEqual([
+      { nombre: 'Proveedor', valor: 'Lácteos' },
+      { nombre: 'Método', valor: 'Transferencia' },
+      { nombre: 'Queda debiendo', valor: formatearPesos('3600') },
+    ]);
+  });
+
+  it('merma con su causa y compra con su forma de pago', () => {
+    expect(lineasDeDetalle({ causa: 'vencido', formaPago: 'credito' })).toEqual([
+      { nombre: 'Causa', valor: 'Vencido' },
+      { nombre: 'Pago', valor: 'A crédito' },
+    ]);
+  });
+
+  it('las diferencias de un conteo en una línea', () => {
+    expect(
+      lineasDeDetalle({
+        diferencias: [
+          { producto: 'Arroz', antes: '12', contado: '10', diferencia: '-2' },
+          { producto: 'Aceite', antes: '5', contado: '6', diferencia: '1' },
+        ],
+      }),
+    ).toEqual([{ nombre: 'Diferencias', valor: 'Arroz: 12 → 10 (−2) · Aceite: 5 → 6 (+1)' }]);
   });
 });

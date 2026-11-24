@@ -5,7 +5,8 @@
     nombre y la categoría (o «Inactivo», si ya no se vende).
   - En el centro, el stock en grande con el chip de su estado: por revisar (negativo), agotado,
     bajo o con stock. Si quedó negativo, cuántas se vendieron sin stock registrado.
-  - Abajo, «Compra» y «Ajustar», para quien puede registrar movimientos.
+  - Abajo, sus acciones según el rol y el negocio (ver accionesDeInventario): «Compra» y
+    «Ajustar» en un restaurante; «Merma» y «Ajustar» en un supermercado.
 
   Toda la tarjeta abre la vista rápida (el nombre es un botón que la cubre entera), menos los
   botones de abajo, que van por encima. Movimiento: se eleva un poco al pasar el mouse y, cuando
@@ -31,8 +32,13 @@ const props = defineProps({
   resaltado: { type: Boolean, default: false },
   /** Es el producto de la vista rápida. */
   seleccionado: { type: Boolean, default: false },
-  /** Muestra «Compra» y «Ajustar». */
-  puedeRegistrar: { type: Boolean, default: false },
+  /** Las acciones que se muestran abajo, en orden (ver accionesDeInventario). */
+  acciones: {
+    type: /** @type {import('vue').PropType<import('~/utils/inventario.js').AccionDeInventario[]>} */ (
+      Array
+    ),
+    default: () => [],
+  },
 });
 
 const emit = defineEmits({
@@ -40,7 +46,7 @@ const emit = defineEmits({
   seleccionar: (_producto) => true,
   /**
    * @param {ProductoDeInventario} _producto
-   * @param {'compra' | 'ajuste'} _tipo
+   * @param {import('~/utils/inventario.js').AccionDeInventario} _tipo
    */
   registrar: (_producto, _tipo) => true,
 });
@@ -57,6 +63,12 @@ const stockAnimable = computed(() => aDecimal(props.producto.stock).toNumber());
 const vendidasDeMas = computed(() =>
   estado.value === 'revisar' ? aDecimal(props.producto.stock).negated() : null,
 );
+/** "unidades", o la medida de lo que se vende a granel ("kg"). */
+const medida = computed(() => {
+  const unidad = datosDeUnidad(props.producto.unidad);
+  if (unidad.aGranel) return unidad.corta;
+  return stockAnimable.value === 1 ? 'unidad' : 'unidades';
+});
 
 // Fondo y borde según el estado. Clases completas para que Tailwind las encuentre.
 const ESTILO = Object.freeze({
@@ -137,7 +149,7 @@ function tocar() {
           class="text-4xl leading-none font-bold tracking-tight"
           :class="COLOR_NUMERO[estado]"
         />
-        <span class="text-sm text-muted">{{ stockAnimable === 1 ? 'unidad' : 'unidades' }}</span>
+        <span class="text-sm text-muted">{{ medida }}</span>
       </p>
       <ChipEstado :apariencia="apariencia" tamano="sm" />
     </div>
@@ -154,26 +166,25 @@ function tocar() {
     </p>
 
     <!-- relative z-10: por encima del botón que cubre la tarjeta. -->
-    <div v-if="puedeRegistrar" class="relative z-10 mt-auto grid grid-cols-2 gap-2">
+    <div
+      v-if="acciones.length"
+      class="relative z-10 mt-auto grid gap-2"
+      :class="acciones.length > 1 ? 'grid-cols-2' : 'grid-cols-1'"
+    >
+      <!-- La primera va con más peso: la compra cuando falta stock, o la merma. -->
       <UButton
+        v-for="(accion, posicion) in acciones"
+        :key="accion"
         size="lg"
-        :color="estado === 'con_stock' ? 'neutral' : 'primary'"
-        variant="soft"
-        icon="i-lucide-truck"
-        label="Compra"
+        :color="
+          posicion === 0 && estado !== 'con_stock' && accion === 'compra' ? 'primary' : 'neutral'
+        "
+        :variant="posicion === 0 ? 'soft' : 'ghost'"
+        :icon="ACCIONES_DE_INVENTARIO[accion].icono"
+        :label="ACCIONES_DE_INVENTARIO[accion].etiqueta"
         class="min-h-11 justify-center"
-        :aria-label="`Registrar una compra de ${producto.nombre}`"
-        @click="emit('registrar', producto, 'compra')"
-      />
-      <UButton
-        size="lg"
-        color="neutral"
-        variant="ghost"
-        icon="i-lucide-scale"
-        label="Ajustar"
-        class="min-h-11 justify-center"
-        :aria-label="`Ajustar el stock de ${producto.nombre}`"
-        @click="emit('registrar', producto, 'ajuste')"
+        :aria-label="`${ACCIONES_DE_INVENTARIO[accion].para} ${producto.nombre}`"
+        @click="emit('registrar', producto, accion)"
       />
     </div>
   </article>
