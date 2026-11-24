@@ -3,6 +3,7 @@
   y notas para la cocina. En el celular sube desde abajo; en pantallas grandes sale por la
   derecha. Mientras falte un grupo obligatorio, el botón dice qué falta y no deja agregar.
   Las notas rápidas se tocan como chips; también se puede escribir una nota libre.
+  Un supermercado (SuperZenda) no tiene cocina: solo se elige la cantidad.
 -->
 <script setup>
 /**
@@ -41,6 +42,8 @@ const NOTAS_RAPIDAS = Object.freeze([
 
 /** El backend acepta notas de hasta 200 caracteres. */
 const LARGO_MAXIMO_NOTAS = 200;
+
+const sesion = useSesionStore();
 
 const cantidad = ref(1);
 const opcionesElegidas = ref(/** @type {string[]} */ ([]));
@@ -105,9 +108,11 @@ function agregar() {
     :title="producto?.nombre ?? ''"
     :description="
       producto?.descripcion ??
-      (grupos.length
-        ? 'Elige las opciones, la cantidad y las notas para la cocina.'
-        : 'Elige la cantidad y agrega notas para la cocina.')
+      (!sesion.esRestaurante
+        ? 'Elige la cantidad.'
+        : grupos.length
+          ? 'Elige las opciones, la cantidad y las notas para la cocina.'
+          : 'Elige la cantidad y agrega notas para la cocina.')
     "
   >
     <template #body>
@@ -131,7 +136,7 @@ function agregar() {
           <UInputNumber v-model="cantidad" :min="1" :max="99" size="xl" class="w-40" />
         </UFormField>
 
-        <UFormField label="Notas para la cocina">
+        <UFormField v-if="sesion.esRestaurante" label="Notas para la cocina">
           <div class="flex flex-wrap gap-2">
             <UButton
               v-for="nota in NOTAS_RAPIDAS"
@@ -146,7 +151,11 @@ function agregar() {
           </div>
         </UFormField>
 
-        <UFormField label="Otra nota" :hint="`${notas.length}/${LARGO_MAXIMO_NOTAS}`">
+        <UFormField
+          v-if="sesion.esRestaurante"
+          label="Otra nota"
+          :hint="`${notas.length}/${LARGO_MAXIMO_NOTAS}`"
+        >
           <UInput
             v-model="notaLibre"
             size="xl"

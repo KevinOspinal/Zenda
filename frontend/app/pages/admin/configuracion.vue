@@ -10,6 +10,7 @@
   - "Tu plan de Zenda": el plan, hasta cuándo está pagado y su estado. El dueño lo ve y le
     escribe a Zenda para renovarlo; el administrador de Zenda registra los pagos, lo corrige o
     suspende la cuenta.
+  - Un supermercado (SuperZenda) no tiene propina ni domicilios: esas dos partes no salen.
 -->
 <script setup>
 // Sin el aviso del plan de arriba: esta página ya muestra "Tu plan de Zenda".
@@ -176,7 +177,10 @@ async function guardar() {
       <DatosDelRecibo :negocio="negocio" @guardado="(guardado) => (negocio = guardado)" />
       <ConfiguracionBreB :negocio="negocio" @guardado="(guardado) => (negocio = guardado)" />
 
-      <section class="space-y-5 rounded-xl bg-default p-5 ring-1 ring-default">
+      <section
+        v-if="sesion.esRestaurante"
+        class="space-y-5 rounded-xl bg-default p-5 ring-1 ring-default"
+      >
         <div>
           <h2 class="text-lg font-semibold text-highlighted">Propina sugerida</h2>
           <p class="text-sm text-muted">
@@ -219,7 +223,10 @@ async function guardar() {
         </div>
       </section>
 
-      <section class="space-y-4 rounded-xl bg-default p-5 ring-1 ring-default">
+      <section
+        v-if="sesion.esRestaurante"
+        class="space-y-4 rounded-xl bg-default p-5 ring-1 ring-default"
+      >
         <div>
           <h2 class="text-lg font-semibold text-highlighted">Valor del domicilio</h2>
           <p class="text-sm text-muted">

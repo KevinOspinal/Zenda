@@ -10,13 +10,14 @@
 import { z } from 'zod';
 
 definePageMeta({ layout: 'acceso', publica: true });
-useHead({ title: 'Ingresar · Zenda' });
 
 /** Lo que dura el ✓ de bienvenida antes de pasar a la pantalla del rol. */
 const PAUSA_BIENVENIDA_MS = 350;
 
 const sesion = useSesionStore();
 const { registroHabilitado } = useRuntimeConfig().public;
+// La marca del último negocio que entró en este dispositivo: Zenda o SuperZenda.
+useHead(() => ({ title: `Ingresar · ${marcaDelNicho(sesion.nichoRecordado)}` }));
 
 const esquema = z.object({
   nit: z
@@ -112,8 +113,9 @@ const escribirleAZenda = computed(() => [
     to: enlaceWhatsAppZenda(
       {
         nit: datos.nit,
-        // El nombre recordado solo si es el mismo negocio.
+        // El nombre y el tipo recordados solo si es el mismo negocio.
         nombre: datos.nit === sesion.nitRecordado ? sesion.negocioRecordado : undefined,
+        tipoNegocio: datos.nit === sesion.nitRecordado ? sesion.nichoRecordado : undefined,
       },
       'reactivar',
     ),

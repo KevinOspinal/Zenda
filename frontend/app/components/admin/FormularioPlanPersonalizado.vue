@@ -62,8 +62,9 @@ const MARCAS = Object.freeze({
   fuera: null,
 });
 
+// Solo los módulos que puede tener su tipo de negocio (un supermercado no tiene domicilios).
 const lista = computed(() =>
-  CLAVES_MODULOS.map((clave) => {
+  modulosDelNicho(props.negocio.tipoNegocio).map((clave) => {
     const encendido = datos.modulos.includes(clave);
     return {
       clave,

@@ -2,6 +2,7 @@
   Cuántos usuarios del límite del plan están usados: "4 de 10 usuarios del plan". Cuentan los
   activos con rol dueño, administrador, cajero o mesero (la cocina y los domiciliarios no). Si
   está lleno se ve en amarillo y dice qué se puede hacer; sin límite, "Usuarios ilimitados".
+  Un supermercado no tiene meseros ni cocina: su ayuda no los nombra.
 -->
 <script setup>
 const props = defineProps({
@@ -18,11 +19,17 @@ const texto = computed(() =>
     ? `${props.uso.usados} usuarios · sin límite`
     : `${props.uso.usados} de ${props.uso.limite} usuarios del plan`,
 );
-const ayuda = computed(() =>
-  props.uso.lleno
+const sesion = useSesionStore();
+const ayuda = computed(() => {
+  if (!sesion.esRestaurante) {
+    return props.uso.lleno
+      ? 'El plan llegó a su límite. Desactiva una cuenta o amplía el plan para sumar otra.'
+      : 'Cuentan los activos con rol dueño, administrador o cajero.';
+  }
+  return props.uso.lleno
     ? 'El plan llegó a su límite: solo puedes crear cuentas de cocina. Desactiva una o amplía el plan para sumar otra.'
-    : 'Cuentan los activos con rol dueño, administrador, cajero o mesero. La cocina y los domiciliarios no cuentan.',
-);
+    : 'Cuentan los activos con rol dueño, administrador, cajero o mesero. La cocina y los domiciliarios no cuentan.';
+});
 </script>
 
 <template>

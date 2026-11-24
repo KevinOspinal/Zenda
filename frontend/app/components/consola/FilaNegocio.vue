@@ -3,7 +3,8 @@
   - Tablet horizontal y PC: una fila con columnas (negocio, plan, estado, vigencia y usuarios),
     alineadas con el encabezado de la lista.
   - Celular: una tarjeta, con el estado arriba a la derecha.
-  Lo que coincide con la búsqueda se resalta en el nombre.
+  Lo que coincide con la búsqueda se resalta en el nombre. Junto al nombre, su tipo: Zenda o
+  SuperZenda.
 -->
 <script setup>
 /** @typedef {import('~/utils/consola.js').NegocioDeLaConsola} NegocioDeLaConsola */
@@ -30,9 +31,12 @@ const personalizado = computed(() => tienePlanPersonalizado(props.negocio.suscri
     <!-- Negocio, y el estado al lado en el celular. -->
     <div class="flex min-w-0 items-start justify-between gap-3">
       <div class="min-w-0">
-        <p class="truncate font-semibold text-highlighted">
-          <TextoResaltado :texto="negocio.nombre" :busqueda="busqueda" />
-        </p>
+        <div class="flex min-w-0 items-center gap-2">
+          <p class="truncate font-semibold text-highlighted">
+            <TextoResaltado :texto="negocio.nombre" :busqueda="busqueda" />
+          </p>
+          <SelloDelNicho :tipo="negocio.tipoNegocio" class="shrink-0" />
+        </div>
         <p class="truncate text-sm text-muted">
           NIT {{ negocio.nit }}<template v-if="negocio.ciudad"> · {{ negocio.ciudad }}</template>
         </p>

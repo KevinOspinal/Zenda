@@ -2,8 +2,8 @@
   Layout principal (con sesión). Se adapta al dispositivo:
   - Celular: encabezado arriba y navegación inferior, al alcance del pulgar.
   - Tablet horizontal y PC: barra lateral con las secciones y el menú del usuario.
-  Las secciones salen del rol y del plan del negocio (utils/roles.js); el título, de la sección
-  de la página. Lo que no trae el plan sale del menú; si alguien llega a esa página, ve "Esto
+  Las secciones salen del rol, del tipo y del plan del negocio (utils/roles.js); el título, de
+  la sección de la página. La marca es la del tipo de negocio: Zenda o SuperZenda. Lo que no trae el plan sale del menú; si alguien llega a esa página, ve "Esto
   viene en el plan…" (SegunElPlan, en app.vue).
 -->
 <script setup>
@@ -12,14 +12,16 @@ const conexion = useConexionStore();
 const pedidos = usePedidosStore();
 const ruta = useRoute();
 
-const secciones = computed(() => (sesion.rol ? seccionesDe(sesion.rol, sesion.modulos) : []));
+const secciones = computed(() =>
+  sesion.rol ? seccionesDe(sesion.rol, sesion.modulos, sesion.tipoNegocio) : [],
+);
 const seccionActual = computed(() => SECCIONES.find((s) => s.id === ruta.meta.seccion));
 /** Título: el de la sección, o el que defina la página (por ejemplo, el detalle de un pedido). */
 const titulo = computed(
   () =>
-    seccionActual.value?.etiqueta ??
+    (seccionActual.value && seccionDelNicho(seccionActual.value, sesion.tipoNegocio).etiqueta) ??
     /** @type {string | undefined} */ (ruta.meta.titulo) ??
-    'Zenda',
+    sesion.marca,
 );
 
 /** Platos listos del mesero, sobre la sección Avisos. */
@@ -30,19 +32,26 @@ const insignias = computed(() =>
     : {},
 );
 
-useHead(() => ({ title: titulo.value === 'Zenda' ? 'Zenda' : `${titulo.value} · Zenda` }));
+useHead(() => ({
+  title: titulo.value === sesion.marca ? sesion.marca : `${titulo.value} · ${sesion.marca}`,
+}));
 </script>
 
 <template>
   <div class="min-h-dvh bg-default lg:flex">
-    <BarraLateral :secciones="secciones" :insignias="insignias" class="hidden lg:flex" />
+    <BarraLateral
+      :secciones="secciones"
+      :insignias="insignias"
+      :nicho="sesion.tipoNegocio"
+      class="hidden lg:flex"
+    />
 
     <div class="flex min-w-0 flex-1 flex-col">
       <header
         class="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-default bg-default/85 px-4 backdrop-blur lg:px-8"
       >
         <div class="flex min-w-0 items-center gap-3">
-          <LogoZenda compacto class="lg:hidden" />
+          <LogoZenda compacto :nicho="sesion.tipoNegocio" class="lg:hidden" />
           <div class="min-w-0">
             <h1 class="truncate text-lg font-bold text-highlighted">
               {{ titulo }}

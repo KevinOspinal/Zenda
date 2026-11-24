@@ -62,7 +62,11 @@ export const useInventarioStore = defineStore('inventario', () => {
           id: categoria.id,
           nombre: categoria.nombre,
           posicion,
-          apariencia: aparienciaDeCategoria(categoria.nombre, posicion),
+          apariencia: aparienciaDeCategoria(
+            categoria.nombre,
+            posicion,
+            useSesionStore().tipoNegocio,
+          ),
         },
       ]),
     );

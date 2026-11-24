@@ -1,7 +1,9 @@
 <!--
   Un plan en la consola de Zenda: su nombre y su clave, para quién es, sus precios, su límite de
   usuarios, qué módulos trae (los demás con candado) y cuántos negocios lo tienen.
-  - El plan por defecto (con el que empiezan los negocios nuevos) lo dice y no se archiva.
+  - El plan por defecto (con el que empiezan los negocios nuevos de su tipo) lo dice y no se
+    archiva.
+  - Solo se listan los módulos que puede traer un plan de su tipo de negocio.
   - Uno archivado se ve apagado y se puede volver a ofrecer.
 -->
 <script setup>
@@ -19,9 +21,9 @@ const emit = defineEmits({
   reactivar: () => true,
 });
 
-const porDefecto = computed(() => props.plan.clave === PLAN_POR_DEFECTO);
+const porDefecto = computed(() => esPlanInicial(props.plan.clave));
 const modulos = computed(() =>
-  CLAVES_MODULOS.map((clave) => ({
+  modulosDelNicho(props.plan.tipoNegocio).map((clave) => ({
     clave,
     nombre: nombreDelModulo(clave),
     incluido: props.plan.modulos.includes(clave),

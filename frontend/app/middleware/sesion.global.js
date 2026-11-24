@@ -1,7 +1,7 @@
 // @ts-check
 // Protege todas las páginas: se ejecuta antes de cada navegación.
 // 1. Al abrir la app, recupera la sesión guardada (mientras tanto se ve la pantalla de carga).
-// 2. Lleva a cada usuario a donde puede estar según su rol y el plan del negocio (ver
+// 2. Lleva a cada usuario a donde puede estar según su rol, el tipo y el plan del negocio (ver
 //    redireccionNecesaria). Una página de un módulo que el plan no trae no redirige: en su
 //    lugar se ve "Esto viene en el plan…" (SegunElPlan, en app.vue).
 //
@@ -26,6 +26,7 @@ export default defineNuxtRouteMiddleware(async (destino) => {
     seccion: /** @type {string | undefined} */ (destino.meta.seccion),
     rol: sesion.activa ? sesion.rol : null,
     modulos: sesion.modulos,
+    tipo: sesion.tipoNegocio,
   });
   if (redireccion && redireccion !== destino.path) {
     return navigateTo(redireccion, { replace: true });

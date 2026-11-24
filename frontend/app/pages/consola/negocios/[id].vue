@@ -21,9 +21,8 @@ const id = String(ruta.params.id);
 const negocios = useNegociosConsolaStore();
 
 // Los formularios del plan guardan en este negocio (y no en el de la sesión del negocio).
-proveerDestinoDelPlan(destinoDeLaConsola(id));
-
 const ficha = ref(/** @type {any} */ (null));
+proveerDestinoDelPlan(destinoDeLaConsola(id, () => ficha.value?.tipoNegocio));
 /** cargando · listo · no_existe · error */
 const estadoCarga = ref('cargando');
 const errorCarga = ref('');

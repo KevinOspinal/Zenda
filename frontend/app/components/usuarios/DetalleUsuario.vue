@@ -31,7 +31,8 @@ const props = defineProps({
 
 const rol = computed(() => ROLES[props.cuenta.rol]);
 const tono = computed(() => TONOS_DE_ROL[props.cuenta.rol]);
-const pantallas = computed(() => pantallasDeRol(props.cuenta.rol));
+const sesion = useSesionStore();
+const pantallas = computed(() => pantallasDeRol(props.cuenta.rol, sesion.tipoNegocio));
 const { copy, copied, isSupported } = useClipboard({ legacy: true, copiedDuring: 2000 });
 
 /** Explicación de cada motivo, con el camino para hacerlo (si lo hay). */
@@ -96,7 +97,7 @@ const nota = computed(() => (props.motivo ? NOTAS[props.motivo] : null));
         </span>
         <div class="min-w-0">
           <p class="font-semibold text-highlighted">{{ rol.etiqueta }}</p>
-          <p class="text-sm text-muted">{{ DESCRIPCION_DE_ROL[cuenta.rol] }}</p>
+          <p class="text-sm text-muted">{{ descripcionDelRol(cuenta.rol, sesion.tipoNegocio) }}</p>
         </div>
       </div>
       <div v-if="pantallas.length" class="space-y-2">

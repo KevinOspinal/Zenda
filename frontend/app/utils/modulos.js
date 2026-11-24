@@ -23,6 +23,31 @@ export const NOMBRES_MODULO = Object.freeze({
 export const CLAVES_MODULOS = /** @type {ClaveModulo[]} */ (Object.keys(NOMBRES_MODULO));
 
 /**
+ * Los módulos que solo puede tener un restaurante (Zenda), como en el backend (`nichos` de cada
+ * módulo en src/config/modulos.js): un supermercado (SuperZenda) no tiene domicilios por ahora
+ * ni meseros a quienes avisar.
+ */
+const SOLO_RESTAURANTES = Object.freeze(['domicilios', 'avisos_mesero']);
+
+/**
+ * Indica si un módulo lo puede tener un tipo de negocio.
+ * @param {string} clave
+ * @param {string} [tipo] El tipo del negocio (sin él, restaurante).
+ */
+export function esModuloDelNicho(clave, tipo = 'restaurante') {
+  return tipo === 'restaurante' || !SOLO_RESTAURANTES.includes(clave);
+}
+
+/**
+ * Las claves de los módulos que puede tener un tipo de negocio, en su orden.
+ * @param {string} [tipo] El tipo del negocio (sin él, restaurante).
+ * @returns {ClaveModulo[]}
+ */
+export function modulosDelNicho(tipo = 'restaurante') {
+  return CLAVES_MODULOS.filter((clave) => esModuloDelNicho(clave, tipo));
+}
+
+/**
  * Nombre de un módulo; si no lo conoce (uno nuevo), su clave.
  * @param {string} clave
  */

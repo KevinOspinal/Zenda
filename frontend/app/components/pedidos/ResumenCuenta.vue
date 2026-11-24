@@ -3,6 +3,7 @@
   precio...), notas, estado de cocina y valor.
   Los ítems tienen la forma que envía el API (GET /pedidos/:id).
   Un ítem se puede quitar mientras la cocina no haya empezado a prepararlo.
+  Un supermercado (SuperZenda) no tiene cocina: no se muestra el estado de cocina.
 -->
 <script setup>
 /**
@@ -22,6 +23,8 @@ const emit = defineEmits({
   /** @param {ItemPedido} _item */
   quitar: (_item) => true,
 });
+
+const sesion = useSesionStore();
 
 /**
  * Valor de la línea (precio × cantidad), solo para mostrar.
@@ -57,7 +60,11 @@ function valorDeLinea(item) {
           <UIcon name="i-lucide-message-square-text" class="mt-0.5 size-4 shrink-0" />
           {{ item.notas }}
         </p>
-        <ChipEstado :apariencia="ESTADOS_COCINA[item.estadoCocina]" tamano="sm" />
+        <ChipEstado
+          v-if="sesion.esRestaurante"
+          :apariencia="ESTADOS_COCINA[item.estadoCocina]"
+          tamano="sm"
+        />
       </div>
 
       <div class="flex flex-col items-end gap-1">

@@ -2,6 +2,7 @@
   Panel de la cuenta: los productos del pedido, el total, el botón de enviar a cocina y la
   precuenta para llevar a la mesa. En tablet y PC va fijo a la derecha del menú; en el celular,
   dentro de un panel que sube desde abajo. El total lo calcula el backend: aquí solo se muestra.
+  Un supermercado (SuperZenda) no tiene cocina ni mesas: solo se cobra.
 -->
 <script setup>
 const props = defineProps({
@@ -38,9 +39,12 @@ const emit = defineEmits({
   cobrar: () => true,
 });
 
+const sesion = useSesionStore();
 const { preparando, imprimirPrecuenta } = useImpresionDePrecuenta();
-/** La precuenta se imprime cuando el pedido existe y tiene productos. */
-const hayPrecuenta = computed(() => Boolean(props.pedidoId) && props.items.length > 0);
+/** La precuenta se imprime cuando el pedido existe y tiene productos (solo en restaurantes). */
+const hayPrecuenta = computed(
+  () => sesion.esRestaurante && Boolean(props.pedidoId) && props.items.length > 0,
+);
 </script>
 
 <template>
@@ -52,7 +56,11 @@ const hayPrecuenta = computed(() => Boolean(props.pedidoId) && props.items.lengt
         variant="naked"
         icon="i-lucide-receipt"
         title="La cuenta está vacía"
-        description="Toca un producto del menú para agregarlo."
+        :description="
+          sesion.esRestaurante
+            ? 'Toca un producto del menú para agregarlo.'
+            : 'Toca un producto para agregarlo.'
+        "
       />
     </div>
 
@@ -84,26 +92,28 @@ const hayPrecuenta = computed(() => Boolean(props.pedidoId) && props.items.lengt
         :disabled="!items.length || procesando"
         @click="emit('cobrar')"
       />
-      <UAlert
-        v-if="estadoPedido === 'enviado_a_cocina'"
-        color="info"
-        variant="subtle"
-        icon="i-lucide-chef-hat"
-        title="La cocina ya tiene este pedido"
-        description="Lo que agregues le llega al instante."
-      />
-      <UButton
-        v-else
-        block
-        :size="puedeCobrar ? 'lg' : 'xl'"
-        :variant="puedeCobrar ? 'outline' : 'solid'"
-        :color="puedeCobrar ? 'neutral' : 'primary'"
-        icon="i-lucide-chef-hat"
-        label="Enviar a cocina"
-        :loading="enviando"
-        :disabled="!items.length || procesando"
-        @click="emit('enviar')"
-      />
+      <template v-if="sesion.esRestaurante">
+        <UAlert
+          v-if="estadoPedido === 'enviado_a_cocina'"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-chef-hat"
+          title="La cocina ya tiene este pedido"
+          description="Lo que agregues le llega al instante."
+        />
+        <UButton
+          v-else
+          block
+          :size="puedeCobrar ? 'lg' : 'xl'"
+          :variant="puedeCobrar ? 'outline' : 'solid'"
+          :color="puedeCobrar ? 'neutral' : 'primary'"
+          icon="i-lucide-chef-hat"
+          label="Enviar a cocina"
+          :loading="enviando"
+          :disabled="!items.length || procesando"
+          @click="emit('enviar')"
+        />
+      </template>
       <!-- La cuenta para llevar a la mesa, con la propina sugerida y el QR de Bre-B. -->
       <UButton
         v-if="hayPrecuenta"

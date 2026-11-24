@@ -16,6 +16,11 @@ const props = defineProps({
     type: /** @type {import('vue').PropType<Record<string, number>>} */ (Object),
     default: () => ({}),
   },
+  /** Tipo de negocio, para la marca del logo (Zenda o SuperZenda). La consola usa el de siempre. */
+  nicho: {
+    type: /** @type {import('vue').PropType<import('~/utils/nichos.js').TipoNegocio>} */ (String),
+    default: 'restaurante',
+  },
 });
 
 const sesion = useSesionStore();
@@ -53,7 +58,7 @@ const opciones = computed(() =>
       class="flex h-16 items-center border-b border-default"
       :class="compacta ? 'justify-center' : 'px-5'"
     >
-      <LogoZenda :compacto="compacta" />
+      <LogoZenda :compacto="compacta" :nicho="nicho" />
     </div>
 
     <slot name="contexto" :compacta="compacta">

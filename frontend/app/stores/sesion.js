@@ -5,7 +5,8 @@
 // - Token de acceso (dura 15 min): solo en memoria, nunca en el almacenamiento del navegador.
 // - Refresh token (30 días, cambia en cada uso): en localStorage, para que la sesión
 //   sobreviva a recargar la página o cerrar la app.
-// - NIT y nombre del negocio: en localStorage, para no pedirlos en cada ingreso.
+// - NIT, nombre y tipo del negocio: en localStorage, para no pedirlos en cada ingreso y para
+//   que el ingreso muestre la marca del negocio (Zenda o SuperZenda, ver utils/nichos.js).
 //
 // Regla clave: un refresh token se usa UNA sola vez. Si dos renovaciones lo usaran a la vez,
 // el backend lo tomaría como robado y cerraría todas las sesiones del usuario. Por eso todas
@@ -15,8 +16,9 @@
 /** @typedef {{ id: string, nombre: string, email: string, rol: Rol }} Usuario */
 /**
  * @typedef {{ id: string, nombre: string, nit: string, ciudad?: string | null,
- *   regimenImpuesto?: string, suscripcion?: import('~/utils/suscripcion.js').Suscripcion,
- *   modulos?: string[], maxUsuarios?: number | null }} Negocio
+ *   regimenImpuesto?: string, tipoNegocio?: import('~/utils/nichos.js').TipoNegocio,
+ *   suscripcion?: import('~/utils/suscripcion.js').Suscripcion, modulos?: string[],
+ *   maxUsuarios?: number | null }} Negocio
  */
 /**
  * El plan del negocio como llega en el evento negocio:plan (lo mismo de GET /auth/yo).
@@ -46,6 +48,10 @@ export const useSesionStore = defineStore('sesion', () => {
   const refreshToken = useLocalStorage('zenda:refresh-token', /** @type {string | null} */ (null));
   const nitRecordado = useLocalStorage('zenda:nit', '');
   const negocioRecordado = useLocalStorage('zenda:negocio', '');
+  const nichoRecordado = useLocalStorage(
+    'zenda:nicho',
+    /** @type {import('~/utils/nichos.js').TipoNegocio} */ ('restaurante'),
+  );
 
   const activa = computed(
     () => estado.value === 'activa' && Boolean(tokenAcceso.value) && Boolean(usuario.value),
@@ -53,6 +59,12 @@ export const useSesionStore = defineStore('sesion', () => {
   const rol = computed(() => usuario.value?.rol ?? null);
   /** Módulos activos del plan del negocio (ver utils/modulos.js). */
   const modulos = computed(() => negocio.value?.modulos);
+  /** Restaurante (Zenda) o supermercado (SuperZenda). Un API de antes no lo manda: restaurante. */
+  const tipoNegocio = computed(() => negocio.value?.tipoNegocio ?? 'restaurante');
+  /** La marca que ve el negocio: Zenda o SuperZenda. */
+  const marca = computed(() => marcaDelNicho(tipoNegocio.value));
+  /** Tiene lo propio de un restaurante: mesas, meseros, cocina y propina. */
+  const esRestaurante = computed(() => tipoNegocio.value === 'restaurante');
 
   /**
    * Indica si el plan del negocio trae un módulo.
@@ -100,6 +112,7 @@ export const useSesionStore = defineStore('sesion', () => {
     negocio.value = datos;
     nitRecordado.value = datos.nit;
     negocioRecordado.value = datos.nombre;
+    nichoRecordado.value = datos.tipoNegocio ?? 'restaurante';
   }
 
   /**
@@ -123,7 +136,7 @@ export const useSesionStore = defineStore('sesion', () => {
   }
 
   /**
-   * Borra la sesión del dispositivo. El NIT y el negocio recordados se conservan.
+   * Borra la sesión del dispositivo. El NIT, el negocio y su tipo recordados se conservan.
    * @param {string} [motivo] Mensaje para el ingreso si la sesión terminó sola.
    */
   function limpiar(motivo = '') {
@@ -273,9 +286,13 @@ export const useSesionStore = defineStore('sesion', () => {
     motivoCierre,
     nitRecordado,
     negocioRecordado,
+    nichoRecordado,
     activa,
     rol,
     modulos,
+    tipoNegocio,
+    marca,
+    esRestaurante,
     tiene,
     actualizarPlan,
     ingresar,

@@ -4,6 +4,9 @@
 // Los productos no tienen foto en el API: cada categoría se reconoce por un ícono (según
 // palabras de su nombre) y un tono (según su posición en el menú, para que categorías
 // vecinas se distingan). Las tarjetas de producto usan la apariencia de su categoría.
+// Las palabras sirven para los dos tipos de negocio: los platos de un restaurante y las
+// secciones de un supermercado (granos, lácteos, aseo...). Si ninguna coincide, el ícono
+// genérico es el de su tipo: cubiertos en un restaurante, una canasta en un supermercado.
 
 /**
  * Reglas para elegir el ícono por palabras del nombre (sin tildes y en minúscula).
@@ -11,6 +14,14 @@
  * Todos los íconos existen en Lucide (verificado en @iconify-json/lucide).
  */
 const REGLAS_DE_ICONO = Object.freeze([
+  // Secciones de un supermercado. Van primero: "Lácteos y huevos" no es un desayuno y "Aseo
+  // personal" no es aseo del hogar.
+  { palabras: ['lacteo', 'leche', 'queso'], icono: 'i-lucide-milk' },
+  { palabras: ['grano', 'abarrote', 'despensa', 'harina'], icono: 'i-lucide-wheat' },
+  { palabras: ['aseo personal', 'cuidado personal', 'higiene'], icono: 'i-lucide-bath' },
+  { palabras: ['aseo', 'limpieza', 'hogar'], icono: 'i-lucide-spray-can' },
+  { palabras: ['fruta', 'verdura', 'fruver'], icono: 'i-lucide-apple' },
+  { palabras: ['mecato', 'snack', 'galleta'], icono: 'i-lucide-cookie' },
   { palabras: ['salchipapa', 'papas', 'papa ', 'frita'], icono: 'i-lucide-popcorn' },
   { palabras: ['hamburguesa', 'burger'], icono: 'i-lucide-hamburger' },
   { palabras: ['perro', 'hot dog', 'hotdog'], icono: 'i-lucide-sandwich' },
@@ -38,8 +49,10 @@ const REGLAS_DE_ICONO = Object.freeze([
   { palabras: ['entrada'], icono: 'i-lucide-utensils-crossed' },
 ]);
 
-/** Ícono cuando ninguna regla coincide. */
+/** Ícono cuando ninguna regla coincide (en un restaurante). */
 export const ICONO_CATEGORIA_GENERICA = 'i-lucide-utensils';
+/** Ícono cuando ninguna regla coincide en un supermercado. */
+export const ICONO_CATEGORIA_SUPERMERCADO = 'i-lucide-shopping-basket';
 
 /**
  * Tonos decorativos de las categorías. Son distintos de los colores con significado
@@ -74,21 +87,24 @@ function normalizar(texto) {
 /**
  * Ícono de una categoría según su nombre.
  * @param {string} nombre
+ * @param {string} [tipo] El tipo del negocio, para el ícono genérico (sin él, restaurante).
  */
-export function iconoDeCategoria(nombre) {
+export function iconoDeCategoria(nombre, tipo = 'restaurante') {
   // El espacio final permite reglas como "papa " que no coinciden con "papaya".
   const texto = `${normalizar(nombre)} `;
   const regla = REGLAS_DE_ICONO.find((r) => r.palabras.some((palabra) => texto.includes(palabra)));
-  return regla?.icono ?? ICONO_CATEGORIA_GENERICA;
+  if (regla) return regla.icono;
+  return tipo === 'supermercado' ? ICONO_CATEGORIA_SUPERMERCADO : ICONO_CATEGORIA_GENERICA;
 }
 
 /**
  * Apariencia completa de una categoría: ícono por su nombre y tono por su posición.
  * @param {string} nombre
  * @param {number} posicion Lugar de la categoría en el menú (0, 1, 2...).
+ * @param {string} [tipo] El tipo del negocio (sin él, restaurante).
  * @returns {{ icono: string, fondo: string, texto: string }}
  */
-export function aparienciaDeCategoria(nombre, posicion) {
+export function aparienciaDeCategoria(nombre, posicion, tipo = 'restaurante') {
   const indice = Math.abs(Math.trunc(posicion)) % TONOS_DE_CATEGORIA.length;
-  return { icono: iconoDeCategoria(nombre), ...TONOS_DE_CATEGORIA[indice] };
+  return { icono: iconoDeCategoria(nombre, tipo), ...TONOS_DE_CATEGORIA[indice] };
 }

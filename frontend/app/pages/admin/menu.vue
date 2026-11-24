@@ -4,11 +4,14 @@
     opciones; el interruptor lo activa o desactiva al instante.
   - Opciones: los grupos reutilizables (término, adiciones, quitar ingredientes).
   Crear y editar se hace en un panel lateral (desde abajo en el celular).
+  En un supermercado (SuperZenda) la sección se llama Productos y no tiene opciones: los
+  productos se venden tal cual.
 -->
 <script setup>
 definePageMeta({ seccion: 'menu' });
 
 const toast = useToast();
+const sesion = useSesionStore();
 const menuParaPedidos = useMenuStore();
 const pantallaGrande = useMediaQuery('(min-width: 1024px)');
 
@@ -23,6 +26,8 @@ const PESTANAS = [
   { label: 'Productos', icon: 'i-lucide-utensils', value: 'productos' },
   { label: 'Opciones', icon: 'i-lucide-list-checks', value: 'opciones' },
 ];
+/** Las opciones de los platos son de los restaurantes: el API no las tiene para otros. */
+const conOpciones = computed(() => sesion.esRestaurante);
 const pestana = ref('productos');
 
 async function cargar() {
@@ -31,7 +36,7 @@ async function cargar() {
     const [listaCategorias, listaProductos, listaGrupos] = await Promise.all([
       useApi().get('/categorias'),
       useApi().get('/productos'),
-      useApi().get('/grupos-opciones'),
+      conOpciones.value ? useApi().get('/grupos-opciones') : [],
     ]);
     categorias.value = listaCategorias;
     productos.value = listaProductos;
@@ -129,13 +134,14 @@ function alGuardarCategoria() {
     <UEmpty
       v-else-if="error"
       icon="i-lucide-wifi-off"
-      title="No pudimos cargar el menú"
+      :title="conOpciones ? 'No pudimos cargar el menú' : 'No pudimos cargar los productos'"
       :description="error"
       :actions="[{ label: 'Reintentar', icon: 'i-lucide-rotate-cw', onClick: cargar }]"
     />
 
     <template v-else>
       <UTabs
+        v-if="conOpciones"
         v-model="pestana"
         :items="PESTANAS"
         :content="false"
@@ -152,7 +158,7 @@ function alGuardarCategoria() {
             v-for="(categoria, posicion) in categorias"
             :key="categoria.id"
             :label="categoria.nombre"
-            :icon="aparienciaDeCategoria(categoria.nombre, posicion).icono"
+            :icon="aparienciaDeCategoria(categoria.nombre, posicion, sesion.tipoNegocio).icono"
             size="lg"
             :color="categoriaActiva === categoria.id ? 'primary' : 'neutral'"
             :variant="categoriaActiva === categoria.id ? 'solid' : 'soft'"
@@ -172,8 +178,12 @@ function alGuardarCategoria() {
         <UEmpty
           v-if="!categorias.length"
           icon="i-lucide-book-open-text"
-          title="El menú está vacío"
-          description="Crea la primera categoría (por ejemplo, Hamburguesas) y luego sus productos."
+          :title="conOpciones ? 'El menú está vacío' : 'Aún no hay productos'"
+          :description="
+            conOpciones
+              ? 'Crea la primera categoría (por ejemplo, Hamburguesas) y luego sus productos.'
+              : 'Crea la primera categoría (por ejemplo, Lácteos) y luego sus productos.'
+          "
           :actions="[
             {
               label: 'Nueva categoría',

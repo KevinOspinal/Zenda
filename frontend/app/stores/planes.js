@@ -13,9 +13,13 @@
  * @property {string} precioAnual
  * @property {number | null} maxUsuarios Null = ilimitados.
  * @property {string[]} modulos
+ * @property {import('~/utils/nichos.js').TipoNegocio} [tipoNegocio] De qué tipo de negocio es.
  */
 
-/** @typedef {{ clave: string, nombre: string, descripcion: string }} ModuloDeZenda */
+/**
+ * Un módulo del catálogo. `nichos`: los tipos de negocio que lo pueden tener.
+ * @typedef {{ clave: string, nombre: string, descripcion: string, nichos?: string[] }} ModuloDeZenda
+ */
 
 export const usePlanesStore = defineStore('planes', () => {
   const planes = ref(/** @type {PlanDeZenda[]} */ ([]));

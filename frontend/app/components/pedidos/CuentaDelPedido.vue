@@ -35,6 +35,7 @@ const emit = defineEmits({
   cobrar: () => true,
 });
 
+const sesion = useSesionStore();
 const pantallaGrande = useMediaQuery('(min-width: 1024px)');
 const abierta = defineModel('abierta', { type: Boolean, default: false });
 
@@ -104,7 +105,11 @@ const totalProductos = computed(() => sumar(props.items.map((i) => i.cantidad)).
     <UDrawer
       v-model:open="abierta"
       :title="`Cuenta · ${titulo}`"
-      description="Lo que la cocina aún no empieza se puede quitar."
+      :description="
+        sesion.esRestaurante
+          ? 'Lo que la cocina aún no empieza se puede quitar.'
+          : 'Revisa los productos antes de cobrar.'
+      "
     >
       <template #body>
         <PanelCuenta

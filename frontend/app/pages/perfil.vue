@@ -36,8 +36,9 @@ const sesion = useSesionStore();
 
     <PreferenciasDispositivo />
 
-    <!-- Convertir este equipo en la pantalla de la cocina. -->
+    <!-- Convertir este equipo en la pantalla de la cocina (un supermercado no tiene cocina). -->
     <section
+      v-if="sesion.esRestaurante"
       class="flex flex-col gap-4 rounded-xl bg-default p-5 ring-1 ring-default sm:flex-row sm:items-center sm:justify-between"
     >
       <div>

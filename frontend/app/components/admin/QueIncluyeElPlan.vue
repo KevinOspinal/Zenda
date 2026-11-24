@@ -2,6 +2,7 @@
   Qué trae el plan del negocio: cada módulo opcional, con una marca si lo tiene o un candado si
   no, y cuántos usuarios puede tener. Va dentro de "Tu plan de Zenda" en la configuración. Lo
   que viene en todos los planes (mesas, pedidos, cocina, caja, menú) no se lista: siempre está.
+  Solo se listan los módulos que puede tener su tipo de negocio (Zenda o SuperZenda).
 -->
 <script setup>
 const props = defineProps({
@@ -12,11 +13,13 @@ const props = defineProps({
     type: /** @type {import('vue').PropType<number | null>} */ (Number),
     default: null,
   },
+  /** Tipo del negocio (sin él, restaurante). */
+  tipoNegocio: { type: String, default: 'restaurante' },
 });
 
 const idTitulo = useId();
 const lista = computed(() =>
-  CLAVES_MODULOS.map((clave) => ({
+  modulosDelNicho(props.tipoNegocio).map((clave) => ({
     clave,
     nombre: nombreDelModulo(clave),
     incluido: props.modulos.includes(clave),
@@ -34,7 +37,11 @@ const usuarios = computed(() =>
       <p class="cifra inline-flex items-center gap-1.5 text-sm text-toned">
         <UIcon name="i-lucide-users" class="size-4 text-muted" />
         {{ usuarios }}
-        <span class="text-muted">(sin contar cocina ni domiciliarios)</span>
+        <span class="text-muted">{{
+          tipoNegocio === 'restaurante'
+            ? '(sin contar cocina ni domiciliarios)'
+            : '(dueños, administradores y cajeros)'
+        }}</span>
       </p>
     </div>
     <ul :aria-labelledby="idTitulo" class="grid gap-2 sm:grid-cols-2">

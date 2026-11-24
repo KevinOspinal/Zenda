@@ -120,9 +120,20 @@ const PLANES = {
     plan('esencial', 'Esencial', '70000'),
     plan('restaurante', 'Restaurante', '120000'),
     plan('viejo', 'Plan viejo', '50000', true),
+    { ...plan('super_esencial', 'Super Esencial', '150000'), tipoNegocio: 'supermercado' },
+    { ...plan('super', 'Super', '250000'), tipoNegocio: 'supermercado' },
   ],
   modulos: [],
 };
+
+/**
+ * El radio de un plan (el del tipo de negocio también puede valer "restaurante": el del plan
+ * es el último).
+ * @param {import('@vue/test-utils').VueWrapper} formulario
+ * @param {string} clave
+ */
+const radioDelPlan = (formulario, clave) =>
+  formulario.findAll(`button[role="radio"][value="${clave}"]`).at(-1);
 
 /**
  * Llamadas al backend simulado en una ruta y método.
@@ -195,6 +206,29 @@ describe('lista de negocios de la consola', () => {
     await pagina.find('input[type="search"]').setValue('900.555');
     expect(pagina.text()).toContain('1 de 3 negocios');
     expect(pagina.find('a[href="/consola/negocios/n2"]').exists()).toBe(true);
+  });
+
+  it('separa los negocios de Zenda y de SuperZenda', async () => {
+    const elAhorro = {
+      ...negocio('n4', 'El Ahorro', '900777888', 'prueba'),
+      tipoNegocio: 'supermercado',
+    };
+    simularBackend(fetchFalso, {
+      'GET /plataforma/negocios': () => ({ negocios: [...NEGOCIOS, elAhorro] }),
+    });
+    const pagina = await mountSuspended(PaginaNegocios);
+    await vi.waitFor(() => expect(pagina.text()).toContain('El Ahorro'));
+    expect(pagina.text()).toContain('4 de 4 negocios');
+    // Cada fila dice de qué tipo es.
+    expect(pagina.find('a[href="/consola/negocios/n4"]').text()).toContain('SuperZenda');
+
+    await pagina.find('[role="tab"][id$="-trigger-supermercado"]').trigger('mousedown');
+    await vi.waitFor(() => expect(pagina.text()).toContain('1 de 1 negocio'));
+    expect(pagina.find('a[href="/consola/negocios/n1"]').exists()).toBe(false);
+
+    await pagina.find('[role="tab"][id$="-trigger-restaurante"]').trigger('mousedown');
+    await vi.waitFor(() => expect(pagina.text()).toContain('3 de 3 negocios'));
+    expect(pagina.find('a[href="/consola/negocios/n4"]').exists()).toBe(false);
   });
 
   it('sin negocios, invita a crear el primero', async () => {
@@ -353,20 +387,20 @@ describe('crear un negocio desde la consola', () => {
     });
     const formulario = await mountSuspended(FormularioNuevoNegocio);
     await vi.waitFor(() =>
-      expect(
-        formulario.find('button[role="radio"][value="restaurante"]').attributes('aria-checked'),
-      ).toBe('true'),
+      expect(radioDelPlan(formulario, 'restaurante')?.attributes('aria-checked')).toBe('true'),
     );
-    // Solo los planes que se ofrecen, con lo que pagaría después de la prueba.
+    // Solo los planes que se ofrecen a los restaurantes, con lo que pagaría después de la prueba.
     expect(formulario.find('button[role="radio"][value="viejo"]').exists()).toBe(false);
+    expect(formulario.find('button[role="radio"][value="super"]').exists()).toBe(false);
     expect(formulario.text()).toContain('Luego $ 70.000 al mes');
 
     await llenar(formulario);
-    await formulario.find('button[role="radio"][value="esencial"]').trigger('click');
+    await radioDelPlan(formulario, 'esencial')?.trigger('click');
     await formulario.find('form').trigger('submit');
 
     await vi.waitFor(() => expect(formulario.emitted('creado')).toHaveLength(1));
     expect(llamadasA('POST', '/plataforma/negocios')[0][1].body).toEqual({
+      tipoNegocio: 'restaurante',
       negocio: {
         nombre: 'Arepas Doña Rosa',
         nit: '901555444',
@@ -378,6 +412,37 @@ describe('crear un negocio desde la consola', () => {
     });
   });
 
+  it('un supermercado se crea en SuperZenda, con sus planes y sin impuesto al consumo', async () => {
+    simularBackend(fetchFalso, {
+      'GET /plataforma/planes': () => PLANES,
+      'POST /plataforma/negocios': () => ficha({ id: 'n9', nombre: 'Arepas Doña Rosa' }),
+    });
+    const formulario = await mountSuspended(FormularioNuevoNegocio);
+    await vi.waitFor(() => expect(radioDelPlan(formulario, 'esencial')?.exists()).toBe(true));
+
+    await formulario.find('button[role="radio"][value="supermercado"]').trigger('click');
+    // Sus planes, con el inicial (Super) elegido; los de los restaurantes ya no salen.
+    await vi.waitFor(() =>
+      expect(radioDelPlan(formulario, 'super')?.attributes('aria-checked')).toBe('true'),
+    );
+    expect(formulario.find('button[role="radio"][value="esencial"]').exists()).toBe(false);
+    // Empieza sin factura electrónica, y el impuesto al consumo no se ofrece.
+    expect(
+      formulario.find('button[role="radio"][value="no_responsable"]').attributes('aria-checked'),
+    ).toBe('true');
+    expect(formulario.find('button[role="radio"][value="responsable_inc"]').exists()).toBe(false);
+
+    await llenar(formulario);
+    await formulario.find('form').trigger('submit');
+
+    await vi.waitFor(() => expect(formulario.emitted('creado')).toHaveLength(1));
+    expect(llamadasA('POST', '/plataforma/negocios')[0][1].body).toMatchObject({
+      tipoNegocio: 'supermercado',
+      negocio: { regimenImpuesto: 'no_responsable' },
+      plan: 'super',
+    });
+  });
+
   it('un NIT que ya está registrado se marca en su campo', async () => {
     simularBackend(fetchFalso, {
       'GET /plataforma/planes': () => PLANES,
@@ -386,9 +451,7 @@ describe('crear un negocio desde la consola', () => {
       },
     });
     const formulario = await mountSuspended(FormularioNuevoNegocio);
-    await vi.waitFor(() =>
-      expect(formulario.find('button[role="radio"][value="restaurante"]').exists()).toBe(true),
-    );
+    await vi.waitFor(() => expect(radioDelPlan(formulario, 'esencial')?.exists()).toBe(true));
 
     await llenar(formulario);
     await formulario.find('form').trigger('submit');

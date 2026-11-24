@@ -137,7 +137,9 @@ async function guardar() {
       Sin impuesto: el negocio no factura electrónicamente (no es responsable de IVA ni del impuesto
       al consumo).
     </p>
+    <!-- Las opciones (término, adiciones) son de los restaurantes. -->
     <UFormField
+      v-if="sesion.esRestaurante"
       label="Opciones al pedirlo"
       name="gruposOpciones"
       :help="

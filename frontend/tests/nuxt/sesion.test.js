@@ -41,6 +41,28 @@ afterEach(() => {
 });
 
 describe('ingresar', () => {
+  it('un supermercado queda como SuperZenda y el dispositivo recuerda su tipo', async () => {
+    simularBackend({
+      'POST /auth/login': () => sesionDelApi('1'),
+      'GET /auth/yo': () => ({
+        usuario: { ...USUARIO, rol: 'cajero' },
+        negocio: { ...NEGOCIO, tipoNegocio: 'supermercado' },
+      }),
+      'POST /auth/logout': () => ({}),
+    });
+    const sesion = useSesionStore();
+
+    await sesion.ingresar({ nit: '900111222', email: USUARIO.email, password: 'secreta' });
+
+    expect(sesion.tipoNegocio).toBe('supermercado');
+    expect(sesion.marca).toBe('SuperZenda');
+    expect(sesion.esRestaurante).toBe(false);
+    // Al salir, el ingreso sigue mostrando SuperZenda en este dispositivo.
+    await sesion.salir();
+    expect(sesion.nichoRecordado).toBe('supermercado');
+    expect(sesion.marca).toBe('Zenda');
+  });
+
   it('guarda el token en memoria y recuerda el refresh token y el negocio', async () => {
     simularBackend({
       'POST /auth/login': () => sesionDelApi('1'),
@@ -58,6 +80,10 @@ describe('ingresar', () => {
     expect(JSON.stringify(localStorage)).not.toContain('acceso-1');
     expect(localStorage.getItem('zenda:refresh-token')).toBe('n1.refresh-1');
     expect(localStorage.getItem('zenda:nit')).toBe('900111222');
+    // Un negocio de antes de SuperZenda (sin tipo) es un restaurante: Zenda.
+    expect(sesion.tipoNegocio).toBe('restaurante');
+    expect(sesion.marca).toBe('Zenda');
+    expect(sesion.esRestaurante).toBe(true);
   });
 
   it('con credenciales incorrectas lanza un error con mensaje amable', async () => {

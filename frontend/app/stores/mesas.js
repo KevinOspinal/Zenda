@@ -1,6 +1,7 @@
 // @ts-check
 // Mesas del negocio (GET /mesas), al día con el evento en vivo mesa:estado.
 // Las mesas que cambian por un evento se "resaltan" un momento para que se note el cambio.
+// Un supermercado (SuperZenda) no tiene mesas: la lista queda vacía sin preguntarle al API.
 
 /** @typedef {{ id: string, nombre: string, zona: string | null, capacidad: number, estado: 'libre' | 'ocupada' }} Mesa */
 
@@ -22,6 +23,11 @@ export const useMesasStore = defineStore('mesas', () => {
   const zonas = computed(() => [...new Set(lista.value.map((mesa) => mesa.zona || SIN_ZONA))]);
 
   async function cargar() {
+    if (!useSesionStore().esRestaurante) {
+      lista.value = [];
+      estadoCarga.value = 'listo';
+      return;
+    }
     if (estadoCarga.value !== 'listo') estadoCarga.value = 'cargando';
     try {
       lista.value = await useApi().get('/mesas');

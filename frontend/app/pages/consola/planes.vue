@@ -1,6 +1,8 @@
 <!--
   Planes de Zenda en la consola: los que se ofrecen, en su orden, con sus precios, su límite de
   usuarios, sus módulos y cuántos negocios tiene cada uno; los archivados, aparte.
+  - Una pestaña por tipo de negocio: los planes de Zenda (restaurantes) y los de SuperZenda
+    (supermercados). Un plan nuevo es del tipo de la pestaña.
   - Crear y editar abren el formulario al lado (o desde abajo en el celular). Si un cambio les
     llega a los negocios que tienen el plan, el formulario pide confirmarlo antes de guardar.
   - Archivar pide confirmación: ya no se puede asignar, pero quien lo tiene lo conserva.
@@ -16,6 +18,24 @@ const pantallaGrande = useMediaQuery('(min-width: 1024px)');
 const planes = usePlanesConsolaStore();
 // Siempre al día al entrar (cuántos negocios tiene cada uno cambia), sin volver al skeleton.
 planes.cargar({ forzar: true });
+
+// ── Tipo de negocio: una pestaña para cada uno ──
+const tipoElegido = ref(/** @type {import('~/utils/nichos.js').TipoNegocio} */ ('restaurante'));
+const pestanas = computed(() =>
+  TIPOS_NEGOCIO.map((tipo) => ({
+    label: datosDelNicho(tipo).marca,
+    icon: datosDelNicho(tipo).icono,
+    value: tipo,
+    badge: {
+      label: String(planesDelNicho(planes.ofrecidos, tipo).length),
+      color: /** @type {const} */ ('neutral'),
+      variant: /** @type {const} */ ('subtle'),
+    },
+  })),
+);
+const nicho = computed(() => datosDelNicho(tipoElegido.value));
+const ofrecidos = computed(() => planesDelNicho(planes.ofrecidos, tipoElegido.value));
+const archivados = computed(() => planesDelNicho(planes.archivados, tipoElegido.value));
 
 // ── Crear y editar ──
 const formularioAbierto = ref(false);
@@ -95,11 +115,21 @@ async function cambiarArchivo(plan, archivado) {
 <template>
   <div class="mx-auto max-w-7xl space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <p class="text-pretty text-muted">
-        Lo que ofrece Zenda. Un cambio les llega a los negocios que tienen el plan.
-      </p>
+      <UTabs
+        v-model="tipoElegido"
+        :items="pestanas"
+        :content="false"
+        size="lg"
+        class="w-full sm:w-auto"
+        :ui="{ leadingIcon: 'max-sm:hidden' }"
+        aria-label="Tipo de negocio"
+      />
       <UButton size="lg" icon="i-lucide-plus" label="Crear plan" @click="abrirFormulario(null)" />
     </div>
+    <p class="-mt-2 text-pretty text-muted">
+      Los planes de {{ nicho.marca }}, para {{ nicho.descripcion.toLowerCase() }}. Un cambio les
+      llega a los negocios que tienen el plan.
+    </p>
 
     <!-- Cargando: las tarjetas con su forma. -->
     <div
@@ -124,14 +154,14 @@ async function cambiarArchivo(plan, archivado) {
       <section class="space-y-3" aria-labelledby="titulo-ofrecidos">
         <h2 id="titulo-ofrecidos" class="sr-only">Planes que se ofrecen</h2>
         <UEmpty
-          v-if="!planes.ofrecidos.length"
+          v-if="!ofrecidos.length"
           icon="i-lucide-layers"
-          title="No hay planes para ofrecer"
+          :title="`${nicho.marca} no tiene planes para ofrecer`"
           description="Crea uno o vuelve a ofrecer uno archivado."
         />
         <div v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <TarjetaPlan
-            v-for="plan in planes.ofrecidos"
+            v-for="plan in ofrecidos"
             :key="plan.clave"
             :plan="plan"
             @editar="abrirFormulario(plan)"
@@ -141,7 +171,7 @@ async function cambiarArchivo(plan, archivado) {
       </section>
 
       <section
-        v-if="planes.archivados.length"
+        v-if="archivados.length"
         class="space-y-3 border-t border-default pt-6"
         aria-labelledby="titulo-archivados"
       >
@@ -153,7 +183,7 @@ async function cambiarArchivo(plan, archivado) {
         </div>
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <TarjetaPlan
-            v-for="plan in planes.archivados"
+            v-for="plan in archivados"
             :key="plan.clave"
             :plan="plan"
             @reactivar="cambiarArchivo(plan, false)"
@@ -165,7 +195,7 @@ async function cambiarArchivo(plan, archivado) {
     <USlideover
       v-model:open="formularioAbierto"
       :side="pantallaGrande ? 'right' : 'bottom'"
-      :title="editado ? `Editar ${editado.nombre}` : 'Crear plan'"
+      :title="editado ? `Editar ${editado.nombre}` : `Crear plan de ${nicho.marca}`"
       :description="
         editado
           ? `Lo tienen ${cuantosNegocios(editado.negocios)}.`
@@ -175,8 +205,9 @@ async function cambiarArchivo(plan, archivado) {
     >
       <template #body>
         <FormularioPlan
-          :key="editado?.clave ?? 'nuevo'"
+          :key="editado?.clave ?? `nuevo-${tipoElegido}`"
           :plan="editado"
+          :tipo-negocio="tipoElegido"
           @guardado="alGuardar"
           @cancelar="formularioAbierto = false"
         />

@@ -1,12 +1,19 @@
 <!--
   Logo de Zenda: un tiquete de comanda con la Z, sobre un cuadro índigo a violeta, y el nombre.
   El borde en zigzag del tiquete repite la forma de la Z.
+  Los supermercados (SuperZenda, ver utils/nichos.js) usan el mismo ícono, con "Super" resaltado
+  antes del nombre: es la misma familia.
   El degradado del cuadro va en CSS y no dentro del SVG: un degradado con id se rompe cuando
   hay varios logos en la página y el primero está oculto (por ejemplo, con lg:hidden).
   Los mismos trazos están en public/favicon.svg (el ícono de la pestaña).
 -->
 <script setup>
 defineProps({
+  /** Tipo de negocio: decide si dice Zenda o SuperZenda. La consola usa el de siempre. */
+  nicho: {
+    type: /** @type {import('vue').PropType<import('~/utils/nichos.js').TipoNegocio>} */ (String),
+    default: 'restaurante',
+  },
   /** Solo el ícono, sin el nombre (para espacios pequeños). */
   compacto: { type: Boolean, default: false },
   /** Para usarlo sobre el fondo índigo de la marca (panel del ingreso): borde claro y nombre claro. */
@@ -46,7 +53,11 @@ defineProps({
       class="text-lg font-extrabold tracking-tight"
       :class="sobreMarca ? 'text-primary-50' : 'text-highlighted'"
     >
-      Zenda
+      <span
+        v-if="nicho === 'supermercado'"
+        :class="sobreMarca ? 'text-secondary-300' : 'text-primary'"
+        >Super</span
+      >Zenda
     </span>
   </span>
 </template>

@@ -1,6 +1,8 @@
 <!--
   Crear un plan de Zenda o editarlo, desde la consola: nombre, clave, para quién es, precios,
   límite de usuarios (un número o ilimitados) y qué módulos trae.
+  - Cada plan es de un tipo de negocio (Zenda o SuperZenda): el plan nuevo es del tipo que se
+    está viendo y no cambia después. Solo se ofrecen los módulos de ese tipo.
   - Al crearlo, la clave se sugiere con el nombre mientras no se escriba otra. Después no se
     cambia (la usa el API).
   - Al editarlo, solo se envía lo que cambió. Si el cambio les llega a los negocios que tienen
@@ -19,6 +21,11 @@ const props = defineProps({
     type: /** @type {import('vue').PropType<PlanDeLaConsola | null>} */ (Object),
     default: null,
   },
+  /** Tipo de negocio del plan nuevo (uno que se edita conserva el suyo). */
+  tipoNegocio: {
+    type: /** @type {import('vue').PropType<import('~/utils/nichos.js').TipoNegocio>} */ (String),
+    default: 'restaurante',
+  },
 });
 const emit = defineEmits({
   /**
@@ -30,7 +37,8 @@ const emit = defineEmits({
 });
 
 const catalogo = usePlanesConsolaStore();
-const datos = reactive(datosDelFormularioDePlan(props.plan));
+const datos = reactive(datosDelFormularioDePlan(props.plan, props.tipoNegocio));
+const nicho = computed(() => datosDelNicho(datos.tipoNegocio));
 const error = ref('');
 const formulario = useTemplateRef('formulario');
 
@@ -93,7 +101,7 @@ const sugerirAnual = computed(
 
 // ── Módulos ──
 const modulos = computed(() =>
-  CLAVES_MODULOS.map((clave) => ({
+  modulosDelNicho(datos.tipoNegocio).map((clave) => ({
     clave,
     nombre: nombreDelModulo(clave),
     descripcion: catalogo.modulos.find((modulo) => modulo.clave === clave)?.descripcion,
@@ -156,6 +164,17 @@ async function guardar() {
 
 <template>
   <UForm ref="formulario" :schema="esquema" :state="datos" class="space-y-6" @submit="alEnviar">
+    <!-- De qué tipo de negocio es: se fija al crearlo. -->
+    <p
+      class="flex items-center gap-2 rounded-lg bg-elevated/50 px-3 py-2.5 text-sm ring-1 ring-default"
+    >
+      <UIcon :name="nicho.icono" class="size-4.5 shrink-0 text-primary" />
+      <span class="text-toned">
+        Plan de <span class="font-semibold text-highlighted">{{ nicho.marca }}</span> ·
+        {{ nicho.nombre.toLowerCase() }}
+      </span>
+    </p>
+
     <div class="grid gap-4 sm:grid-cols-2">
       <UFormField label="Nombre" name="nombre">
         <UInput
@@ -231,7 +250,11 @@ async function guardar() {
           v-model="datos.ilimitados"
           size="lg"
           label="Usuarios ilimitados"
-          description="Sin contar cocina ni domiciliarios, que nunca cuentan."
+          :description="
+            datos.tipoNegocio === 'restaurante'
+              ? 'Sin contar cocina ni domiciliarios, que nunca cuentan.'
+              : 'Cuentan los dueños, los administradores y los cajeros.'
+          "
         />
       </div>
       <UFormField v-if="!datos.ilimitados" label="Límite de usuarios" name="maxUsuarios">
@@ -251,9 +274,14 @@ async function guardar() {
     <fieldset class="space-y-2">
       <legend class="mb-2 text-sm font-medium text-highlighted">
         Módulos
-        <span class="font-normal text-muted"
-          >· mesas, pedidos, cocina, caja y menú vienen siempre</span
-        >
+        <span class="font-normal text-muted">
+          ·
+          {{
+            datos.tipoNegocio === 'restaurante'
+              ? 'mesas, pedidos, cocina, caja y menú vienen siempre'
+              : 'caja, ventas y productos vienen siempre'
+          }}
+        </span>
       </legend>
       <div
         v-for="modulo in modulos"

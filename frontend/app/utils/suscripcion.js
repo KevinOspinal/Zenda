@@ -7,6 +7,7 @@
 import { aDecimal, formatearPesos } from './dinero.js';
 import { diaEnColombia } from './fechas.js';
 import { nombreDelModulo, ordenarModulos } from './modulos.js';
+import { marcaDelNicho } from './nichos.js';
 
 /**
  * En qué se diferencia el negocio de su plan (su plan personalizado).
@@ -242,8 +243,9 @@ export function vigenciaDelPlan(suscripcion, hoy = diaEnColombia(), { deUnNegoci
 }
 
 /**
- * Enlace para escribirle a Zenda por WhatsApp con el mensaje listo.
- * @param {{ nombre?: string, nit?: string }} negocio
+ * Enlace para escribirle a Zenda por WhatsApp con el mensaje listo. El mensaje nombra la marca
+ * del negocio (Zenda o SuperZenda) para que el equipo sepa de entrada de qué tipo es.
+ * @param {{ nombre?: string, nit?: string, tipoNegocio?: string }} negocio
  * @param {'elegir' | 'renovar' | 'reactivar' | 'agregar_modulo'} motivo
  * @param {string} [modulo] Con `agregar_modulo`: la clave del módulo que quiere.
  */
@@ -251,11 +253,12 @@ export function enlaceWhatsAppZenda(negocio, motivo, modulo = '') {
   const deQuien = negocio.nombre
     ? `de ${negocio.nombre}${negocio.nit ? ` (NIT ${negocio.nit})` : ''}`
     : `del negocio con NIT ${negocio.nit ?? ''}`;
+  const marca = marcaDelNicho(negocio.tipoNegocio);
   const mensajes = {
-    elegir: `Hola, soy ${deQuien} y quiero elegir mi plan de Zenda.`,
-    renovar: `Hola, soy ${deQuien} y quiero renovar mi plan de Zenda.`,
-    reactivar: `Hola, soy ${deQuien} y quiero reactivar la cuenta en Zenda.`,
-    agregar_modulo: `Hola, soy ${deQuien} y quiero agregar ${nombreDelModulo(modulo)} a mi plan de Zenda.`,
+    elegir: `Hola, soy ${deQuien} y quiero elegir mi plan de ${marca}.`,
+    renovar: `Hola, soy ${deQuien} y quiero renovar mi plan de ${marca}.`,
+    reactivar: `Hola, soy ${deQuien} y quiero reactivar la cuenta en ${marca}.`,
+    agregar_modulo: `Hola, soy ${deQuien} y quiero agregar ${nombreDelModulo(modulo)} a mi plan de ${marca}.`,
   };
   return `https://wa.me/${WHATSAPP_ZENDA.numero}?text=${encodeURIComponent(mensajes[motivo])}`;
 }

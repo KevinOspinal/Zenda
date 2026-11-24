@@ -21,6 +21,7 @@ import { cambiosDeModulos, listaDeModulos, ordenarModulos } from './modulos.js';
  * @property {boolean} ilimitados
  * @property {string | number} maxUsuarios
  * @property {string[]} modulos
+ * @property {import('./nichos.js').TipoNegocio} tipoNegocio Se elige al crearlo; no cambia.
  */
 
 /**
@@ -28,12 +29,6 @@ import { cambiosDeModulos, listaDeModulos, ordenarModulos } from './modulos.js';
  * @typedef {{ nombre?: string, descripcion?: string | null, precioMensual?: string,
  *   precioAnual?: string, maxUsuarios?: number | null, modulos?: string[] }} CambiosDelPlan
  */
-
-/**
- * El plan con el que empiezan los negocios nuevos: no se puede archivar (el backend responde
- * PLAN_POR_DEFECTO).
- */
-export const PLAN_POR_DEFECTO = 'restaurante';
 
 /** Por costumbre, el precio anual vale 10 meses (se sugiere; no se obliga). */
 export const MESES_DEL_PRECIO_ANUAL = 10;
@@ -82,11 +77,24 @@ export function precioAnualSugerido(precioMensual) {
 }
 
 /**
- * El formulario lleno con un plan, o vacío para crear uno.
+ * Los planes de un tipo de negocio. Uno sin tipo (un API de antes de SuperZenda) es de
+ * restaurante.
+ * @template {{ tipoNegocio?: string }} P
+ * @param {P[]} planes
+ * @param {string} tipo
+ * @returns {P[]}
+ */
+export function planesDelNicho(planes, tipo) {
+  return planes.filter((plan) => (plan.tipoNegocio ?? 'restaurante') === tipo);
+}
+
+/**
+ * El formulario lleno con un plan, o vacío para crear uno de un tipo de negocio.
  * @param {PlanDeLaConsola | null} plan
+ * @param {import('./nichos.js').TipoNegocio} [tipoNegocio] El del plan nuevo.
  * @returns {DatosDelPlan}
  */
-export function datosDelFormularioDePlan(plan) {
+export function datosDelFormularioDePlan(plan, tipoNegocio = 'restaurante') {
   if (!plan) {
     return {
       nombre: '',
@@ -97,6 +105,7 @@ export function datosDelFormularioDePlan(plan) {
       ilimitados: false,
       maxUsuarios: '',
       modulos: [],
+      tipoNegocio,
     };
   }
   return {
@@ -108,6 +117,7 @@ export function datosDelFormularioDePlan(plan) {
     ilimitados: plan.maxUsuarios === null,
     maxUsuarios: plan.maxUsuarios ?? '',
     modulos: [...plan.modulos],
+    tipoNegocio: plan.tipoNegocio ?? 'restaurante',
   };
 }
 
@@ -133,6 +143,7 @@ export function planNuevo(datos) {
     precioAnual: datos.precioAnual,
     maxUsuarios: limiteDelFormulario(datos),
     modulos: ordenarModulos(datos.modulos),
+    tipoNegocio: datos.tipoNegocio,
   };
 }
 

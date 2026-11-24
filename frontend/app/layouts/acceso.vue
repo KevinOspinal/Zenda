@@ -2,16 +2,20 @@
   Layout de las páginas sin sesión (ingreso y registro).
   - Desde 1024 px: pantalla dividida, con el panel de la marca a la izquierda (qué es Zenda)
     y el formulario a la derecha.
+  - La marca es la del último negocio que entró en el dispositivo: Zenda o SuperZenda (en un
+    dispositivo nuevo, Zenda).
   - En celular y tablet vertical: una franja índigo con el logo arriba y el formulario en una
     tarjeta que se monta sobre ella, a todo el ancho y al alcance del pulgar.
 -->
 <script setup>
+const sesion = useSesionStore();
 const anio = new Date().getFullYear();
+const lema = computed(() => datosDelNicho(sesion.nichoRecordado).lema);
 </script>
 
 <template>
   <div class="grid min-h-dvh grid-cols-1 bg-default lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-    <PanelDeMarca class="hidden lg:flex" />
+    <PanelDeMarca :nicho="sesion.nichoRecordado" class="hidden lg:flex" />
 
     <div class="flex min-w-0 flex-col">
       <!-- Franja de la marca en pantallas pequeñas. -->
@@ -22,10 +26,8 @@ const anio = new Date().getFullYear();
           aria-hidden="true"
           class="absolute -top-20 -right-16 -z-10 size-64 rounded-full bg-secondary-500/30 blur-3xl"
         />
-        <LogoZenda sobre-marca />
-        <p class="mt-4 max-w-sm text-xl leading-snug font-bold text-balance">
-          Tu restaurante en orden, del pedido al cobro.
-        </p>
+        <LogoZenda :nicho="sesion.nichoRecordado" sobre-marca />
+        <p class="mt-4 max-w-sm text-xl leading-snug font-bold text-balance">{{ lema }}</p>
       </header>
 
       <main class="flex flex-1 justify-center px-4 lg:items-center lg:px-12 lg:py-12">

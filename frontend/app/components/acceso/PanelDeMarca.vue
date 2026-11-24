@@ -1,16 +1,108 @@
 <!--
-  Panel de la marca en el ingreso y el registro (solo en pantallas grandes): qué es Zenda en
-  una frase, tres beneficios y tarjetas de ejemplo de la app que flotan despacio.
+  Panel de la marca en el ingreso y el registro (solo en pantallas grandes): qué es Zenda (o
+  SuperZenda, para los supermercados) en una frase, tres beneficios y tarjetas de ejemplo de la
+  app que flotan despacio.
   Las tarjetas son una ilustración con datos de ejemplo (por eso van ocultas para los lectores
   de pantalla) y usan los mismos chips de estado que la app. Solo se mueven si el dispositivo
   no pide reducir el movimiento.
 -->
 <script setup>
-/** Lo que resuelve Zenda, en tres líneas. */
-const BENEFICIOS = Object.freeze([
-  { icono: 'i-lucide-layout-grid', texto: 'Mesas, pedidos y cocina conectados en tiempo real' },
-  { icono: 'i-lucide-bike', texto: 'Domicilios con mapa y control del dinero' },
-  { icono: 'i-lucide-chart-column', texto: 'Caja con arqueo y reportes al día' },
+const props = defineProps({
+  /** Tipo de negocio: Zenda (restaurantes) o SuperZenda (supermercados). */
+  nicho: {
+    type: /** @type {import('vue').PropType<import('~/utils/nichos.js').TipoNegocio>} */ (String),
+    default: 'restaurante',
+  },
+});
+
+/**
+ * Una tarjeta de ejemplo: título, estado, una cifra grande (opcional) y una línea de detalle.
+ * @typedef {{ titulo: string, tituloSuave?: boolean, estado: import('~/utils/estados.js').Apariencia,
+ *   cifra?: string, detalle: string, iconoDetalle?: string }} TarjetaDeEjemplo
+ */
+
+/** Qué se dice de cada marca: para quién es, qué resuelve y tres tarjetas de ejemplo. */
+const CONTENIDO = Object.freeze({
+  restaurante: {
+    paraQuien: 'Para restaurantes y cafeterías',
+    explicacion:
+      'Mesas, cocina, caja y domicilios en una sola app: en el celular, la tablet o el PC.',
+    beneficios: [
+      { icono: 'i-lucide-layout-grid', texto: 'Mesas, pedidos y cocina conectados en tiempo real' },
+      { icono: 'i-lucide-bike', texto: 'Domicilios con mapa y control del dinero' },
+      { icono: 'i-lucide-chart-column', texto: 'Caja con arqueo y reportes al día' },
+    ],
+    /** @type {TarjetaDeEjemplo[]} */
+    tarjetas: [
+      { titulo: 'Mesa 4', estado: ESTADOS_COCINA.listo, detalle: '2 × Hamburguesa doble' },
+      {
+        titulo: 'Mesa 7',
+        tituloSuave: true,
+        estado: ESTADOS_PEDIDO.pagado,
+        cifra: formatearPesos('38000'),
+        detalle: `Efectivo · cambio ${formatearPesos('12000')}`,
+      },
+      {
+        titulo: '#15 · Juan',
+        estado: ETAPAS_DOMICILIO.en_camino,
+        detalle: 'Calle 10 # 5-20',
+        iconoDetalle: 'i-lucide-map-pin',
+      },
+    ],
+  },
+  supermercado: {
+    paraQuien: 'Para supermercados y minimercados',
+    explicacion:
+      'Varias cajas, inventario y cierres sin descuadres en una sola app: en el PC de la caja, la tablet o el celular.',
+    beneficios: [
+      { icono: 'i-lucide-scan-barcode', texto: 'Caja rápida con lector de código de barras' },
+      { icono: 'i-lucide-package', texto: 'Inventario y compras a proveedores al día' },
+      { icono: 'i-lucide-chart-column', texto: 'Cierre por caja y reportes del día' },
+    ],
+    /** @type {TarjetaDeEjemplo[]} */
+    tarjetas: [
+      {
+        titulo: 'Arroz blanco 1 kg',
+        estado: { etiqueta: 'Leído', color: 'info', icono: 'i-lucide-scan-barcode' },
+        detalle: `1 × ${formatearPesos('5600')}`,
+      },
+      {
+        titulo: 'Caja 2',
+        tituloSuave: true,
+        estado: ESTADOS_PEDIDO.pagado,
+        cifra: formatearPesos('86400'),
+        detalle: `Efectivo · cambio ${formatearPesos('13600')}`,
+      },
+      {
+        titulo: 'Leche entera 1 L',
+        estado: { etiqueta: 'Stock bajo', color: 'warning', icono: 'i-lucide-package-minus' },
+        detalle: 'Quedan 6 unidades',
+        iconoDetalle: 'i-lucide-package',
+      },
+    ],
+  },
+});
+
+const contenido = computed(() => CONTENIDO[props.nicho] ?? CONTENIDO.restaurante);
+const lema = computed(() => datosDelNicho(props.nicho).lema);
+
+/**
+ * Dónde va cada tarjeta y cómo flota (desfasadas para que no se muevan juntas). El contenedor
+ * de afuera entra; el de adentro flota.
+ */
+const POSICIONES = Object.freeze([
+  {
+    lugar: 'top-0 left-0 motion-safe:[animation-delay:200ms]',
+    tarjeta: 'w-60',
+  },
+  {
+    lugar: 'top-14 right-0 motion-safe:[animation-delay:320ms]',
+    tarjeta: 'w-56 motion-safe:[animation-delay:-2.5s]',
+  },
+  {
+    lugar: 'bottom-0 left-12 motion-safe:[animation-delay:440ms]',
+    tarjeta: 'w-64 motion-safe:[animation-delay:-5s]',
+  },
 ]);
 </script>
 
@@ -29,23 +121,25 @@ const BENEFICIOS = Object.freeze([
       />
     </div>
 
-    <LogoZenda sobre-marca class="motion-safe:animate-aparecer" />
+    <LogoZenda :nicho="nicho" sobre-marca class="motion-safe:animate-aparecer" />
 
-    <!-- Qué es Zenda. -->
+    <!-- Qué es la marca. -->
     <div class="max-w-lg space-y-8 motion-safe:animate-aparecer motion-safe:[animation-delay:80ms]">
       <div class="space-y-4">
         <p class="text-sm font-semibold tracking-wide text-primary-200 uppercase">
-          Para restaurantes y cafeterías
+          {{ contenido.paraQuien }}
         </p>
         <h2 class="text-4xl leading-tight font-bold tracking-tight text-balance xl:text-5xl">
-          Tu restaurante en orden, del pedido al cobro.
+          {{ lema }}
         </h2>
-        <p class="text-lg text-pretty text-primary-100">
-          Mesas, cocina, caja y domicilios en una sola app: en el celular, la tablet o el PC.
-        </p>
+        <p class="text-lg text-pretty text-primary-100">{{ contenido.explicacion }}</p>
       </div>
       <ul class="space-y-3">
-        <li v-for="beneficio in BENEFICIOS" :key="beneficio.icono" class="flex items-center gap-3">
+        <li
+          v-for="beneficio in contenido.beneficios"
+          :key="beneficio.icono"
+          class="flex items-center gap-3"
+        >
           <span
             class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-50/10 ring-1 ring-primary-50/15"
           >
@@ -56,52 +150,31 @@ const BENEFICIOS = Object.freeze([
       </ul>
     </div>
 
-    <!-- Tarjetas de ejemplo de la app. El contenedor de afuera entra; el de adentro flota. -->
+    <!-- Tarjetas de ejemplo de la app. -->
     <div aria-hidden="true" class="relative h-60 max-w-lg select-none xl:h-64">
       <div
-        class="absolute top-0 left-0 motion-safe:animate-aparecer motion-safe:[animation-delay:200ms]"
+        v-for="(tarjeta, posicion) in contenido.tarjetas"
+        :key="tarjeta.titulo"
+        class="absolute motion-safe:animate-aparecer"
+        :class="POSICIONES[posicion]?.lugar"
       >
         <div
-          class="w-60 rounded-xl bg-default p-4 shadow-2xl ring-1 ring-default motion-safe:animate-flotar"
+          class="rounded-xl bg-default p-4 shadow-2xl ring-1 ring-default motion-safe:animate-flotar"
+          :class="POSICIONES[posicion]?.tarjeta"
         >
           <div class="flex items-center justify-between gap-3">
-            <p class="font-bold text-highlighted">Mesa 4</p>
-            <ChipEstado :apariencia="ESTADOS_COCINA.listo" tamano="sm" />
+            <p :class="tarjeta.tituloSuave ? 'text-sm text-muted' : 'font-bold text-highlighted'">
+              {{ tarjeta.titulo }}
+            </p>
+            <ChipEstado :apariencia="tarjeta.estado" tamano="sm" />
           </div>
-          <p class="mt-1 text-sm text-muted">2 × Hamburguesa doble</p>
-        </div>
-      </div>
-
-      <div
-        class="absolute top-14 right-0 motion-safe:animate-aparecer motion-safe:[animation-delay:320ms]"
-      >
-        <div
-          class="w-56 rounded-xl bg-default p-4 shadow-2xl ring-1 ring-default motion-safe:animate-flotar motion-safe:[animation-delay:-2.5s]"
-        >
-          <div class="flex items-center justify-between gap-3">
-            <p class="text-sm text-muted">Mesa 7</p>
-            <ChipEstado :apariencia="ESTADOS_PEDIDO.pagado" tamano="sm" />
-          </div>
-          <p class="cifra mt-1 text-2xl font-bold text-highlighted">
-            {{ formatearPesos('38000') }}
-          </p>
-          <p class="cifra text-xs text-muted">Efectivo · cambio {{ formatearPesos('12000') }}</p>
-        </div>
-      </div>
-
-      <div
-        class="absolute bottom-0 left-12 motion-safe:animate-aparecer motion-safe:[animation-delay:440ms]"
-      >
-        <div
-          class="w-64 rounded-xl bg-default p-4 shadow-2xl ring-1 ring-default motion-safe:animate-flotar motion-safe:[animation-delay:-5s]"
-        >
-          <div class="flex items-center justify-between gap-3">
-            <p class="font-bold text-highlighted">#15 · Juan</p>
-            <ChipEstado :apariencia="ETAPAS_DOMICILIO.en_camino" tamano="sm" />
-          </div>
-          <p class="mt-1 flex items-center gap-1.5 text-sm text-muted">
-            <UIcon name="i-lucide-map-pin" class="size-4" />
-            Calle 10 # 5-20
+          <template v-if="tarjeta.cifra">
+            <p class="cifra mt-1 text-2xl font-bold text-highlighted">{{ tarjeta.cifra }}</p>
+            <p class="cifra text-xs text-muted">{{ tarjeta.detalle }}</p>
+          </template>
+          <p v-else class="mt-1 flex items-center gap-1.5 text-sm text-muted">
+            <UIcon v-if="tarjeta.iconoDetalle" :name="tarjeta.iconoDetalle" class="size-4" />
+            {{ tarjeta.detalle }}
           </p>
         </div>
       </div>

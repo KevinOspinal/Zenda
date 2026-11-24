@@ -8,6 +8,11 @@
 // Algunas secciones son de un módulo del plan (inventario, reportes...): si el negocio no lo
 // tiene, salen de la navegación y, si alguien entra por un enlace, ve "Esto viene en el plan…"
 // (ver moduloQueLeFalta y el layout principal).
+//
+// Otras son de un solo tipo de negocio (utils/nichos.js): un supermercado (SuperZenda) no tiene
+// mesas, meseros ni cocina. Esas no salen en su navegación y sus páginas lo llevan al inicio.
+// Algunas cambian de nombre según el tipo: el "Menú" de un restaurante es "Productos" en un
+// supermercado.
 import { tieneModulo } from './modulos.js';
 //
 // El administrador de Zenda (el equipo que vende y atiende el software) puede todo lo del
@@ -91,6 +96,8 @@ export const PERMISOS = Object.freeze({
 
 /** @typedef {keyof typeof PERMISOS} Accion */
 
+/** @typedef {import('./nichos.js').TipoNegocio} TipoNegocio */
+
 /**
  * @typedef {object} Seccion
  * @property {string} id
@@ -99,6 +106,9 @@ export const PERMISOS = Object.freeze({
  * @property {string} ruta
  * @property {Rol[]} roles Quién la ve.
  * @property {import('./modulos.js').ClaveModulo} [modulo] Módulo del plan que necesita.
+ * @property {TipoNegocio} [nicho] El único tipo de negocio que la tiene (sin él, los dos).
+ * @property {Partial<Record<TipoNegocio, { etiqueta: string, icono: string }>>} [porNicho]
+ *   Cómo se llama y qué ícono lleva en un tipo de negocio, si cambia.
  * @property {boolean} [oculta] No aparece en la navegación: se entra por otro camino.
  */
 
@@ -128,6 +138,7 @@ export const SECCIONES = Object.freeze([
     icono: 'i-lucide-layout-grid',
     ruta: '/mesas',
     roles: ATIENDEN,
+    nicho: 'restaurante',
   },
   {
     id: 'pedidos',
@@ -135,6 +146,7 @@ export const SECCIONES = Object.freeze([
     icono: 'i-lucide-notebook-pen',
     ruta: '/pedidos',
     roles: ['mesero'],
+    nicho: 'restaurante',
   },
   {
     id: 'avisos',
@@ -143,6 +155,7 @@ export const SECCIONES = Object.freeze([
     ruta: '/avisos',
     roles: ['mesero'],
     modulo: 'avisos_mesero',
+    nicho: 'restaurante',
   },
   {
     id: 'mostrador',
@@ -151,6 +164,8 @@ export const SECCIONES = Object.freeze([
     // Ruta propia (no /caja/mostrador) para que la navegación no marque Caja también.
     ruta: '/mostrador',
     roles: CAJA,
+    // En un supermercado es donde se vende todo el día.
+    porNicho: { supermercado: { etiqueta: 'Vender', icono: 'i-lucide-scan-barcode' } },
   },
   {
     id: 'clientes',
@@ -166,6 +181,7 @@ export const SECCIONES = Object.freeze([
     icono: 'i-lucide-book-open-text',
     ruta: '/admin/menu',
     roles: GERENCIA,
+    porNicho: { supermercado: { etiqueta: 'Productos', icono: 'i-lucide-shopping-basket' } },
   },
   {
     id: 'mesasAdmin',
@@ -173,6 +189,7 @@ export const SECCIONES = Object.freeze([
     icono: 'i-lucide-armchair',
     ruta: '/admin/mesas',
     roles: GERENCIA,
+    nicho: 'restaurante',
   },
   {
     id: 'inventario',
@@ -226,6 +243,7 @@ export const SECCIONES = Object.freeze([
     icono: 'i-lucide-chef-hat',
     ruta: '/cocina',
     roles: PREPARAN,
+    nicho: 'restaurante',
     // Se abre con "Usar como pantalla de cocina" (menú del usuario y perfil).
     oculta: true,
   },
@@ -271,18 +289,41 @@ export function puede(rol, accion) {
 }
 
 /**
- * Secciones que ve un rol en la navegación, en orden: las de su rol cuyo módulo trae el plan.
+ * Indica si una sección existe en un tipo de negocio.
+ * @param {Seccion} seccion
+ * @param {string} [tipo] El tipo del negocio (sin él, restaurante).
+ */
+export function esSeccionDelNicho(seccion, tipo = 'restaurante') {
+  return !seccion.nicho || seccion.nicho === tipo;
+}
+
+/**
+ * La sección con el nombre y el ícono que lleva en un tipo de negocio.
+ * @param {Seccion} seccion
+ * @param {string} [tipo] El tipo del negocio (sin él, restaurante).
+ * @returns {Seccion}
+ */
+export function seccionDelNicho(seccion, tipo = 'restaurante') {
+  const propia = seccion.porNicho?.[/** @type {TipoNegocio} */ (tipo)];
+  return propia ? { ...seccion, ...propia } : seccion;
+}
+
+/**
+ * Secciones que ve un rol en la navegación, en orden: las de su rol y su tipo de negocio cuyo
+ * módulo trae el plan, con el nombre que llevan en ese tipo.
  * @param {Rol} rol
  * @param {string[]} [modulos] Los módulos activos del negocio (sin ellos, todos).
+ * @param {string} [tipo] El tipo del negocio (sin él, restaurante).
  * @returns {Seccion[]}
  */
-export function seccionesDe(rol, modulos) {
+export function seccionesDe(rol, modulos, tipo = 'restaurante') {
   return SECCIONES.filter(
     (seccion) =>
       seccion.roles.includes(rol) &&
       !seccion.oculta &&
+      esSeccionDelNicho(seccion, tipo) &&
       (!seccion.modulo || tieneModulo(modulos, seccion.modulo)),
-  );
+  ).map((seccion) => seccionDelNicho(seccion, tipo));
 }
 
 /**
@@ -318,18 +359,25 @@ export function moduloQueLeFalta(seccion, modulos) {
  * @param {Rol | null} datos.rol Rol de la sesión activa, o null si no hay sesión.
  * @param {string[]} [datos.modulos] Módulos activos del negocio: deciden el inicio. Una página
  *   de un módulo que no tiene no redirige: muestra "Esto viene en el plan…" (layout principal).
+ * @param {string} [datos.tipo] Tipo del negocio: una página de una sección de otro tipo (las
+ *   mesas en un supermercado) lleva al inicio.
  * @returns {string | null} Ruta a la que hay que redirigir, o null si puede entrar.
  */
-export function redireccionNecesaria({ ruta, publica = false, seccion, rol, modulos }) {
+export function redireccionNecesaria({ ruta, publica = false, seccion, rol, modulos, tipo }) {
   // 1. Sin sesión: solo las páginas públicas.
   if (!rol) return publica ? null : '/ingresar';
 
   // 2. Con sesión, el ingreso, el registro y la raíz llevan al inicio del rol.
   if (publica || ruta === '/') return inicioDe(rol, modulos);
 
-  // 3. Una página de una sección solo la ven los roles de esa sección.
+  // 3. Una página de una sección solo la ven los roles de esa sección, en su tipo de negocio.
   const datosSeccion = SECCIONES.find((s) => s.id === seccion);
-  if (datosSeccion && !datosSeccion.roles.includes(rol)) return inicioDe(rol, modulos);
+  if (
+    datosSeccion &&
+    (!datosSeccion.roles.includes(rol) || !esSeccionDelNicho(datosSeccion, tipo))
+  ) {
+    return inicioDe(rol, modulos);
+  }
 
   // 4. La cuenta de la cocina solo ve su tablero y su perfil (por ejemplo, no abre un pedido),
   //    y el domiciliario, sus entregas y su perfil.

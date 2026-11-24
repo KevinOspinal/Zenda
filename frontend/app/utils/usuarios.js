@@ -2,12 +2,14 @@
 // Lógica de la pantalla de usuarios que no depende de la pantalla:
 // - El estado de cada cuenta (activa, bloqueada por intentos fallidos o inactiva) y los
 //   contadores, que también filtran.
-// - El orden por rol, la búsqueda por nombre o correo, y qué hace y a qué entra cada rol.
+// - El orden por rol, la búsqueda por nombre o correo, y qué hace y a qué entra cada rol (según
+//   el tipo de negocio: un supermercado no tiene meseros ni cocina).
 // - Qué se puede hacer con cada cuenta desde aquí (las reglas copian las del backend).
 // - Cuánto del límite de usuarios del plan está usado.
 // Son funciones puras, sin Vue ni el API, para probarlas fácil (tests/unit/usuarios.test.js).
 import { coincideBusqueda } from './busqueda.js';
-import { ROLES, SECCIONES } from './roles.js';
+import { rolDelNicho } from './nichos.js';
+import { ROLES, SECCIONES, esSeccionDelNicho, seccionDelNicho } from './roles.js';
 
 /** @typedef {import('./roles.js').Rol} Rol */
 /** @typedef {import('./estados.js').Apariencia} Apariencia */
@@ -60,6 +62,17 @@ export const ROLES_ASIGNABLES = /** @type {const} */ ([
   'cocina',
 ]);
 
+/** @typedef {(typeof ROLES_ASIGNABLES)[number]} RolAsignable */
+
+/**
+ * Los roles que se asignan en un tipo de negocio: un supermercado no tiene meseros ni cocina.
+ * @param {string} [tipo] El tipo del negocio (sin él, restaurante).
+ * @returns {RolAsignable[]}
+ */
+export function rolesAsignablesDe(tipo = 'restaurante') {
+  return ROLES_ASIGNABLES.filter((rol) => rolDelNicho(rol, tipo));
+}
+
 /** Qué hace cada rol, en palabras del negocio. */
 export const DESCRIPCION_DE_ROL = Object.freeze(
   /** @type {Record<Rol, string>} */ ({
@@ -72,6 +85,24 @@ export const DESCRIPCION_DE_ROL = Object.freeze(
     domiciliario: 'Ve sus domicilios y los marca como entregados',
   }),
 );
+
+/** Lo que cambia en un supermercado: no tiene menú sino productos. */
+const DESCRIPCION_EN_SUPERMERCADO = Object.freeze(
+  /** @type {Partial<Record<Rol, string>>} */ ({
+    dueno: 'Todo el negocio: productos, caja, reportes, configuración y auditoría',
+    administrador: 'Productos, inventario, reportes y caja',
+    cajero: 'Vender, abrir y cerrar la caja',
+  }),
+);
+
+/**
+ * Qué hace un rol en un tipo de negocio.
+ * @param {Rol} rol
+ * @param {string} [tipo] El tipo del negocio (sin él, restaurante).
+ */
+export function descripcionDelRol(rol, tipo = 'restaurante') {
+  return (tipo === 'supermercado' && DESCRIPCION_EN_SUPERMERCADO[rol]) || DESCRIPCION_DE_ROL[rol];
+}
 
 /**
  * Tono de cada rol para su avatar y su grupo (decorativos, distintos de los colores con
@@ -207,14 +238,19 @@ export function compararCuentas(a, b) {
 
 /**
  * Las pantallas a las que entra un rol (sin Perfil, que lo tienen todos), con las que se abren
- * por otro camino, como la pantalla de la cocina.
+ * por otro camino, como la pantalla de la cocina. Solo las del tipo de negocio, con el nombre
+ * que llevan en él.
  * @param {Rol} rol
+ * @param {string} [tipo] El tipo del negocio (sin él, restaurante).
  * @returns {{ id: string, etiqueta: string, icono: string }[]}
  */
-export function pantallasDeRol(rol) {
-  return SECCIONES.filter((seccion) => seccion.roles.includes(rol) && seccion.id !== 'perfil').map(
-    ({ id, etiqueta, icono }) => ({ id, etiqueta, icono }),
-  );
+export function pantallasDeRol(rol, tipo = 'restaurante') {
+  return SECCIONES.filter(
+    (seccion) =>
+      seccion.roles.includes(rol) && seccion.id !== 'perfil' && esSeccionDelNicho(seccion, tipo),
+  )
+    .map((seccion) => seccionDelNicho(seccion, tipo))
+    .map(({ id, etiqueta, icono }) => ({ id, etiqueta, icono }));
 }
 
 /**

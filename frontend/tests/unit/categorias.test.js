@@ -32,6 +32,18 @@ describe('iconoDeCategoria', () => {
   it('usa un ícono genérico si no reconoce la categoría', () => {
     expect(iconoDeCategoria('Especiales de la casa')).toBe(ICONO_CATEGORIA_GENERICA);
   });
+
+  it('reconoce las secciones de un supermercado', () => {
+    expect(iconoDeCategoria('Granos y abarrotes')).toBe('i-lucide-wheat');
+    expect(iconoDeCategoria('Lácteos y huevos')).toBe('i-lucide-milk');
+    expect(iconoDeCategoria('Aseo del hogar')).toBe('i-lucide-spray-can');
+    expect(iconoDeCategoria('Aseo personal')).toBe('i-lucide-bath');
+    expect(iconoDeCategoria('Mecato')).toBe('i-lucide-cookie');
+    expect(iconoDeCategoria('Frutas y verduras')).toBe('i-lucide-apple');
+    // Sin coincidencia, el genérico de su tipo.
+    expect(iconoDeCategoria('Varios', 'supermercado')).toBe('i-lucide-shopping-basket');
+    expect(iconoDeCategoria('Varios')).toBe(ICONO_CATEGORIA_GENERICA);
+  });
 });
 
 describe('aparienciaDeCategoria', () => {

@@ -13,8 +13,9 @@ const sesion = useSesionStore();
 const opciones = computed(() => [
   [
     { label: 'Mi perfil', icon: 'i-lucide-circle-user', to: '/perfil' },
-    // Solo quien prepara platos puede usar el dispositivo como pantalla de cocina.
-    ...(puede(sesion.rol, 'prepararPlatos')
+    // Solo quien prepara platos puede usar el dispositivo como pantalla de cocina (y solo en
+    // un restaurante: un supermercado no tiene cocina).
+    ...(sesion.esRestaurante && puede(sesion.rol, 'prepararPlatos')
       ? [{ label: 'Usar como pantalla de cocina', icon: 'i-lucide-chef-hat', to: '/cocina' }]
       : []),
   ],

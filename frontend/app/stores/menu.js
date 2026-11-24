@@ -18,12 +18,14 @@ export const useMenuStore = defineStore('menu', () => {
   const estadoCarga = ref('sin_cargar');
   const errorCarga = ref('');
 
+  const sesion = useSesionStore();
+
   /** Categorías con su apariencia, en el orden del menú. Las vacías no se muestran. */
   const categorias = computed(() =>
     categoriasDelApi.value
       .map((categoria, posicion) => ({
         ...categoria,
-        apariencia: aparienciaDeCategoria(categoria.nombre, posicion),
+        apariencia: aparienciaDeCategoria(categoria.nombre, posicion, sesion.tipoNegocio),
       }))
       .filter((categoria) => categoria.productos.length > 0),
   );

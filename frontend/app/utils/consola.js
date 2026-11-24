@@ -17,6 +17,8 @@ import { esSuscripcionGuardada, nombreDelPlan, resumenDeSuscripcion } from './su
  * @property {string} nombre
  * @property {string} nit
  * @property {string | null} ciudad
+ * @property {import('./nichos.js').TipoNegocio} [tipoNegocio] Restaurante (Zenda) o supermercado
+ *   (SuperZenda).
  * @property {string} creadoEn
  * @property {Suscripcion} suscripcion
  * @property {string[]} modulos
@@ -136,15 +138,26 @@ export function conteoDeNegociosPorEstado(negocios) {
 }
 
 /**
- * Los negocios de un estado (o todos) que coinciden con la búsqueda: parte del nombre o de la
- * ciudad (sin importar tildes ni mayúsculas) o el inicio del NIT.
+ * Los negocios de un tipo (o de todos). Uno sin tipo (un API de antes de SuperZenda) es de
+ * restaurante.
  * @param {NegocioDeLaConsola[]} negocios
- * @param {{ estado?: string | null, busqueda?: string }} filtros
+ * @param {string | null} [tipo]
  */
-export function filtrarNegocios(negocios, { estado = null, busqueda = '' }) {
+export function negociosDelNicho(negocios, tipo = null) {
+  if (!tipo) return negocios;
+  return negocios.filter((negocio) => (negocio.tipoNegocio ?? 'restaurante') === tipo);
+}
+
+/**
+ * Los negocios de un tipo y un estado (o todos) que coinciden con la búsqueda: parte del nombre
+ * o de la ciudad (sin importar tildes ni mayúsculas) o el inicio del NIT.
+ * @param {NegocioDeLaConsola[]} negocios
+ * @param {{ tipo?: string | null, estado?: string | null, busqueda?: string }} filtros
+ */
+export function filtrarNegocios(negocios, { tipo = null, estado = null, busqueda = '' }) {
   const texto = busqueda.trim();
   const soloNumeros = texto.replace(/[\s.-]/g, '');
-  return negocios.filter((negocio) => {
+  return negociosDelNicho(negocios, tipo).filter((negocio) => {
     if (estado && negocio.suscripcion.estado !== estado) return false;
     if (!texto) return true;
     if (/^\d+$/.test(soloNumeros) && negocio.nit.startsWith(soloNumeros)) return true;

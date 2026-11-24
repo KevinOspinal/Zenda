@@ -1,7 +1,8 @@
 <!--
   Crear una cuenta del negocio (con su contraseña inicial) o editar una: nombre, rol y si está
   activa. Solo lo hace el administrador de Zenda. Los roles asignables son dueño, administrador,
-  cajero, mesero y cocina (la cuenta compartida de la tableta de la cocina).
+  cajero, mesero y cocina (la cuenta compartida de la tableta de la cocina). Un supermercado
+  (SuperZenda) no tiene meseros ni cocina: ahí solo salen dueño, administrador y cajero.
 
   - Cada rol es una tarjeta con su ícono, en su tono, y lo que hace.
   - La contraseña inicial muestra sus requisitos mientras se escribe y se puede generar
@@ -29,20 +30,26 @@ const emit = defineEmits({
   cancelar: () => true,
 });
 
+const sesion = useSesionStore();
+/** Los roles que existen en este tipo de negocio. */
+const rolesDelNegocio = computed(() => rolesAsignablesDe(sesion.tipoNegocio));
+
 /** Las tarjetas de los roles, como las recibe URadioGroup. */
-const ROLES_DEL_FORMULARIO = ROLES_ASIGNABLES.map((rol) => ({
-  value: rol,
-  label: ROLES[rol].etiqueta,
-  description: DESCRIPCION_DE_ROL[rol],
-  disabled: false,
-}));
+const rolesDelFormulario = computed(() =>
+  rolesDelNegocio.value.map((rol) => ({
+    value: rol,
+    label: ROLES[rol].etiqueta,
+    description: descripcionDelRol(rol, sesion.tipoNegocio),
+    disabled: false,
+  })),
+);
 
 /** La cuenta del administrador de Zenda solo cambia de nombre. */
 const esCuentaZenda = computed(() => props.usuario?.rol === 'administrador_zenda');
 /** El rol y el acceso no se pueden cambiar (único dueño activo). */
 const accesoFijo = computed(() => Boolean(props.usuario) && props.unicoDueno);
 const rolesDisponibles = computed(() =>
-  ROLES_DEL_FORMULARIO.map((rol) => ({
+  rolesDelFormulario.value.map((rol) => ({
     ...rol,
     disabled: accesoFijo.value && rol.value !== props.usuario?.rol,
   })),
@@ -54,7 +61,7 @@ const esquema = computed(() =>
     email: props.usuario
       ? z.string()
       : z.string().trim().toLowerCase().pipe(z.email('Escribe un correo válido')),
-    rol: esCuentaZenda.value ? z.string() : z.enum(ROLES_ASIGNABLES),
+    rol: esCuentaZenda.value ? z.string() : z.enum(rolesDelNegocio.value),
     contrasena: props.usuario ? z.string() : esquemaContrasenaNueva,
     activo: z.boolean(),
   }),
@@ -63,7 +70,8 @@ const esquema = computed(() =>
 const datos = reactive({
   nombre: props.usuario?.nombre ?? '',
   email: props.usuario?.email ?? '',
-  rol: props.usuario?.rol ?? 'mesero',
+  // Una cuenta nueva empieza con el rol más común: mesero en un restaurante, cajero si no hay.
+  rol: props.usuario?.rol ?? (rolesDelNegocio.value.includes('mesero') ? 'mesero' : 'cajero'),
   contrasena: '',
   activo: props.usuario?.activo ?? true,
 });

@@ -1,8 +1,8 @@
 <!--
   Negocios de la consola de Zenda: todos, con su plan, su estado, hasta cuándo va y cuántos
   usuarios usan de su límite. Van primero los que vencen antes, para ver a quién cobrarle.
-  - Arriba, contadores por estado que también filtran y un buscador al instante por nombre,
-    ciudad o NIT (lo que coincide se resalta).
+  - Arriba, el tipo de negocio (todos, Zenda o SuperZenda), contadores por estado que también
+    filtran y un buscador al instante por nombre, ciudad o NIT (lo que coincide se resalta).
   - Tablet horizontal y PC: una tabla con encabezado. Celular: tarjetas.
   - Tocar un negocio abre su ficha. "Crear negocio" abre el formulario al lado (o desde abajo
     en el celular) y, al crearlo, lleva a su ficha.
@@ -13,8 +13,41 @@ definePageMeta({ layout: 'consola' });
 const toast = useToast();
 const pantallaGrande = useMediaQuery('(min-width: 1024px)');
 const negocios = useNegociosConsolaStore();
-const { filtroEstado, busqueda } = storeToRefs(negocios);
+const { filtroTipo, filtroEstado, busqueda } = storeToRefs(negocios);
 negocios.cargar();
+
+// ── Tipo de negocio: todos, Zenda o SuperZenda ──
+const TODOS = 'todos';
+const pestanasTipo = computed(() => [
+  {
+    label: 'Todos',
+    icon: 'i-lucide-store',
+    value: TODOS,
+    badge: {
+      label: String(negocios.negocios.length),
+      color: /** @type {const} */ ('neutral'),
+      variant: /** @type {const} */ ('subtle'),
+    },
+  },
+  ...TIPOS_NEGOCIO.map((tipo) => ({
+    label: datosDelNicho(tipo).marca,
+    icon: datosDelNicho(tipo).icono,
+    value: tipo,
+    badge: {
+      label: String(negociosDelNicho(negocios.negocios, tipo).length),
+      color: /** @type {const} */ ('neutral'),
+      variant: /** @type {const} */ ('subtle'),
+    },
+  })),
+]);
+/** UTabs necesita un valor: "todos" es sin filtro. */
+const tipoElegido = computed({
+  get: () => filtroTipo.value ?? TODOS,
+  set: (valor) => {
+    filtroTipo.value =
+      valor === TODOS ? null : /** @type {import('~/utils/nichos.js').TipoNegocio} */ (valor);
+  },
+});
 
 /** Nombre en plural de cada estado, para los contadores. */
 const PLURAL_DE_ESTADO = Object.freeze({
@@ -99,6 +132,14 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
     />
 
     <div v-else class="space-y-4">
+      <UTabs
+        v-model="tipoElegido"
+        :items="pestanasTipo"
+        :content="false"
+        class="w-full sm:w-auto"
+        :ui="{ leadingIcon: 'max-sm:hidden', trigger: 'max-sm:px-2' }"
+        aria-label="Tipo de negocio"
+      />
       <div class="@container">
         <ContadoresFiltro
           v-model="filtroEstado"
@@ -129,8 +170,8 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
           </template>
         </UInput>
         <p class="cifra text-sm text-muted" aria-live="polite">
-          {{ negocios.visibles.length }} de {{ negocios.negocios.length }}
-          {{ negocios.negocios.length === 1 ? 'negocio' : 'negocios' }}
+          {{ negocios.visibles.length }} de {{ negocios.delTipo.length }}
+          {{ negocios.delTipo.length === 1 ? 'negocio' : 'negocios' }}
         </p>
       </div>
 
@@ -138,7 +179,11 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
         v-if="!negocios.visibles.length"
         icon="i-lucide-search-x"
         :title="
-          busqueda.trim() ? 'Ningún negocio con ese nombre o NIT' : 'Ningún negocio en ese estado'
+          busqueda.trim()
+            ? 'Ningún negocio con ese nombre o NIT'
+            : filtroEstado
+              ? 'Ningún negocio en ese estado'
+              : `Aún no hay negocios de ${datosDelNicho(filtroTipo).marca}`
         "
         description="Prueba con otra búsqueda o mira todos los negocios."
         :actions="[{ label: 'Ver todos', icon: 'i-lucide-store', onClick: negocios.verTodos }]"

@@ -2,9 +2,9 @@
 // Negocios de la consola de Zenda (GET /plataforma/negocios): todos, con su plan, su estado y
 // cuántos usuarios usan. Se guardan mientras dure la sesión de la consola para que volver de
 // la ficha de un negocio a la lista sea inmediato; al entrar a la lista se ponen al día.
-// La búsqueda y el filtro por estado se hacen aquí, sin volver a pedirlos (ver
-// filtrarNegocios en utils/consola.js): son decenas, no miles. También se guardan, para que al
-// volver de una ficha la lista siga como estaba.
+// La búsqueda y los filtros por tipo (Zenda o SuperZenda) y por estado se hacen aquí, sin
+// volver a pedirlos (ver filtrarNegocios en utils/consola.js): son decenas, no miles. También
+// se guardan, para que al volver de una ficha la lista siga como estaba.
 
 /** @typedef {import('~/utils/consola.js').NegocioDeLaConsola} NegocioDeLaConsola */
 
@@ -13,17 +13,26 @@ export const useNegociosConsolaStore = defineStore('negociosConsola', () => {
   /** sin_cargar · cargando · listo · error */
   const estadoCarga = ref('sin_cargar');
   const errorCarga = ref('');
+  /** El tipo de negocio elegido, o null para ver los dos. */
+  const filtroTipo = ref(/** @type {import('~/utils/nichos.js').TipoNegocio | null} */ (null));
   /** El estado elegido en los contadores, o null para ver todos. */
   const filtroEstado = ref(/** @type {string | null} */ (null));
   const busqueda = ref('');
 
+  /** Los del tipo elegido: sobre ellos cuentan los contadores por estado. */
+  const delTipo = computed(() => negociosDelNicho(negocios.value, filtroTipo.value));
   const visibles = computed(() =>
-    filtrarNegocios(negocios.value, { estado: filtroEstado.value, busqueda: busqueda.value }),
+    filtrarNegocios(negocios.value, {
+      tipo: filtroTipo.value,
+      estado: filtroEstado.value,
+      busqueda: busqueda.value,
+    }),
   );
-  const conteo = computed(() => conteoDeNegociosPorEstado(negocios.value));
+  const conteo = computed(() => conteoDeNegociosPorEstado(delTipo.value));
 
-  /** Quita el filtro y la búsqueda. */
+  /** Quita los filtros y la búsqueda. */
   function verTodos() {
+    filtroTipo.value = null;
     filtroEstado.value = null;
     busqueda.value = '';
   }
@@ -75,8 +84,10 @@ export const useNegociosConsolaStore = defineStore('negociosConsola', () => {
     negocios,
     estadoCarga,
     errorCarga,
+    filtroTipo,
     filtroEstado,
     busqueda,
+    delTipo,
     visibles,
     conteo,
     cargar,

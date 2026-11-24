@@ -7,7 +7,7 @@
   El cobro nunca se repite solo: si la señal falla, no se sabe si llegó. Antes de dejar cobrar
   de nuevo se revisa el pedido: o "Ya quedó cobrado" (con su cambio) o "No llegó".
   En el celular ocupa toda la pantalla. Si el plan no trae clientes, no se elige cliente: se
-  factura a consumidor final.
+  factura a consumidor final. Un supermercado (SuperZenda) no tiene propina.
 -->
 <script setup>
 const props = defineProps({
@@ -22,6 +22,7 @@ const emit = defineEmits({
   cobrado: (_respuesta) => true,
 });
 
+const sesion = useSesionStore();
 const pedidos = usePedidosStore();
 const toast = useToast();
 const pantallaGrande = useMediaQuery('(min-width: 1024px)');
@@ -255,6 +256,7 @@ function mostrarResultado(respuesta) {
         </div>
 
         <SelectorPropina
+          v-if="sesion.esRestaurante"
           v-model:modo="modoPropina"
           v-model:otra="propinaOtra"
           :sugerida="pedido.propinaSugerida ?? '0'"

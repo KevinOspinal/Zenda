@@ -65,7 +65,14 @@ describe('formulario del plan', () => {
       ilimitados: false,
       maxUsuarios: 10,
       modulos: ['domicilios', 'avisos_mesero', 'inventario'],
+      tipoNegocio: 'restaurante',
     });
+    // Un plan nuevo es del tipo que se pide; uno guardado conserva el suyo.
+    expect(datosDelFormularioDePlan(null, 'supermercado').tipoNegocio).toBe('supermercado');
+    expect(
+      datosDelFormularioDePlan({ ...RESTAURANTE, tipoNegocio: 'supermercado' }, 'restaurante')
+        .tipoNegocio,
+    ).toBe('supermercado');
     expect(datosDelFormularioDePlan({ ...RESTAURANTE, maxUsuarios: null })).toMatchObject({
       ilimitados: true,
       maxUsuarios: '',

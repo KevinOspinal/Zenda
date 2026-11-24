@@ -118,6 +118,31 @@ describe('pantalla de planes', () => {
     expect(tarjetas[2].text()).toContain('Volver a ofrecer');
   });
 
+  it('una pestaña por tipo de negocio: los planes de SuperZenda van aparte', async () => {
+    const SUPER = plan({
+      clave: 'super',
+      nombre: 'Super',
+      modulos: ['inventario'],
+      tipoNegocio: 'supermercado',
+      negocios: 1,
+    });
+    simularBackend(fetchFalso, {
+      'GET /plataforma/planes': () => ({ ...CATALOGO, planes: [...CATALOGO.planes, SUPER] }),
+    });
+    const pagina = await mountSuspended(PaginaPlanes);
+    await vi.waitFor(() => expect(pagina.findAll('article')).toHaveLength(3));
+    expect(pagina.findAll('article h3').map((titulo) => titulo.text())).not.toContain('Super');
+
+    await pagina.find('[role="tab"][id$="-trigger-supermercado"]').trigger('mousedown');
+    await vi.waitFor(() =>
+      expect(pagina.findAll('article h3').map((titulo) => titulo.text())).toEqual(['Super']),
+    );
+    // Su plan inicial tampoco se archiva, y solo lista los módulos de un supermercado.
+    const tarjeta = pagina.find('article');
+    expect(tarjeta.text()).toContain('Por defecto');
+    expect(tarjeta.text()).not.toContain('Domicilios');
+  });
+
   it('archivar pide confirmación y lo pasa a los archivados', async () => {
     simularBackend(fetchFalso, {
       'GET /plataforma/planes': () => CATALOGO,
@@ -228,6 +253,34 @@ describe('formulario de un plan', () => {
       precioAnual: '700000',
       maxUsuarios: 3,
       modulos: [],
+      tipoNegocio: 'restaurante',
+    });
+  });
+
+  it('un plan de SuperZenda solo ofrece los módulos de los supermercados', async () => {
+    simularBackend(fetchFalso, {
+      'POST /plataforma/planes': () => plan({ clave: 'super_mini', tipoNegocio: 'supermercado' }),
+    });
+    const formulario = await mountSuspended(FormularioPlan, {
+      props: { tipoNegocio: 'supermercado' },
+    });
+
+    expect(formulario.text()).toContain('Plan de SuperZenda');
+    // Sin domicilios ni avisos al mesero: un supermercado no los tiene.
+    expect(formulario.text()).not.toContain('Domicilios');
+    expect(formulario.text()).not.toContain('Avisos al mesero');
+    expect(formulario.text()).toContain('Inventario');
+
+    await formulario.find('input[name="nombre"]').setValue('Super mini');
+    await formulario.find('input[name="precioMensual"]').setValue('90.000');
+    await formulario.find('input[name="precioAnual"]').setValue('900.000');
+    await formulario.find('input[name="maxUsuarios"]').setValue('4');
+    await formulario.find('form').trigger('submit');
+
+    await vi.waitFor(() => expect(formulario.emitted('guardado')).toHaveLength(1));
+    expect(llamadasA('POST', '/plataforma/planes')[0][1].body).toMatchObject({
+      clave: 'super_mini',
+      tipoNegocio: 'supermercado',
     });
   });
 

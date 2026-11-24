@@ -1,6 +1,7 @@
 <!--
   Encabezado de la ficha de un negocio en la consola: su nombre, su NIT, su ciudad, cómo factura
-  y desde cuándo es cliente de Zenda. Su estado lo dice el plan, justo debajo.
+  y desde cuándo es cliente de Zenda, con su tipo (Zenda o SuperZenda). Su estado lo dice el
+  plan, justo debajo.
 -->
 <script setup>
 const props = defineProps({
@@ -34,9 +35,12 @@ const datos = computed(() =>
     <div class="flex min-w-0 items-center gap-4">
       <AvatarIniciales :nombre="negocio.nombre" :tono="tonoDeTexto(negocio.id)" tamano="lg" />
       <div class="min-w-0 space-y-1.5">
-        <h2 class="text-2xl font-bold tracking-tight text-pretty text-highlighted">
-          {{ negocio.nombre }}
-        </h2>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 class="text-2xl font-bold tracking-tight text-pretty text-highlighted">
+            {{ negocio.nombre }}
+          </h2>
+          <SelloDelNicho :tipo="negocio.tipoNegocio" />
+        </div>
         <ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
           <li v-for="dato in datos" :key="dato.icono" class="flex items-center gap-1.5">
             <UIcon :name="dato.icono" class="size-4 shrink-0" />

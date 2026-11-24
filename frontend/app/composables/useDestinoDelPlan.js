@@ -4,7 +4,9 @@
 // - En la configuración del negocio (su administrador de Zenda): el negocio de la sesión
 //   (/negocios/actual/…) y el catálogo de GET /planes. Es lo que usan si nadie dice otra cosa.
 // - En la ficha de la consola: ese negocio (/plataforma/negocios/:id/…), con la sesión de la
-//   consola y el catálogo de la consola. La ficha lo indica con proveerDestinoDelPlan.
+//   consola y el catálogo de la consola, solo con los planes de su tipo (Zenda o SuperZenda).
+//   La ficha lo indica con proveerDestinoDelPlan. GET /planes ya llega filtrado por el tipo del
+//   negocio de la sesión. Los módulos de cada tipo los dice modulosDelNicho (utils/modulos.js).
 // Los formularios no saben dónde están: siempre llaman a useDestinoDelPlan().
 
 /** @typedef {import('~/stores/planes.js').PlanDeZenda} PlanDeZenda */
@@ -51,19 +53,22 @@ export function proveerDestinoDelPlan(destino) {
 
 /**
  * El destino de la ficha de un negocio en la consola: sus rutas en /plataforma y el catálogo
- * de la consola (solo los planes que se ofrecen).
+ * de la consola (solo los planes que se ofrecen para su tipo de negocio).
  * @param {string} tenantId
+ * @param {() => string | undefined} tipoDelNegocio El tipo del negocio de la ficha (llega
+ *   cuando carga; mientras tanto, se toma restaurante).
  * @returns {DestinoDelPlan}
  */
-export function destinoDeLaConsola(tenantId) {
+export function destinoDeLaConsola(tenantId, tipoDelNegocio = () => undefined) {
   const planes = usePlanesConsolaStore();
   const api = useApiConsola();
+  const tipo = () => tipoDelNegocio() ?? 'restaurante';
   return {
     // reactive desenvuelve los computed: los formularios leen arreglos y textos, como siempre.
     catalogo: /** @type {CatalogoDelDestino} */ (
       /** @type {unknown} */ (
         reactive({
-          planes: computed(() => planes.ofrecidos),
+          planes: computed(() => planesDelNicho(planes.ofrecidos, tipo())),
           modulos: computed(() => planes.modulos),
           estadoCarga: computed(() => planes.estadoCarga),
           errorCarga: computed(() => planes.errorCarga),

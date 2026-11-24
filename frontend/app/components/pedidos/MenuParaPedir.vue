@@ -19,6 +19,7 @@ const emit = defineEmits({
   personalizar: (_producto) => true,
 });
 
+const sesion = useSesionStore();
 const menu = useMenuStore();
 menu.cargar();
 
@@ -73,8 +74,8 @@ watch(categoriaActiva, async () => {
       icon="i-lucide-search"
       size="xl"
       class="w-full"
-      placeholder="Buscar en el menú"
-      aria-label="Buscar en el menú"
+      :placeholder="sesion.esRestaurante ? 'Buscar en el menú' : 'Buscar un producto'"
+      :aria-label="sesion.esRestaurante ? 'Buscar en el menú' : 'Buscar un producto'"
     />
 
     <!-- Cargando: tarjetas con la forma de los productos. -->

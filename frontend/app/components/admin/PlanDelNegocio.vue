@@ -14,6 +14,8 @@ const props = defineProps({
 });
 
 const sesion = useSesionStore();
+/** Zenda o SuperZenda, según el tipo del negocio. */
+const marca = computed(() => marcaDelNicho(props.negocio.tipoNegocio));
 
 /** @type {import('vue').ComputedRef<import('~/utils/suscripcion.js').Suscripcion>} */
 const suscripcion = computed(() => props.negocio.suscripcion);
@@ -40,7 +42,7 @@ const enlace = computed(() =>
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 class="text-lg font-semibold text-highlighted">
-          {{ enLaConsola ? 'Plan de Zenda' : 'Tu plan de Zenda' }}
+          {{ enLaConsola ? `Plan de ${marca}` : `Tu plan de ${marca}` }}
         </h2>
         <p class="text-sm text-muted">{{ vigencia }}</p>
       </div>
@@ -69,6 +71,7 @@ const enlace = computed(() =>
       v-if="Array.isArray(negocio.modulos)"
       :modulos="negocio.modulos"
       :max-usuarios="negocio.maxUsuarios ?? null"
+      :tipo-negocio="negocio.tipoNegocio"
     />
 
     <p v-if="suscripcion.suspendidaAMano" class="text-sm text-error">
