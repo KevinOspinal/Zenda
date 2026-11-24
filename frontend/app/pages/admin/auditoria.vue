@@ -59,6 +59,14 @@ const NOMBRES_DETALLE = Object.freeze({
   precioAnterior: 'Precio antes',
   precioNuevo: 'Precio ahora',
   productosActualizados: 'Productos ajustados',
+  // Precios en bloque e importación de productos (SuperZenda).
+  forma: 'Forma',
+  cambio: 'Cambio',
+  redondeo: 'Redondeo',
+  categoria: 'Categoría',
+  productos: 'Productos',
+  nuevos: 'Nuevos',
+  actualizados: 'Actualizados',
   opcionesActualizadas: 'Opciones ajustadas',
   nota: 'Nota',
 });

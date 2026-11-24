@@ -56,7 +56,14 @@ describe('SuperZenda', () => {
   it('sus productos no tienen opciones: no se piden ni sale la pestaña', async () => {
     simularBackend(fetchFalso, {
       'GET /categorias': () => [],
-      'GET /productos': () => [],
+      // El catálogo de un supermercado se busca por páginas.
+      'GET /productos/buscar': () => ({
+        productos: [],
+        total: 0,
+        pagina: 1,
+        porPagina: 50,
+        paginas: 0,
+      }),
     });
     const pagina = await mountSuspended(PaginaMenu);
 

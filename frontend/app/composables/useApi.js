@@ -14,9 +14,12 @@ const ESPERA_MAXIMA_MS = 15_000;
 /**
  * @typedef {object} OpcionesPeticion
  * @property {'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'} [metodo]
- * @property {unknown} [cuerpo] Datos que se envían como JSON.
+ * @property {unknown} [cuerpo] Datos que se envían como JSON, o un archivo (Blob) tal cual.
  * @property {Record<string, unknown>} [consulta] Parámetros de la URL (?desde=...).
  * @property {string | null} [token] Token de acceso. Sin él, la petición va sin sesión.
+ * @property {string} [tipoContenido] Tipo del archivo que se envía (Content-Type).
+ * @property {'json' | 'blob'} [formatoRespuesta] blob: la respuesta es un archivo.
+ * @property {number} [esperaMs] Espera máxima, para lo que tarda más (importar un catálogo).
  */
 
 /**
@@ -37,16 +40,24 @@ const ESPERA_MAXIMA_MS = 15_000;
  * @returns {Promise<any>}
  * @throws {ErrorApi}
  */
-export async function peticionAlApi(ruta, { metodo = 'GET', cuerpo, consulta, token } = {}) {
+export async function peticionAlApi(
+  ruta,
+  { metodo = 'GET', cuerpo, consulta, token, tipoContenido, formatoRespuesta, esperaMs } = {},
+) {
   const { apiUrl } = useRuntimeConfig().public;
+  /** @type {Record<string, string>} */
+  const encabezados = {};
+  if (token) encabezados.Authorization = `Bearer ${token}`;
+  if (tipoContenido) encabezados['Content-Type'] = tipoContenido;
   try {
     return await $fetch(ruta, {
       baseURL: apiUrl,
       method: metodo,
       body: /** @type {any} */ (cuerpo),
       query: consulta,
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      timeout: ESPERA_MAXIMA_MS,
+      headers: Object.keys(encabezados).length ? encabezados : undefined,
+      ...(formatoRespuesta === 'blob' ? { responseType: /** @type {const} */ ('blob') } : {}),
+      timeout: esperaMs ?? ESPERA_MAXIMA_MS,
       // Los reintentos los decide la app (por ejemplo, después de renovar el token).
       retry: 0,
     });
@@ -182,5 +193,25 @@ function crearCliente(sesion) {
      * @param {AjustesDeReintento} [ajustes]
      */
     eliminar: (ruta, ajustes) => pedir(ruta, { metodo: 'DELETE' }, ajustes),
+    /**
+     * Envía un archivo tal cual (por ejemplo, un Excel de productos).
+     * @param {string} ruta
+     * @param {Blob} archivo
+     * @param {{ consulta?: Record<string, unknown>, esperaMs?: number }} [opciones]
+     */
+    enviarArchivo: (ruta, archivo, { consulta, esperaMs } = {}) =>
+      pedir(ruta, {
+        metodo: 'POST',
+        cuerpo: archivo,
+        consulta,
+        tipoContenido: archivo.type || 'application/octet-stream',
+        esperaMs,
+      }),
+    /**
+     * Descarga un archivo (por ejemplo, el Excel del catálogo).
+     * @param {string} ruta
+     * @returns {Promise<Blob>}
+     */
+    descargar: (ruta) => pedir(ruta, { formatoRespuesta: 'blob', esperaMs: 60_000 }),
   };
 }

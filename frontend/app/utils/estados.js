@@ -160,6 +160,17 @@ export function aparienciaDeArqueo(diferencia) {
  */
 export const ACCIONES_AUDITORIA = Object.freeze({
   cambiar_precio: { etiqueta: 'Cambio de precio', color: 'warning', icono: 'i-lucide-tag' },
+  // SuperZenda: muchos precios a la vez, y productos creados o actualizados desde un Excel.
+  cambiar_precios_en_bloque: {
+    etiqueta: 'Precios en bloque',
+    color: 'warning',
+    icono: 'i-lucide-percent',
+  },
+  importar_productos: {
+    etiqueta: 'Productos importados',
+    color: 'info',
+    icono: 'i-lucide-file-up',
+  },
   anular_venta: { etiqueta: 'Venta anulada', color: 'error', icono: 'i-lucide-ban' },
   cerrar_caja: { etiqueta: 'Cierre de caja', color: 'info', icono: 'i-lucide-lock' },
   ajustar_inventario: {

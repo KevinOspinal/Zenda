@@ -4,8 +4,9 @@
     opciones; el interruptor lo activa o desactiva al instante.
   - Opciones: los grupos reutilizables (término, adiciones, quitar ingredientes).
   Crear y editar se hace en un panel lateral (desde abajo en el celular).
-  En un supermercado (SuperZenda) la sección se llama Productos y no tiene opciones: los
-  productos se venden tal cual.
+  En un supermercado (SuperZenda) la sección se llama Productos y es otra pantalla
+  (CatalogoDelSupermercado): miles de productos que se buscan por páginas, con códigos de
+  barras, Excel y precios en bloque. No tiene opciones: los productos se venden tal cual.
 -->
 <script setup>
 definePageMeta({ seccion: 'menu' });
@@ -31,6 +32,8 @@ const conOpciones = computed(() => sesion.esRestaurante);
 const pestana = ref('productos');
 
 async function cargar() {
+  // El supermercado tiene su propia pantalla, que busca por páginas.
+  if (!conOpciones.value) return;
   error.value = '';
   try {
     const [listaCategorias, listaProductos, listaGrupos] = await Promise.all([
@@ -124,7 +127,8 @@ function alGuardarCategoria() {
 </script>
 
 <template>
-  <div class="space-y-5">
+  <CatalogoDelSupermercado v-if="!conOpciones" />
+  <div v-else class="space-y-5">
     <div v-if="cargando" class="space-y-3">
       <div class="flex gap-2">
         <USkeleton v-for="n in 4" :key="n" class="h-10 w-28 rounded-lg" />

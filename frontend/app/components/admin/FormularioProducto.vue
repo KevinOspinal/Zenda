@@ -1,7 +1,10 @@
 <!--
   Crear o editar un producto del menú: categoría, nombre, descripción, precio (con el
   impuesto incluido), impuesto según el régimen del negocio, sus grupos de opciones
-  (término, adiciones...), si controla inventario y si está activo. Las reglas copian las del backend; un cambio de precio queda en la auditoría.
+  (término, adiciones...), si controla inventario y si está activo. Las reglas copian las del
+  backend; un cambio de precio queda en la auditoría.
+  En un supermercado (SuperZenda) no hay opciones, pero sí códigos de barras, unidad de venta,
+  PLU, marca, costo y existencias mínimas (CamposDeSupermercado).
 -->
 <script setup>
 import { z } from 'zod';
@@ -27,6 +30,13 @@ const emit = defineEmits({
 
 const sesion = useSesionStore();
 const permitidos = computed(() => impuestosPermitidos(sesion.negocio?.regimenImpuesto));
+const esSupermercado = !sesion.esRestaurante;
+
+/** Cantidad opcional con hasta 3 decimales, escrita con coma o punto. */
+const cantidadOpcional = z
+  .string()
+  .trim()
+  .refine((valor) => !valor || /^\d{1,9}([.,]\d{1,3})?$/.test(valor), 'Escribe una cantidad');
 
 const esquema = z.object({
   categoriaId: z.string().min(1, 'Elige la categoría'),
@@ -37,6 +47,14 @@ const esquema = z.object({
   controlaStock: z.boolean(),
   activo: z.boolean(),
   gruposOpciones: z.array(z.string()).max(10, 'Máximo 10 grupos por producto'),
+  codigos: z.array(z.string()).max(MAXIMO_CODIGOS),
+  plu: z
+    .string()
+    .trim()
+    .refine((valor) => !valor || esPluValido(valor), 'De 1 a 6 dígitos'),
+  marca: z.string().trim().max(60),
+  costo: z.string().refine((valor) => !valor || esMontoValido(valor), 'Escribe el costo en pesos'),
+  stockMinimo: cantidadOpcional,
 });
 
 const datos = reactive({
@@ -45,9 +63,16 @@ const datos = reactive({
   descripcion: props.producto?.descripcion ?? '',
   precio: props.producto ? montoComoTexto(props.producto.precio) : '',
   tipoImpuesto: props.producto?.tipoImpuesto ?? permitidos.value[0],
-  controlaStock: props.producto?.controlaStock ?? false,
+  // En un supermercado casi todo controla inventario.
+  controlaStock: props.producto?.controlaStock ?? esSupermercado,
   activo: props.producto?.activo ?? true,
   gruposOpciones: /** @type {string[]} */ ([...(props.producto?.gruposOpciones ?? [])]),
+  codigos: /** @type {string[]} */ ([...(props.producto?.codigos ?? [])]),
+  unidad: props.producto?.unidad ?? 'unidad',
+  plu: props.producto?.plu ?? '',
+  marca: props.producto?.marca ?? '',
+  costo: props.producto?.costo ? montoComoTexto(props.producto.costo) : '',
+  stockMinimo: props.producto?.stockMinimo ? formatearCantidad(props.producto.stockMinimo) : '',
 });
 const error = ref('');
 
@@ -75,15 +100,35 @@ const cambiaPrecio = computed(
     !aDecimal(datos.precio).equals(props.producto.precio),
 );
 
+/** Los datos de supermercado como los recibe el API (vacío es null). */
+function datosDeSupermercado() {
+  const aGranel = datosDeUnidad(datos.unidad).aGranel;
+  return {
+    codigos: datos.codigos,
+    unidad: datos.unidad,
+    // El PLU es de la balanza: solo lo tienen los productos que se pesan.
+    plu: aGranel ? datos.plu.trim() || null : null,
+    marca: datos.marca.trim() || null,
+    costo: datos.costo || null,
+    stockMinimo: datos.stockMinimo.trim().replace(',', '.') || null,
+  };
+}
+
 async function guardar() {
   error.value = '';
   const cuerpo = {
-    ...datos,
+    categoriaId: datos.categoriaId,
+    nombre: datos.nombre,
+    precio: datos.precio,
+    tipoImpuesto: datos.tipoImpuesto,
+    controlaStock: datos.controlaStock,
+    activo: datos.activo,
     descripcion: datos.descripcion.trim() || null,
     // En el orden de la lista de grupos: así se muestran al tomar el pedido.
     gruposOpciones: props.grupos
       .map((grupo) => grupo.id)
       .filter((id) => datos.gruposOpciones.includes(id)),
+    ...(esSupermercado ? datosDeSupermercado() : {}),
   };
   try {
     const guardado = props.producto
@@ -102,7 +147,12 @@ async function guardar() {
       <USelect v-model="datos.categoriaId" :items="opcionesCategoria" size="lg" class="w-full" />
     </UFormField>
     <UFormField label="Nombre" name="nombre">
-      <UInput v-model="datos.nombre" size="lg" class="w-full" placeholder="IND Classic Artesanal" />
+      <UInput
+        v-model="datos.nombre"
+        size="lg"
+        class="w-full"
+        :placeholder="esSupermercado ? 'Arroz blanco 1 kg' : 'IND Classic Artesanal'"
+      />
     </UFormField>
     <UFormField label="Descripción" name="descripcion" hint="Opcional">
       <UTextarea
@@ -110,13 +160,19 @@ async function guardar() {
         :rows="2"
         autoresize
         class="w-full"
-        placeholder="Carne artesanal, queso y vegetales"
+        :placeholder="
+          esSupermercado ? 'Presentación, sabor o empaque' : 'Carne artesanal, queso y vegetales'
+        "
       />
     </UFormField>
     <UFormField
       label="Precio"
       name="precio"
-      help="El que paga el cliente, con el impuesto incluido."
+      :help="
+        esSupermercado && datosDeUnidad(datos.unidad).aGranel
+          ? `El de ${datosDeUnidad(datos.unidad).medida}, con el impuesto incluido.`
+          : 'El que paga el cliente, con el impuesto incluido.'
+      "
     >
       <CampoDinero v-model="datos.precio" etiqueta="Precio" />
     </UFormField>
@@ -137,6 +193,17 @@ async function guardar() {
       Sin impuesto: el negocio no factura electrónicamente (no es responsable de IVA ni del impuesto
       al consumo).
     </p>
+    <CamposDeSupermercado
+      v-if="esSupermercado"
+      v-model:codigos="datos.codigos"
+      v-model:unidad="datos.unidad"
+      v-model:plu="datos.plu"
+      v-model:marca="datos.marca"
+      v-model:costo="datos.costo"
+      v-model:stock-minimo="datos.stockMinimo"
+      :precio="datos.precio"
+      :controla-stock="datos.controlaStock"
+    />
     <!-- Las opciones (término, adiciones) son de los restaurantes. -->
     <UFormField
       v-if="sesion.esRestaurante"
@@ -161,13 +228,21 @@ async function guardar() {
       v-model="datos.controlaStock"
       size="lg"
       label="Controla inventario"
-      description="Cada venta descuenta una unidad (por ejemplo, bebidas embotelladas)."
+      :description="
+        esSupermercado
+          ? 'Cada venta descuenta de sus existencias.'
+          : 'Cada venta descuenta una unidad (por ejemplo, bebidas embotelladas).'
+      "
     />
     <USwitch
       v-model="datos.activo"
       size="lg"
-      label="Disponible en el menú"
-      description="Si lo apagas, no aparece para tomar pedidos."
+      :label="esSupermercado ? 'Disponible para vender' : 'Disponible en el menú'"
+      :description="
+        esSupermercado
+          ? 'Si lo apagas, no se puede vender.'
+          : 'Si lo apagas, no aparece para tomar pedidos.'
+      "
     />
 
     <UAlert
