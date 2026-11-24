@@ -13,13 +13,16 @@
 /**
  * @typedef {object} ResumenTurno
  * @property {Record<'efectivo' | 'tarjeta' | 'transferencia' | 'otro' | 'fiado', string>} ventasPorMetodo
- * @property {string} totalCobrado Todos los pagos (ventas + propinas).
+ * @property {string} totalCobrado Lo que entró (ventas + propinas), sin lo fiado.
  * @property {string} totalVendido Lo vendido por el negocio, sin propinas.
  * @property {string} propinas
  * @property {string} [retiros] SuperZenda: efectivo que se sacó para guardarlo.
  * @property {string} [egresos] SuperZenda: efectivo con el que se pagó algo.
  * @property {number} [aperturasDelCajon] SuperZenda: veces que se abrió el cajón sin vender.
- * @property {string} efectivoEsperado Monto inicial + pagos en efectivo − retiros − egresos.
+ * @property {string} [abonos] SuperZenda: abonos de fiado recibidos (todos los métodos).
+ * @property {string} [abonosEnEfectivo] SuperZenda: los abonos que entraron al cajón.
+ * @property {string} efectivoEsperado Monto inicial + pagos y abonos en efectivo − retiros −
+ *   egresos.
  * @property {{ pagados: number, abiertos: number, anulados: number }} pedidos
  */
 

@@ -49,7 +49,9 @@ const tarjetasDelSupermercado = computed(() => [
     valor: props.resumen.efectivoEsperado,
     icono: 'i-lucide-banknote',
     // Las cifras de cada parte están en las otras tarjetas y en el cierre.
-    detalle: 'Base + efectivo cobrado − lo sacado',
+    detalle: aDecimal(props.resumen.abonosEnEfectivo ?? 0).greaterThan(0)
+      ? `Base + efectivo cobrado + ${formatearPesos(props.resumen.abonosEnEfectivo ?? 0)} de abonos − lo sacado`
+      : 'Base + efectivo cobrado − lo sacado',
     pendiente: false,
   },
   {

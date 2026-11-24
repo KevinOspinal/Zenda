@@ -58,7 +58,15 @@ export const NOMBRES_DETALLE = Object.freeze({
   stockNuevo: 'Existencias ahora',
   ajustados: 'Ajustados',
   diferencias: 'Diferencias',
+  // Fiado (SuperZenda): abonos y cupos.
+  cliente: 'Cliente',
+  cupoAnterior: 'Cupo antes',
+  cupoNuevo: 'Cupo ahora',
+  saldo: 'Debe',
 });
+
+/** Cupos de fiado: null es que no se le fía. */
+const CLAVES_DE_CUPO = new Set(['cupoAnterior', 'cupoNuevo']);
 
 /** Los datos que son dinero: se muestran en pesos ("$ 9.800" y no "9800.00"). */
 const CLAVES_EN_PESOS = new Set([
@@ -74,6 +82,9 @@ const CLAVES_EN_PESOS = new Set([
   'saldoAnterior',
   'saldoNuevo',
   'valor',
+  'cupoAnterior',
+  'cupoNuevo',
+  'saldo',
 ]);
 
 /** Los datos que guardan una clave ("credito", "vencido"): se muestran con su nombre. */
@@ -172,7 +183,9 @@ export function lineasDeDetalle(detalle) {
         : undefined;
     const enUnaLinea = enPesos
       ? formatearPesos(String(valor))
-      : (nombreDelValor ?? valorEnUnaLinea(valor));
+      : CLAVES_DE_CUPO.has(clave) && valor === null
+        ? 'Sin cupo'
+        : (nombreDelValor ?? valorEnUnaLinea(valor));
     if (enUnaLinea === null) return [];
     return [
       {

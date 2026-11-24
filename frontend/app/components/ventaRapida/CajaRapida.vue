@@ -7,11 +7,12 @@
   Quitar o bajar una cantidad y cancelar la venta los autoriza un supervisor con su PIN si quien
   vende es un cajero (AutorizarEnCaja). Sin caja abierta no se vende: se abre aquí mismo.
   Todo es de la caja de este equipo (CajaDelEquipo): su nombre se ve arriba del total, con el
-  menú de efectivo (retiro, egreso y abrir el cajón).
+  menú de efectivo (retiro, egreso, abrir el cajón y, con fiado, recibir un abono).
 -->
 <script setup>
 const ventaRapida = useVentaRapidaStore();
 const caja = useCajaStore();
+const sesion = useSesionStore();
 const toast = useToast();
 
 const campo = useTemplateRef('campo');
@@ -27,17 +28,25 @@ const moviendo = ref(false);
 const tipoMovimiento = ref(
   /** @type {import('~/utils/movimientosDeCaja.js').TipoMovimientoCaja} */ ('retiro'),
 );
-/** Menú de efectivo: retiro, egreso y abrir el cajón. */
-const accionesDeEfectivo = computed(() =>
-  /** @type {const} */ (['retiro', 'egreso', 'apertura_cajon']).map((tipo) => ({
+const recibiendoAbono = ref(false);
+/** Menú de efectivo: retiro, egreso y abrir el cajón; aparte, el abono de fiado. */
+const accionesDeEfectivo = computed(() => {
+  const movimientos = /** @type {const} */ (['retiro', 'egreso', 'apertura_cajon']).map((tipo) => ({
     label: TIPOS_MOVIMIENTO_CAJA[tipo].titulo,
     icon: TIPOS_MOVIMIENTO_CAJA[tipo].icono,
     onSelect: () => {
       tipoMovimiento.value = tipo;
       moviendo.value = true;
     },
-  })),
-);
+  }));
+  if (!sesion.tiene('clientes')) return [movimientos];
+  const abono = {
+    label: 'Recibir abono de fiado',
+    icon: 'i-lucide-hand-coins',
+    onSelect: () => (recibiendoAbono.value = true),
+  };
+  return [movimientos, [abono]];
+});
 /** Lo que se va a autorizar y qué se hace cuando se autorice. */
 const pendiente = ref(
   /** @type {{ accion: 'quitar_producto' | 'cancelar_venta', productos: { productoId: string,
@@ -301,4 +310,5 @@ defineShortcuts({
   />
   <CobroRapido v-model:abierto="cobrando" />
   <MovimientoDeCaja v-model:abierto="moviendo" :tipo="tipoMovimiento" />
+  <RecibirAbono v-if="sesion.tiene('clientes')" v-model:abierto="recibiendoAbono" />
 </template>

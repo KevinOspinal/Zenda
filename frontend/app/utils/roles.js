@@ -106,6 +106,7 @@ export const PERMISOS = Object.freeze({
   verKardex: GERENCIA, // el kardex lleva el costo de cada movimiento
   contarInventario: AUTORIZAN, // SuperZenda: mermas y conteos (también el supervisor)
   registrarCompras: GERENCIA, // SuperZenda: proveedores, compras y lo que se les debe
+  cambiarCupoFiado: GERENCIA, // SuperZenda: cuánto se le fía a cada cliente
   verUsuarios: SOLO_ZENDA,
   gestionarUsuarios: SOLO_ZENDA, // crear, editar y restablecer contraseñas (también del dueño)
   gestionarDomiciliarios: SOLO_ZENDA, // registrarlos y editarlos (la caja los ve al despachar)
@@ -199,6 +200,16 @@ export const SECCIONES = Object.freeze([
     ruta: '/clientes',
     roles: CAJA,
     modulo: 'clientes',
+  },
+  {
+    id: 'fiado',
+    etiqueta: 'Fiado',
+    icono: 'i-lucide-notebook-pen',
+    ruta: '/fiado',
+    // Las cuentas las ven el supervisor y la gerencia; el abono se recibe en la caja.
+    roles: AUTORIZAN,
+    modulo: 'clientes',
+    nicho: 'supermercado',
   },
   {
     id: 'menu',

@@ -286,6 +286,12 @@ export const ACCIONES_AUDITORIA = Object.freeze({
     icono: 'i-lucide-hand-coins',
   },
   registrar_merma: { etiqueta: 'Merma', color: 'error', icono: 'i-lucide-package-x' },
+  recibir_abono: { etiqueta: 'Abono de fiado', color: 'success', icono: 'i-lucide-hand-coins' },
+  cambiar_cupo_fiado: {
+    etiqueta: 'Cupo de fiado',
+    color: 'warning',
+    icono: 'i-lucide-notebook-pen',
+  },
   contar_inventario: {
     etiqueta: 'Conteo de inventario',
     color: 'warning',
