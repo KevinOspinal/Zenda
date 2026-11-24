@@ -6,10 +6,26 @@ import { AppError } from '../../lib/errors.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { GRUPOS_DEL_PRODUCTO, gruposParaPedir } from '../opciones/opcionesDeProductos.js';
 import { obtenerTasaImpuesto } from '../pedidos/calculoImpuestos.js';
+import {
+  INCLUIR_EN_PRODUCTO,
+  presentarProducto,
+  reemplazarCodigos,
+  validarCodigosLibres,
+} from './codigosDeProductos.js';
 
 /** @typedef {import('../../lib/tokens.js').DatosSesion} DatosSesion */
 /** @typedef {import('../../lib/negocio.js').TransaccionPrisma} TransaccionPrisma */
 /** @typedef {import('../../config/impuestos.js').TipoImpuesto} TipoImpuesto */
+/** @typedef {import('./menu.schemas.js').UnidadVenta} UnidadVenta */
+
+/**
+ * Datos de un producto al crearlo o editarlo. Los de supermercado (codigos, plu, unidad,
+ * marca, costo y stockMinimo) quedan vacíos en un restaurante.
+ * @typedef {{ categoriaId: string, nombre: string, descripcion?: string | null, precio: string,
+ *   tipoImpuesto: TipoImpuesto, controlaStock: boolean, activo: boolean,
+ *   gruposOpciones: string[], codigos: string[], plu?: string | null, unidad: UnidadVenta,
+ *   marca?: string | null, costo?: string | null, stockMinimo?: string | null }} DatosProducto
+ */
 
 // ───────────────────────────── Categorías ─────────────────────────────
 
@@ -107,9 +123,9 @@ export function listarProductos(sesion, filtros) {
     const productos = await tx.producto.findMany({
       where: filtros,
       orderBy: { nombre: 'asc' },
-      include: CON_GRUPOS,
+      include: INCLUIR_EN_PRODUCTO,
     });
-    return productos.map(presentarProducto);
+    return productos.map((producto) => presentarProducto(producto, sesion.rol));
   });
 }
 
@@ -119,20 +135,19 @@ export function listarProductos(sesion, filtros) {
  */
 export async function obtenerProducto(sesion, id) {
   const producto = await conNegocio(sesion.tenantId, (tx) =>
-    tx.producto.findUnique({ where: { id }, include: CON_GRUPOS }),
+    tx.producto.findUnique({ where: { id }, include: INCLUIR_EN_PRODUCTO }),
   );
   if (!producto) throw new AppError(404, 'NO_ENCONTRADO', 'El producto no existe');
-  return presentarProducto(producto);
+  return presentarProducto(producto, sesion.rol);
 }
 
 /**
- * Crea un producto en una categoría del negocio, con los grupos de opciones que lleva.
+ * Crea un producto en una categoría del negocio, con los grupos de opciones que lleva y sus
+ * códigos de barras.
  * @param {DatosSesion} sesion
- * @param {{ categoriaId: string, nombre: string, descripcion?: string | null, precio: string,
- *   tipoImpuesto: TipoImpuesto, controlaStock: boolean, activo: boolean,
- *   gruposOpciones: string[] }} datos
+ * @param {DatosProducto} datos
  */
-export function crearProducto(sesion, { gruposOpciones, ...datos }) {
+export function crearProducto(sesion, { gruposOpciones, codigos, ...datos }) {
   return conNegocio(sesion.tenantId, async (tx) => {
     // 1. La categoría debe ser de este negocio (las llaves foráneas no aplican RLS).
     await validarCategoria(tx, datos.categoriaId);
@@ -143,15 +158,19 @@ export function crearProducto(sesion, { gruposOpciones, ...datos }) {
     // 3. Los grupos de opciones también deben ser de este negocio.
     await validarGrupos(tx, gruposOpciones);
 
+    // 4. Sus códigos de barras y su PLU no pueden ser de otro producto.
+    await validarCodigosLibres(tx, { codigos, plu: datos.plu });
+
     const producto = await tx.producto.create({
       data: {
         ...datos,
         tenantId: sesion.tenantId,
         grupos: { create: enlacesDeGrupos(sesion.tenantId, gruposOpciones) },
+        codigos: { create: codigos.map((codigo) => ({ tenantId: sesion.tenantId, codigo })) },
       },
-      include: CON_GRUPOS,
+      include: INCLUIR_EN_PRODUCTO,
     });
-    return presentarProducto(producto);
+    return presentarProducto(producto, sesion.rol);
   });
 }
 
@@ -160,11 +179,9 @@ export function crearProducto(sesion, { gruposOpciones, ...datos }) {
  * Las ventas pasadas no cambian: cada ítem de pedido guarda el precio con el que se vendió.
  * @param {DatosSesion} sesion
  * @param {string} id
- * @param {Partial<{ categoriaId: string, nombre: string, descripcion: string | null, precio: string,
- *   tipoImpuesto: TipoImpuesto, controlaStock: boolean, activo: boolean,
- *   gruposOpciones: string[] }>} datos
+ * @param {Partial<DatosProducto>} datos
  */
-export function actualizarProducto(sesion, id, { gruposOpciones, ...datos }) {
+export function actualizarProducto(sesion, id, { gruposOpciones, codigos, ...datos }) {
   return conNegocio(sesion.tenantId, async (tx) => {
     // 1. Buscar el producto actual (null si no existe o es de otro negocio).
     const actual = await tx.producto.findUnique({ where: { id } });
@@ -173,6 +190,7 @@ export function actualizarProducto(sesion, id, { gruposOpciones, ...datos }) {
     // 2. Validar solo lo que cambia.
     if (datos.categoriaId) await validarCategoria(tx, datos.categoriaId);
     if (datos.tipoImpuesto) await validarImpuesto(tx, sesion.tenantId, datos.tipoImpuesto);
+    await validarCodigosLibres(tx, { codigos, plu: datos.plu, productoId: id });
 
     // 3. Los grupos de opciones, si llegan, reemplazan a los anteriores.
     if (gruposOpciones) {
@@ -186,13 +204,17 @@ export function actualizarProducto(sesion, id, { gruposOpciones, ...datos }) {
       });
     }
 
+    // 4. Los códigos de barras, si llegan, también reemplazan a los anteriores.
+    if (codigos)
+      await reemplazarCodigos(tx, { tenantId: sesion.tenantId, productoId: id, codigos });
+
     const actualizado = await tx.producto.update({
       where: { id },
       data: datos,
-      include: CON_GRUPOS,
+      include: INCLUIR_EN_PRODUCTO,
     });
 
-    // 4. Auditar el cambio de precio con el valor anterior y el nuevo.
+    // 5. Auditar el cambio de precio con el valor anterior y el nuevo.
     if (datos.precio !== undefined && !actual.precio.equals(aDecimal(datos.precio))) {
       await registrarAuditoria(tx, sesion, {
         accion: ACCIONES.CAMBIAR_PRECIO,
@@ -206,22 +228,8 @@ export function actualizarProducto(sesion, id, { gruposOpciones, ...datos }) {
       });
     }
 
-    return presentarProducto(actualizado);
+    return presentarProducto(actualizado, sesion.rol);
   });
-}
-
-/** Los grupos de opciones de un producto, en orden (solo sus ids). */
-const CON_GRUPOS = /** @type {const} */ ({
-  grupos: { orderBy: { orden: 'asc' }, select: { grupoId: true } },
-});
-
-/**
- * Producto para el cliente del API: `gruposOpciones` son los ids de sus grupos, en orden.
- * @template {{ grupos: { grupoId: string }[] }} T
- * @param {T} producto
- */
-function presentarProducto({ grupos, ...producto }) {
-  return { ...producto, gruposOpciones: grupos.map((grupo) => grupo.grupoId) };
 }
 
 /**

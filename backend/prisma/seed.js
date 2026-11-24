@@ -246,6 +246,15 @@ async function crearMenu(tx, tenantId, menu, tipoImpuesto) {
           tipoImpuesto,
           controlaStock: producto.controlaStock ?? false,
           stock: producto.stock ?? '0',
+          // Datos de supermercado: en los restaurantes quedan vacíos.
+          plu: producto.plu,
+          unidad: producto.unidad,
+          marca: producto.marca,
+          costo: producto.costo,
+          stockMinimo: producto.stockMinimo,
+          codigos: {
+            create: (producto.codigos ?? []).map((codigo) => ({ tenantId, codigo })),
+          },
         },
       });
 

@@ -14,6 +14,12 @@
  * @property {string} precio Pesos colombianos, con impuesto incluido.
  * @property {boolean} [controlaStock] Si el producto descuenta inventario al venderse.
  * @property {string} [stock] Unidades iniciales si controla inventario.
+ * @property {string[]} [codigos] Supermercado: códigos de barras.
+ * @property {string} [plu] Supermercado: código de la balanza.
+ * @property {'unidad' | 'kilogramo' | 'gramo' | 'libra' | 'litro'} [unidad] Cómo se vende.
+ * @property {string} [marca] Supermercado: marca del fabricante.
+ * @property {string} [costo] Supermercado: lo que le cuesta al negocio.
+ * @property {string} [stockMinimo] Supermercado: existencias mínimas.
  */
 
 /**

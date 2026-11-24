@@ -1,7 +1,11 @@
 // @ts-check
 // Controladores del menú: leen la entrada validada, llaman al servicio y responden.
 import { obtenerSesion } from '../../middlewares/auth.js';
+import * as busqueda from './busquedaDeProductos.js';
+import * as importacion from './importacionDeProductos.js';
+import { TIPO_EXCEL } from './excelDeProductos.js';
 import * as servicio from './menu.service.js';
+import * as precios from './preciosEnBloque.js';
 
 /**
  * GET /categorias
@@ -78,4 +82,49 @@ export async function crearProducto(_req, res) {
 export async function actualizarProducto(_req, res) {
   const { params, body } = res.locals.entrada;
   res.json(await servicio.actualizarProducto(obtenerSesion(res), params.id, body));
+}
+
+// ───────────────────────────── Catálogo grande (SuperZenda) ─────────────────────────────
+
+/**
+ * GET /productos/buscar
+ * @type {import('express').RequestHandler}
+ */
+export async function buscarProductos(_req, res) {
+  res.json(await busqueda.buscarProductos(obtenerSesion(res), res.locals.entrada.query));
+}
+
+/**
+ * GET /productos/codigo/:codigo
+ * @type {import('express').RequestHandler}
+ */
+export async function buscarPorCodigo(_req, res) {
+  res.json(await busqueda.buscarPorCodigo(obtenerSesion(res), res.locals.entrada.params.codigo));
+}
+
+/**
+ * POST /productos/precios-en-bloque
+ * @type {import('express').RequestHandler}
+ */
+export async function cambiarPreciosEnBloque(_req, res) {
+  res.json(await precios.cambiarPreciosEnBloque(obtenerSesion(res), res.locals.entrada.body));
+}
+
+/**
+ * POST /productos/importar?modo=revisar|aplicar. El cuerpo es el archivo .xlsx.
+ * @type {import('express').RequestHandler}
+ */
+export async function importarProductos(_req, res) {
+  const { body, query } = res.locals.entrada;
+  res.json(await importacion.importarProductos(obtenerSesion(res), body, query.modo));
+}
+
+/**
+ * GET /productos/exportar → archivo .xlsx
+ * @type {import('express').RequestHandler}
+ */
+export async function exportarProductos(_req, res) {
+  const archivo = await importacion.exportarProductos(obtenerSesion(res));
+  const hoy = new Date().toISOString().slice(0, 10);
+  res.type(TIPO_EXCEL).attachment(`productos-${hoy}.xlsx`).send(archivo);
 }

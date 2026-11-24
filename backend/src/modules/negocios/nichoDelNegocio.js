@@ -2,7 +2,7 @@
 // De qué tipo es un negocio (restaurante o supermercado, ver config/nichos.js), cómo se exige
 // un tipo antes de usar algo que solo existe en él, y que sus planes y módulos sean de su tipo.
 import { MODULOS_OPCIONALES, modulosDeOtroNicho } from '../../config/modulos.js';
-import { NICHOS } from '../../config/nichos.js';
+import { NICHOS, regimenDelNicho } from '../../config/nichos.js';
 import { AppError } from '../../lib/errors.js';
 
 /** @typedef {import('../../config/nichos.js').TipoNegocio} TipoNegocio */
@@ -64,6 +64,22 @@ export function exigirPlanDelNicho(plan, tipoDelNegocio) {
     'PLAN_DE_OTRO_TIPO',
     `El plan ${plan.nombre} es de ${NICHOS[plan.tipoNegocio].marca} y este negocio usa ` +
       NICHOS[tipoDelNegocio].marca,
+  );
+}
+
+/**
+ * Exige que el régimen de impuestos se pueda usar en el tipo de negocio: un supermercado no
+ * cobra el impuesto al consumo de los restaurantes.
+ * @param {import('../../config/nichos.js').RegimenImpuesto} regimen
+ * @param {TipoNegocio} tipo
+ * @throws {AppError} 422 REGIMEN_DE_OTRO_TIPO.
+ */
+export function exigirRegimenDelNicho(regimen, tipo) {
+  if (regimenDelNicho(regimen, tipo)) return;
+  throw new AppError(
+    422,
+    'REGIMEN_DE_OTRO_TIPO',
+    `El impuesto al consumo (INC) es de los restaurantes: no se usa en ${NICHOS[tipo].marca}`,
   );
 }
 

@@ -22,6 +22,10 @@ import { registrarEnHistorial } from './historialZenda.js';
  */
 export const ACCIONES = Object.freeze({
   CAMBIAR_PRECIO: 'cambiar_precio',
+  // Muchos precios a la vez (SuperZenda): el detalle trae cada precio anterior y el nuevo.
+  CAMBIAR_PRECIOS_EN_BLOQUE: 'cambiar_precios_en_bloque',
+  // Productos creados o actualizados desde un Excel.
+  IMPORTAR_PRODUCTOS: 'importar_productos',
   ANULAR_VENTA: 'anular_venta',
   CERRAR_CAJA: 'cerrar_caja',
   AJUSTAR_INVENTARIO: 'ajustar_inventario',

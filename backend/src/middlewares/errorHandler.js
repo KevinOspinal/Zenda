@@ -49,7 +49,20 @@ export function errorHandler(err, _req, res, _next) {
     return;
   }
 
-  // 4. Cualquier otro error: se registra completo, pero al cliente no se le muestran detalles.
+  // 4. Un cuerpo más grande de lo permitido (por ejemplo, un Excel de más de 5 MB).
+  if (err?.type === 'entity.too.large') {
+    responderError(
+      res,
+      new AppError(
+        413,
+        'CONTENIDO_MUY_GRANDE',
+        'El archivo o los datos superan el tamaño permitido',
+      ),
+    );
+    return;
+  }
+
+  // 5. Cualquier otro error: se registra completo, pero al cliente no se le muestran detalles.
   logger.error({ err }, 'Error no controlado');
   responderError(res, new AppError(500, 'INTERNAL_ERROR', 'Error interno del servidor'));
 }

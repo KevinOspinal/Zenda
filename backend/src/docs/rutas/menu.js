@@ -4,10 +4,15 @@ import { esquemaParamsId } from '../../lib/esquemas.js';
 import {
   esquemaActualizarCategoria,
   esquemaActualizarProducto,
+  esquemaBusquedaProductos,
   esquemaCrearCategoria,
   esquemaCrearProducto,
   esquemaFiltrosProductos,
+  esquemaModoImportacion,
+  esquemaParamsCodigo,
+  esquemaPreciosEnBloque,
 } from '../../modules/menu/menu.schemas.js';
+import { TIPO_EXCEL } from '../../modules/menu/excelDeProductos.js';
 import { TODOS, cuerpo, operacion, parametros, respuesta } from '../ayudantes.js';
 import { ID, PRODUCTO_HAMBURGUESA } from '../ejemplos.js';
 
@@ -33,6 +38,43 @@ const DESCRIPCIONES_PRODUCTO = {
   activo: '`false` lo oculta del menú sin borrarlo. Así las ventas pasadas no se afectan.',
   gruposOpciones:
     'Ids de los grupos de opciones que se eligen al pedirlo (término, adiciones...), en el orden en que se muestran. Se envía la lista completa: reemplaza la anterior. Ver `/grupos-opciones`.',
+  codigos:
+    'SuperZenda. Códigos de barras con los que se escanea (hasta 10). Un código no puede ser de dos productos del negocio (409 `CODIGO_EN_USO`). Se envía la lista completa: reemplaza la anterior.',
+  plu: 'SuperZenda. Código de la balanza (1 a 6 dígitos) para los productos que se pesan. Se guarda sin ceros a la izquierda. Único en el negocio (409 `PLU_EN_USO`).',
+  unidad:
+    'Cómo se vende: `unidad`, o a granel por `kilogramo`, `gramo`, `libra` o `litro` (el precio es el de una unidad de medida).',
+  marca: 'Marca del fabricante. Ayuda a buscar.',
+  costo:
+    'Lo que le cuesta al negocio una unidad, para el margen. **Solo lo ven** el administrador de Zenda, el dueño y el administrador; a los demás roles no se les envía.',
+  stockMinimo:
+    'Existencias mínimas: por debajo, el producto sale en `GET /productos/buscar?porAgotarse=true`.',
+};
+
+/** Un producto de SuperZenda, como lo ve el dueño (con su costo). */
+const PRODUCTO_ARROZ = {
+  id: ID.hamburguesa,
+  tenantId: ID.negocio,
+  categoriaId: ID.categoria,
+  nombre: 'Arroz blanco 1 kg',
+  descripcion: null,
+  precio: '5600',
+  tipoImpuesto: 'exento',
+  controlaStock: true,
+  stock: '80',
+  activo: true,
+  plu: null,
+  unidad: 'unidad',
+  marca: 'Diana',
+  costo: '4300',
+  stockMinimo: '20',
+  gruposOpciones: [],
+  codigos: ['7700000000017'],
+};
+
+/** Cuerpo de un archivo de Excel. */
+const ARCHIVO_EXCEL = {
+  required: true,
+  content: { [TIPO_EXCEL]: { schema: { type: 'string', format: 'binary' } } },
 };
 
 export const documentacionMenu = {
@@ -185,6 +227,169 @@ Agrega un producto al menú.
           nombre: 'IND Rustik Artesanal',
           descripcion: 'Queso apanado, tocineta',
           precio: '22000',
+        }),
+      },
+      errores: ['400', '404', '422'],
+    }),
+  },
+
+  '/productos/buscar': {
+    get: operacion({
+      etiqueta: 'Menú',
+      resumen: 'Buscar productos por páginas',
+      roles: TODOS,
+      descripcion: `
+Para catálogos grandes (SuperZenda): busca por **palabras del nombre o la marca** (sin
+importar tildes ni mayúsculas: "frijol" encuentra "Fríjol"), por **código de barras** exacto o
+por **PLU**. Devuelve una página, ordenada por nombre, y cuántos hay en total.`,
+      parametros: parametros('query', esquemaBusquedaProductos, {
+        texto: { descripcion: 'Palabras, un código de barras o un PLU.', ejemplo: 'arroz 1 kg' },
+        categoriaId: { descripcion: 'Solo los de esta categoría.', ejemplo: ID.categoria },
+        activo: { descripcion: '`true` solo activos; `false` solo inactivos.' },
+        porAgotarse: {
+          descripcion: '`true`: los que controlan inventario y están en su mínimo o por debajo.',
+        },
+        pagina: { descripcion: 'Desde 1.', ejemplo: 1 },
+        porPagina: { descripcion: 'De 1 a 100 (50 por defecto).', ejemplo: 50 },
+      }),
+      respuestas: {
+        200: respuesta('Una página de productos.', {
+          productos: [PRODUCTO_ARROZ],
+          total: 1,
+          pagina: 1,
+          porPagina: 50,
+          paginas: 1,
+        }),
+      },
+      errores: ['400'],
+    }),
+  },
+
+  '/productos/codigo/{codigo}': {
+    get: operacion({
+      etiqueta: 'Menú',
+      resumen: 'Buscar un producto por su código de barras o su PLU',
+      roles: TODOS,
+      descripcion: `
+Lo que usa la caja al escanear. Busca primero el código de barras exacto y, si no hay, un
+producto con ese PLU (de 1 a 6 dígitos, sin importar los ceros a la izquierda). Si ninguno lo
+tiene, responde 404 \`PRODUCTO_NO_ENCONTRADO\`.`,
+      parametros: parametros('path', esquemaParamsCodigo, {
+        codigo: { descripcion: 'Código de barras o PLU.', ejemplo: '7700000000017' },
+      }),
+      respuestas: { 200: respuesta('El producto.', PRODUCTO_ARROZ) },
+      errores: ['400', '404'],
+    }),
+  },
+
+  '/productos/exportar': {
+    get: operacion({
+      etiqueta: 'Menú',
+      resumen: 'Descargar el catálogo en Excel',
+      roles: [...EDITAN_MENU],
+      descripcion: `
+Todos los productos (también los inactivos) en un archivo \`.xlsx\` con las columnas
+Códigos de barras, PLU, Nombre, Categoría, Marca, Unidad, Costo, Precio, Controla inventario,
+Existencias, Mínimo y Activo. Se puede editar y volver a subir con \`POST /productos/importar\`.`,
+      respuestas: {
+        200: {
+          description: 'El archivo de Excel.',
+          content: { [TIPO_EXCEL]: { schema: { type: 'string', format: 'binary' } } },
+        },
+      },
+    }),
+  },
+
+  '/productos/importar': {
+    post: operacion({
+      etiqueta: 'Menú',
+      resumen: 'Importar productos desde Excel',
+      roles: [...EDITAN_MENU],
+      descripcion: `
+El cuerpo es el archivo \`.xlsx\` tal cual (máximo 5 MB y 10.000 productos). Se hace en dos
+pasos con el mismo archivo:
+
+1. \`?modo=revisar\`: dice cuántos productos se crean, cuántos se actualizan y qué filas tienen
+   errores, **sin guardar nada**.
+2. \`?modo=aplicar\`: guarda. Las filas con errores se saltan.
+
+**Cómo se lee**
+- Los títulos van en la primera fila. Se aceptan los de \`GET /productos/exportar\` y otros
+  comunes ("Código", "Precio de venta", "Stock"...). Basta con "Nombre" o "Códigos de barras".
+- Un producto que ya existe se reconoce por su código de barras, su PLU o su nombre exacto.
+  Una celda vacía deja el dato como estaba; los códigos del archivo se **agregan**.
+- Uno nuevo necesita nombre, categoría y precio. Las categorías que no existen se crean.
+- Las **existencias** solo se cargan en los productos nuevos (como una compra). En los que ya
+  existen se cambian desde Inventario.
+- Los precios aceptan "5600", "5.600" o "$ 5.600".
+
+Queda un registro en la auditoría con cada precio que cambió.`,
+      parametros: parametros('query', esquemaModoImportacion, {
+        modo: { descripcion: '`revisar` (por defecto) o `aplicar`.', ejemplo: 'revisar' },
+      }),
+      cuerpo: ARCHIVO_EXCEL,
+      respuestas: {
+        200: respuesta('Lo que se hizo (o se haría) con cada fila.', {
+          modo: 'revisar',
+          filas: 3,
+          nuevos: 1,
+          actualizados: 1,
+          sinCambios: 0,
+          conErrores: 1,
+          categoriasNuevas: ['Fruver'],
+          existenciasIgnoradas: 0,
+          columnasIgnoradas: [],
+          errores: [{ fila: 4, mensaje: 'Precio: debe ser mayor que cero' }],
+          cambios: [
+            { fila: 2, nombre: 'Banano', accion: 'nuevo', campos: [] },
+            { fila: 3, nombre: 'Arroz blanco 1 kg', accion: 'actualizado', campos: ['precio'] },
+          ],
+        }),
+      },
+      errores: ['400', '413', '422'],
+    }),
+  },
+
+  '/productos/precios-en-bloque': {
+    post: operacion({
+      etiqueta: 'Menú',
+      resumen: 'Cambiar precios en bloque',
+      roles: [...EDITAN_MENU],
+      descripcion: `
+Sube o baja el precio de muchos productos a la vez: los de una categoría (\`categoriaId\`),
+los elegidos (\`productoIds\`) o todos (sin ninguno de los dos).
+
+- \`forma: "porcentaje"\`: \`cambio: 10\` sube 10 %; \`-5\` baja 5 % (de -90 a 500).
+- \`forma: "valor"\`: pesos que se suman (\`500\`) o se restan (\`-200\`).
+- \`redondeo\`: el precio nuevo se redondea al múltiplo más cercano de 1, 50, 100, 500 o 1.000.
+- Con \`aplicar: false\` (por defecto) solo muestra cómo quedarían. Con \`true\`, guarda y deja en
+  la auditoría cada precio anterior y el nuevo.
+
+Si algún precio quedaría en $0 o menos, no cambia ninguno (422 \`PRECIO_INVALIDO\`).`,
+      cuerpo: cuerpo(esquemaPreciosEnBloque, {
+        ejemplo: { categoriaId: ID.categoria, forma: 'porcentaje', cambio: 5, redondeo: 100 },
+        descripciones: {
+          categoriaId: 'Solo los productos de esta categoría.',
+          productoIds: 'Solo estos productos (hasta 5.000).',
+          forma: '`porcentaje` o `valor` en pesos.',
+          cambio: 'Cuánto sube (positivo) o baja (negativo).',
+          redondeo: 'Múltiplo de pesos al que se redondea el precio nuevo.',
+          aplicar: '`false`: solo revisar. `true`: guardar.',
+        },
+      }),
+      respuestas: {
+        200: respuesta('Los precios que cambian (hasta 500 en la respuesta).', {
+          aplicado: false,
+          revisados: 12,
+          cambiados: 1,
+          cambios: [
+            {
+              id: ID.hamburguesa,
+              nombre: 'Arroz blanco 1 kg',
+              precioAnterior: '5600.00',
+              precioNuevo: '5900.00',
+            },
+          ],
         }),
       },
       errores: ['400', '404', '422'],

@@ -11,6 +11,7 @@ import { AppError } from '../../lib/errors.js';
 import { aDecimal } from '../../lib/dinero.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { crearSesion } from '../auth/auth.service.js';
+import { exigirRegimenDelNicho } from './nichoDelNegocio.js';
 import { CAMPOS_SUSCRIPCION, presentarConSuscripcion } from './suscripcion.js';
 
 /** @typedef {import('../../lib/tokens.js').DatosSesion} DatosSesion */
@@ -165,7 +166,8 @@ export function actualizarNegocioActual(sesion, datos) {
       },
     });
 
-    // 2. En un supermercado no hay propina: la sugerida se queda en 0.
+    // 2. En un supermercado no hay propina (la sugerida se queda en 0) ni impuesto al consumo.
+    if (datos.regimenImpuesto) exigirRegimenDelNicho(datos.regimenImpuesto, anterior.tipoNegocio);
     if (
       anterior.tipoNegocio === 'supermercado' &&
       aDecimal(datos.propinaSugerida ?? 0).greaterThan(0)

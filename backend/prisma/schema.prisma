@@ -76,6 +76,19 @@ enum TipoImpuesto {
   @@map("tipo_impuesto")
 }
 
+/// Cómo se vende un producto: por unidad o a granel (por peso o por volumen). En los de granel
+/// la cantidad vendida puede llevar decimales (1,250 kg) y el precio es el de una unidad de
+/// medida (un kilo, una libra, un litro).
+enum UnidadVenta {
+  unidad
+  kilogramo
+  gramo
+  libra
+  litro
+
+  @@map("unidad_venta")
+}
+
 enum TipoMovimientoInventario {
   venta
   compra
@@ -335,6 +348,7 @@ model Tenant {
   mesas                 Mesa[]
   categorias            Categoria[]
   productos             Producto[]
+  codigosBarras         CodigoBarras[]
   movimientosInventario MovimientoInventario[]
   clientes              Cliente[]
   turnosCaja            TurnoCaja[]
@@ -452,6 +466,17 @@ model Producto {
   controlaStock Boolean      @default(false) @map("controla_stock")
   stock         Decimal      @default(0) @db.Decimal(12, 3)
   activo        Boolean      @default(true)
+  // ── Datos de supermercado (SuperZenda). En un restaurante quedan vacíos. ──
+  // Código corto con el que la balanza identifica el producto en sus etiquetas (fruver,
+  // carnes). Solo dígitos y sin ceros a la izquierda. Único en el negocio.
+  plu           String?      @db.VarChar(6)
+  unidad        UnidadVenta  @default(unidad)
+  // Marca del fabricante, por ejemplo "Diana". Ayuda a buscar.
+  marca         String?      @db.VarChar(60)
+  // Lo que le cuesta al negocio una unidad, para saber el margen. No se muestra al cliente.
+  costo         Decimal?     @db.Decimal(14, 2)
+  // Cuando las existencias bajan de aquí, el producto sale como "por agotarse".
+  stockMinimo   Decimal?     @map("stock_minimo") @db.Decimal(12, 3)
 
   tenant      Tenant                  @relation(fields: [tenantId], references: [id])
   categoria   Categoria               @relation(fields: [categoriaId], references: [id])
@@ -459,9 +484,28 @@ model Producto {
   itemsPedido ItemPedido[]
   // Grupos de opciones que se eligen al pedirlo (término, adiciones...).
   grupos      ProductoGrupoOpciones[]
+  // Códigos de barras con los que se escanea (puede tener varios: presentaciones, proveedores).
+  codigos     CodigoBarras[]
 
+  @@unique([tenantId, plu])
   @@index([tenantId, categoriaId])
   @@map("productos")
+}
+
+/// Código de barras de un producto (EAN-13, EAN-8, UPC o uno interno del negocio). Un mismo
+/// código no puede ser de dos productos del negocio: al escanearlo, la caja sabe cuál es.
+model CodigoBarras {
+  id         String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String @map("tenant_id") @db.Uuid
+  productoId String @map("producto_id") @db.Uuid
+  codigo     String @db.VarChar(32)
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  producto Producto @relation(fields: [productoId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, codigo])
+  @@index([tenantId, productoId])
+  @@map("codigos_barras")
 }
 
 /// Entradas y salidas de inventario. El stock del producto es la suma de estos movimientos.

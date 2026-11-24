@@ -12,11 +12,11 @@ import { Prisma } from '@prisma/client';
 import { ACCIONES, registrarAuditoria } from '../../lib/auditoria.js';
 import { hashearContrasena } from '../../lib/contrasenas.js';
 import { prisma } from '../../lib/db.js';
-import { NICHOS, PLAN_INICIAL } from '../../config/nichos.js';
+import { NICHOS, PLAN_INICIAL, REGIMEN_INICIAL } from '../../config/nichos.js';
 import { AppError } from '../../lib/errors.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { presentarNegocio } from '../negocios/negocios.service.js';
-import { exigirPlanDelNicho } from '../negocios/nichoDelNegocio.js';
+import { exigirPlanDelNicho, exigirRegimenDelNicho } from '../negocios/nichoDelNegocio.js';
 import { CAMPOS_SUSCRIPCION } from '../negocios/suscripcion.js';
 import { ajustarSuscripcion, registrarPagoSuscripcion } from '../negocios/suscripcion.service.js';
 import { ROLES_CON_LIMITE } from '../usuarios/limiteDeUsuarios.js';
@@ -146,13 +146,13 @@ export async function fichaDelNegocio(tenantId) {
  * @param {string} cuentaZendaId Quién lo crea.
  * @param {{
  *   negocio: { nombre: string, nit: string, ciudad?: string,
- *     regimenImpuesto: 'responsable_inc' | 'franquicia_iva' | 'no_responsable' },
+ *     regimenImpuesto?: 'responsable_inc' | 'franquicia_iva' | 'no_responsable' },
  *   tipoNegocio: TipoNegocio,
  *   dueno: { nombre: string, email: string, contrasena: string },
  *   plan?: string,
  * }} datos
- * @throws {AppError} 422 si el plan no existe, está archivado o es de otro tipo de negocio; 409
- *   si el NIT ya está registrado.
+ * @throws {AppError} 422 si el plan no existe, está archivado o es de otro tipo de negocio, o si
+ *   el régimen de impuestos no se usa en ese tipo; 409 si el NIT ya está registrado.
  */
 export async function crearNegocio(cuentaZendaId, { negocio, tipoNegocio, dueno, plan }) {
   // 1. El plan tiene que existir, ofrecerse y ser del tipo del negocio.
@@ -166,12 +166,16 @@ export async function crearNegocio(cuentaZendaId, { negocio, tipoNegocio, dueno,
   }
   exigirPlanDelNicho(delCatalogo, tipoNegocio);
 
-  // 2. El hash va fuera de la transacción (argon2 es lento a propósito) y el id se genera aquí
+  // 2. El régimen de impuestos también debe existir en su tipo (un supermercado no cobra INC).
+  const regimenImpuesto = negocio.regimenImpuesto ?? REGIMEN_INICIAL[tipoNegocio];
+  exigirRegimenDelNicho(regimenImpuesto, tipoNegocio);
+
+  // 3. El hash va fuera de la transacción (argon2 es lento a propósito) y el id se genera aquí
   //    porque hay que fijar el negocio activo antes de crearlo (RLS).
   const passwordHash = await hashearContrasena(dueno.contrasena);
   const tenantId = randomUUID();
 
-  // 3. El negocio, su dueño y el registro en su auditoría (y en el historial de la consola),
+  // 4. El negocio, su dueño y el registro en su auditoría (y en el historial de la consola),
   //    todo o nada.
   try {
     await conNegocio(tenantId, async (tx) => {
@@ -179,6 +183,7 @@ export async function crearNegocio(cuentaZendaId, { negocio, tipoNegocio, dueno,
         data: {
           id: tenantId,
           ...negocio,
+          regimenImpuesto,
           tipoNegocio,
           plan: clavePlan,
           // En un supermercado no hay propina.

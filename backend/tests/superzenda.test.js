@@ -242,6 +242,44 @@ describe('planes y módulos de su tipo en la consola', () => {
     });
     const guardado = await prisma.tenant.findUniqueOrThrow({ where: { nit: '615000009' } });
     expect(guardado.propinaSugerida.toFixed(0)).toBe('0');
+    // Sin régimen, empieza como no responsable (un supermercado no cobra impoconsumo).
+    expect(guardado.regimenImpuesto).toBe('no_responsable');
+  });
+
+  it('un supermercado no puede tener el régimen de impoconsumo (INC)', async () => {
+    const res = await consola('post', '/plataforma/negocios', {
+      ...nuevo,
+      negocio: { ...nuevo.negocio, nit: '615000011', regimenImpuesto: 'responsable_inc' },
+    });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('REGIMEN_DE_OTRO_TIPO');
+    expect(await prisma.tenant.findUnique({ where: { nit: '615000011' } })).toBeNull();
+
+    // Tampoco se le cambia después desde la configuración; a IVA sí.
+    const aInc = await llamar(
+      'patch',
+      '/negocios/actual',
+      supermercado.encabezados.administrador_zenda,
+      {
+        regimenImpuesto: 'responsable_inc',
+      },
+    );
+    expect(aInc.status).toBe(422);
+    expect(aInc.body.error.message).toBe(
+      'El impuesto al consumo (INC) es de los restaurantes: no se usa en SuperZenda',
+    );
+    const aIva = await llamar(
+      'patch',
+      '/negocios/actual',
+      supermercado.encabezados.administrador_zenda,
+      {
+        regimenImpuesto: 'franquicia_iva',
+      },
+    );
+    expect(aIva.status).toBe(200);
+    await llamar('patch', '/negocios/actual', supermercado.encabezados.administrador_zenda, {
+      regimenImpuesto: 'no_responsable',
+    });
   });
 
   it('no se crea un supermercado con un plan de restaurante', async () => {

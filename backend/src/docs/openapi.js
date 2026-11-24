@@ -268,6 +268,9 @@ const ERRORES = {
       'Un negocio con régimen "responsable_inc" no puede cobrar "iva"',
     ],
   }),
+  Error413: error('El archivo o los datos superan el tamaño permitido.', {
+    muyGrande: ['CONTENIDO_MUY_GRANDE', 'El archivo o los datos superan el tamaño permitido'],
+  }),
   Error429: error(
     'Demasiadas peticiones desde tu IP. El encabezado Retry-After indica cuántos segundos esperar.',
     {

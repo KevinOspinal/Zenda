@@ -1,7 +1,7 @@
 // @ts-check
 // Rutas del menú. Todos los roles pueden consultarlo; solo lo editan el administrador de Zenda,
 // el dueño y el administrador.
-import { Router } from 'express';
+import express, { Router } from 'express';
 import { esquemaParamsId } from '../../lib/esquemas.js';
 import { autenticar, permitirRoles } from '../../middlewares/auth.js';
 import { validar } from '../../middlewares/validar.js';
@@ -9,10 +9,18 @@ import * as controlador from './menu.controller.js';
 import {
   esquemaActualizarCategoria,
   esquemaActualizarProducto,
+  esquemaArchivoExcel,
+  esquemaBusquedaProductos,
   esquemaCrearCategoria,
   esquemaCrearProducto,
   esquemaFiltrosProductos,
+  esquemaModoImportacion,
+  esquemaParamsCodigo,
+  esquemaPreciosEnBloque,
 } from './menu.schemas.js';
+
+/** Tamaño máximo del Excel de productos que se sube. */
+const TAMANO_MAXIMO_EXCEL = '5mb';
 
 /** Roles que pueden cambiar el menú y los precios. */
 const editanMenu = permitirRoles('administrador_zenda', 'dueno', 'administrador');
@@ -49,6 +57,34 @@ rutasCategorias.delete(
 export const rutasProductos = Router();
 rutasProductos.use(autenticar);
 rutasProductos.get('/', validar({ query: esquemaFiltrosProductos }), controlador.listarProductos);
+// Catálogo grande (SuperZenda): búsqueda por páginas, escaneo, Excel y precios en bloque. Van
+// antes de /:id para que "buscar" o "exportar" no se tomen como un id.
+rutasProductos.get(
+  '/buscar',
+  validar({ query: esquemaBusquedaProductos }),
+  controlador.buscarProductos,
+);
+rutasProductos.get(
+  '/codigo/:codigo',
+  validar({ params: esquemaParamsCodigo }),
+  controlador.buscarPorCodigo,
+);
+// El costo va en el Excel: solo lo descargan quienes editan el menú.
+rutasProductos.get('/exportar', editanMenu, controlador.exportarProductos);
+rutasProductos.post(
+  '/importar',
+  editanMenu,
+  // El archivo llega tal cual (no en JSON). Más de 5 MB responde 413.
+  express.raw({ type: () => true, limit: TAMANO_MAXIMO_EXCEL }),
+  validar({ query: esquemaModoImportacion, body: esquemaArchivoExcel }),
+  controlador.importarProductos,
+);
+rutasProductos.post(
+  '/precios-en-bloque',
+  editanMenu,
+  validar({ body: esquemaPreciosEnBloque }),
+  controlador.cambiarPreciosEnBloque,
+);
 rutasProductos.get('/:id', validar({ params: esquemaParamsId }), controlador.obtenerProducto);
 rutasProductos.post(
   '/',

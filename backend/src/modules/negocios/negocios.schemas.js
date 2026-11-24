@@ -12,7 +12,7 @@ import {
 } from '../../lib/esquemas.js';
 
 /** Régimen de impuestos del negocio (ver src/config/impuestos.js). */
-const esquemaRegimen = z.enum(['responsable_inc', 'franquicia_iva', 'no_responsable']);
+export const esquemaRegimen = z.enum(['responsable_inc', 'franquicia_iva', 'no_responsable']);
 import { PROPINA_MAXIMA_SUGERIDA } from '../pedidos/propina.js';
 
 /**

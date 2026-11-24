@@ -62,3 +62,32 @@ export function rolDelNicho(rol, tipo) {
   const soloEn = ROLES_DE_UN_NICHO[rol];
   return !soloEn || soloEn === tipo;
 }
+
+/** @typedef {import('./impuestos.js').RegimenImpuesto} RegimenImpuesto */
+
+/**
+ * El régimen de impuestos con el que empieza un negocio nuevo de cada tipo si no se indica
+ * otro (ver config/impuestos.js). Se cambia después desde la configuración del negocio.
+ * @type {Readonly<Record<TipoNegocio, RegimenImpuesto>>}
+ */
+export const REGIMEN_INICIAL = Object.freeze({
+  restaurante: 'responsable_inc',
+  supermercado: 'no_responsable',
+});
+
+/**
+ * Regímenes que existen solo en un tipo de negocio. El impuesto al consumo (INC) es del
+ * servicio de restaurante: SuperZenda no lo maneja.
+ * @type {Readonly<Partial<Record<RegimenImpuesto, TipoNegocio>>>}
+ */
+const REGIMENES_DE_UN_NICHO = Object.freeze({ responsable_inc: 'restaurante' });
+
+/**
+ * Indica si un régimen de impuestos se puede usar en un tipo de negocio.
+ * @param {RegimenImpuesto} regimen
+ * @param {TipoNegocio} tipo
+ */
+export function regimenDelNicho(regimen, tipo) {
+  const soloEn = REGIMENES_DE_UN_NICHO[regimen];
+  return !soloEn || soloEn === tipo;
+}

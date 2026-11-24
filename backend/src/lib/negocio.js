@@ -18,13 +18,15 @@ const esquemaTenantId = z.uuid();
  * @template T
  * @param {string} tenantId UUID del negocio activo.
  * @param {(tx: TransaccionPrisma) => Promise<T>} trabajo Consultas a ejecutar con `tx`.
+ * @param {{ timeout?: number }} [opciones] timeout: milisegundos que puede durar la transacción
+ *   (5 s por defecto). Solo los trabajos grandes, como importar un catálogo, piden más.
  * @returns {Promise<T>} Lo que devuelva `trabajo`.
  * @throws {Error} Si `tenantId` no es un UUID válido.
  *
  * @example
  * const mesas = await conNegocio(req.tenantId, (tx) => tx.mesa.findMany());
  */
-export async function conNegocio(tenantId, trabajo) {
+export async function conNegocio(tenantId, trabajo, opciones = {}) {
   // 1. Validar el UUID antes de tocar la base: un valor inválido nunca debe llegar a RLS.
   const id = esquemaTenantId.parse(tenantId);
 
@@ -34,5 +36,5 @@ export async function conNegocio(tenantId, trabajo) {
 
     // 3. Ejecutar las consultas; PostgreSQL filtra todo por el negocio activo.
     return trabajo(tx);
-  });
+  }, opciones);
 }
