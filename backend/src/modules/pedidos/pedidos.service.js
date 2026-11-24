@@ -137,6 +137,8 @@ const DETALLE_PEDIDO = /** @type {const} */ ({
     orderBy: [{ creadoEn: 'asc' }, { id: 'asc' }],
     include: {
       producto: { select: { nombre: true } },
+      // La promoción que le hizo el descuento (SuperZenda), si tuvo.
+      promocion: { select: { nombre: true } },
       // Las opciones elegidas (término, adiciones...), como se vendieron.
       opciones: {
         orderBy: { orden: 'asc' },
