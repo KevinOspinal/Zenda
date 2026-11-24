@@ -10,13 +10,20 @@
 import { Decimal, aDecimal, redondearMonto, sumar } from '../../lib/dinero.js';
 import { ZONA_HORARIA, rangoDeDias } from '../../lib/fechas.js';
 import { conNegocio } from '../../lib/negocio.js';
+import { tipoDelNegocio } from '../negocios/nichoDelNegocio.js';
 
 /** @typedef {import('../../lib/tokens.js').DatosSesion} DatosSesion */
 /** @typedef {import('../../lib/dinero.js').ValorNumerico} ValorNumerico */
 /** @typedef {{ desde: string, hasta: string }} Rango */
 
 /** Métodos de pago, en el orden en que se muestran. */
-const METODOS_PAGO = /** @type {const} */ (['efectivo', 'tarjeta', 'transferencia', 'otro']);
+const METODOS_PAGO = /** @type {const} */ ([
+  'efectivo',
+  'tarjeta',
+  'transferencia',
+  'otro',
+  'fiado',
+]);
 
 /** Tipos y orígenes de pedido, en el orden en que se muestran. */
 const TIPOS_PEDIDO = /** @type {const} */ (['mesa', 'mostrador', 'domicilio']);
@@ -248,11 +255,16 @@ export function obtenerVentasPorMetodoPago(sesion, rango) {
       GROUP BY 1`;
 
     const totalGeneral = sumar(filas.map((fila) => fila.total));
+    // El fiado es de SuperZenda: un restaurante no lo ve.
+    const metodos =
+      (await tipoDelNegocio(tx, tenantId)) === 'supermercado'
+        ? METODOS_PAGO
+        : METODOS_PAGO.filter((metodo) => metodo !== 'fiado');
 
     return {
       rango,
       total: totalGeneral.toFixed(2),
-      metodos: METODOS_PAGO.map((metodo) => {
+      metodos: metodos.map((metodo) => {
         const fila = filas.find((f) => f.metodo === metodo);
         const total = fila ? aDecimal(fila.total) : new Decimal(0);
         return {

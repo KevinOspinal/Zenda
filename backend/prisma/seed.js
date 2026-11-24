@@ -155,6 +155,23 @@ const EL_AHORRO = {
     },
   ],
   menu: menuElAhorro,
+  // Vecinos a los que se les fía (S5), con su cupo.
+  clientes: [
+    {
+      tipoDocumento: /** @type {const} */ ('cc'),
+      numeroDocumento: '43555123',
+      nombre: 'Rosa Elena Pérez',
+      telefono: '3104567890',
+      cupoFiado: '300000',
+    },
+    {
+      tipoDocumento: /** @type {const} */ ('cc'),
+      numeroDocumento: '71222333',
+      nombre: 'Don Hernán Restrepo',
+      telefono: '3157778899',
+      cupoFiado: '150000',
+    },
+  ],
 };
 
 /** Clientes ficticios para facturar a nombre de alguien en el demo. */
@@ -247,7 +264,10 @@ async function crearNegocio(datos, passwordHash) {
       });
     }
     await tx.cliente.createMany({
-      data: CLIENTES_DE_PRUEBA.map((cliente) => ({ ...cliente, tenantId })),
+      data: [...CLIENTES_DE_PRUEBA, ...(datos.clientes ?? [])].map((cliente) => ({
+        ...cliente,
+        tenantId,
+      })),
     });
 
     // 4. Menú: categorías en el orden de la carta y sus productos. Un restaurante

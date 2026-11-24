@@ -23,8 +23,14 @@ export const ORIGENES_PEDIDO = /** @type {const} */ (['local', 'whatsapp', 'tele
  */
 export const FORMAS_PAGO_DOMICILIO = /** @type {const} */ (['anticipado', 'contra_entrega']);
 
-/** Con qué se paga una cuenta. */
-const METODOS_PAGO = /** @type {const} */ (['efectivo', 'tarjeta', 'transferencia', 'otro']);
+/** Con qué se paga una cuenta. Fiado solo en SuperZenda, con el cliente (ver fiado.service.js). */
+const METODOS_PAGO = /** @type {const} */ ([
+  'efectivo',
+  'tarjeta',
+  'transferencia',
+  'otro',
+  'fiado',
+]);
 
 /**
  * Sitios de los que se acepta el enlace de ubicación del cliente: Google Maps y Waze. Así un
