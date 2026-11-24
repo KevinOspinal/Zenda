@@ -198,7 +198,7 @@ export async function obtenerPerfil({ usuarioId, tenantId }) {
   const perfil = await conNegocio(tenantId, async (tx) => {
     const usuario = await tx.usuario.findUnique({
       where: { id: usuarioId },
-      select: { id: true, nombre: true, email: true, rol: true, activo: true },
+      select: { id: true, nombre: true, email: true, rol: true, activo: true, pinHash: true },
     });
     const negocio = await tx.tenant.findUnique({
       where: { id: tenantId },
@@ -222,10 +222,11 @@ export async function obtenerPerfil({ usuarioId, tenantId }) {
     throw new AppError(401, 'NO_AUTENTICADO', 'Debe iniciar sesión');
   }
 
-  // Se devuelven solo los datos públicos del usuario.
-  const { id, nombre, email, rol } = perfil.usuario;
+  // Se devuelven solo los datos públicos del usuario. Del PIN de autorización (SuperZenda), solo
+  // si ya lo creó.
+  const { id, nombre, email, rol, pinHash } = perfil.usuario;
   return {
-    usuario: { id, nombre, email, rol },
+    usuario: { id, nombre, email, rol, tienePin: Boolean(pinHash) },
     negocio: presentarConSuscripcion(perfil.negocio),
   };
 }

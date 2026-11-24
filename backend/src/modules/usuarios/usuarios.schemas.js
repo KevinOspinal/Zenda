@@ -11,11 +11,12 @@ import { alMenosUnCampo, esquemaContrasenaNueva, textoObligatorio } from '../../
 const ROLES_ASIGNABLES = /** @type {const} */ ([
   'dueno',
   'administrador',
+  'supervisor',
   'cajero',
   'mesero',
   'cocina',
 ]);
-const MENSAJE_ROL = 'el rol debe ser dueño, administrador, cajero, mesero o cocina';
+const MENSAJE_ROL = 'el rol debe ser dueño, administrador, supervisor, cajero, mesero o cocina';
 
 /** POST /usuarios */
 export const esquemaCrearUsuario = z.object({

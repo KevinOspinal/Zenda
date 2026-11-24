@@ -81,6 +81,8 @@ const NEGOCIO_ACTUAL = {
   llaveBreB: '@laindustria',
   // Contenido del QR que el banco le dio al negocio (no la imagen).
   qrBreB: '00020101021126...6304A1B2',
+  // SuperZenda: dígitos del PLU en las etiquetas de la balanza.
+  balanzaDigitosPlu: 5,
   // Calculado: los no responsables de IVA ni del impuesto al consumo no facturan electrónicamente.
   facturaElectronica: true,
   suscripcion: SUSCRIPCION_AL_DIA,
@@ -233,6 +235,10 @@ transferencia, para que el cliente pague desde la app de su banco. \`null\` los 
   donde entra la plata de las transferencias.
 - Zenda no confirma los pagos: la caja revisa en su banco que la plata llegó.
 
+**Etiquetas de la balanza** (\`balanzaDigitosPlu\`, solo SuperZenda): cuántos dígitos usa el PLU
+en las etiquetas que imprime la balanza (de 4 a 6; por defecto 5). Ver
+\`GET /productos/codigo/{codigo}\`. En un restaurante responde 422 \`BALANZA_NO_APLICA\`.
+
 **Propina sugerida** (\`propinaSugerida\`, Ley 1935 de 2018). Solo se sugiere en los pedidos de
 mesa (es por el servicio a la mesa).
 - Entre **0 y 10 %**. La ley no permite sugerir más del 10 % (si no, 400).
@@ -249,6 +255,7 @@ mesa (es por el servicio a la mesa).
           valorDomicilio: 'Valor del domicilio por defecto, en pesos.',
           llaveBreB: 'Llave Bre-B del negocio. null la borra.',
           qrBreB: 'Contenido del QR de cobro del banco (no la imagen). null lo borra.',
+          balanzaDigitosPlu: 'SuperZenda. Dígitos del PLU en las etiquetas de la balanza (4 a 6).',
         },
       }),
       respuestas: {

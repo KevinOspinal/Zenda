@@ -45,12 +45,13 @@ export const PLAN_INICIAL = Object.freeze({
 
 /**
  * Roles que existen solo en un tipo de negocio. Los que no están aquí son de los dos.
- * Un supermercado no tiene meseros ni pantalla de cocina.
+ * Un supermercado no tiene meseros ni pantalla de cocina; el supervisor es de sus cajas.
  * @type {Readonly<Partial<Record<import('./roles.js').Rol, TipoNegocio>>>}
  */
 const ROLES_DE_UN_NICHO = Object.freeze({
   mesero: 'restaurante',
   cocina: 'restaurante',
+  supervisor: 'supermercado',
 });
 
 /**

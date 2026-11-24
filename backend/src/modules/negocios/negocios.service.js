@@ -30,6 +30,7 @@ export const DATOS_NEGOCIO = /** @type {const} */ ({
   pieRecibo: true,
   llaveBreB: true,
   qrBreB: true,
+  balanzaDigitosPlu: true,
   ...CAMPOS_SUSCRIPCION,
 });
 
@@ -145,11 +146,13 @@ const CAMBIOS_AUDITADOS = /** @type {const} */ ([
  * cobro por Bre-B quedan en la auditoría con el valor anterior. Un régimen nuevo cambia el
  * impuesto de los productos y de las opciones (ver ajustarImpuestos); las ventas pasadas y lo que ya
  * se pidió no cambian.
- * En un supermercado (SuperZenda) no hay propina: la sugerida no puede ser mayor que 0.
+ * En un supermercado (SuperZenda) no hay propina: la sugerida no puede ser mayor que 0. Las
+ * etiquetas de la balanza son solo de los supermercados.
  * @param {DatosSesion} sesion
  * @param {{ propinaSugerida?: string, valorDomicilio?: string,
  *   regimenImpuesto?: RegimenImpuesto, direccion?: string | null, telefono?: string | null,
- *   pieRecibo?: string | null, llaveBreB?: string | null, qrBreB?: string | null }} datos
+ *   pieRecibo?: string | null, llaveBreB?: string | null, qrBreB?: string | null,
+ *   balanzaDigitosPlu?: number }} datos
  */
 export function actualizarNegocioActual(sesion, datos) {
   return conNegocio(sesion.tenantId, async (tx) => {
@@ -173,6 +176,13 @@ export function actualizarNegocioActual(sesion, datos) {
       aDecimal(datos.propinaSugerida ?? 0).greaterThan(0)
     ) {
       throw new AppError(422, 'PROPINA_NO_APLICA', 'En SuperZenda no se sugiere propina');
+    }
+    if (anterior.tipoNegocio === 'restaurante' && datos.balanzaDigitosPlu !== undefined) {
+      throw new AppError(
+        422,
+        'BALANZA_NO_APLICA',
+        'Las etiquetas de la balanza son de SuperZenda: un restaurante no las usa',
+      );
     }
 
     // 3. Guardar el cambio.

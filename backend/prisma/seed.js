@@ -118,6 +118,7 @@ const EL_AHORRO = {
     { nombre: 'Soporte Zenda', email: 'zenda@elahorro.test', rol: 'administrador_zenda' },
     { nombre: 'Gloria Restrepo', email: 'dueno@elahorro.test', rol: 'dueno' },
     { nombre: 'Hernán Zapata', email: 'admin@elahorro.test', rol: 'administrador' },
+    { nombre: 'Diana Cárdenas', email: 'supervisor@elahorro.test', rol: 'supervisor' },
     { nombre: 'Yuliana Mejía', email: 'caja1@elahorro.test', rol: 'cajero' },
     { nombre: 'Sebastián Ortiz', email: 'caja2@elahorro.test', rol: 'cajero' },
   ],
@@ -252,6 +253,7 @@ async function crearMenu(tx, tenantId, menu, tipoImpuesto) {
           marca: producto.marca,
           costo: producto.costo,
           stockMinimo: producto.stockMinimo,
+          teclaRapida: producto.teclaRapida ?? false,
           codigos: {
             create: (producto.codigos ?? []).map((codigo) => ({ tenantId, codigo })),
           },

@@ -7,6 +7,7 @@
 // - rutas/*.js: un archivo por módulo con sus endpoints.
 import { documentacionAuth } from './rutas/auth.js';
 import { documentacionCaja } from './rutas/caja.js';
+import { documentacionCajaRapida } from './rutas/cajaRapida.js';
 import { documentacionConsola } from './rutas/consola.js';
 import { documentacionConsolaHistorial } from './rutas/consolaHistorial.js';
 import { documentacionConsolaPlanes } from './rutas/consolaPlanes.js';
@@ -330,6 +331,11 @@ export const documentoOpenApi = {
         'Recibos de venta de los negocios que no facturan electrónicamente, para reimprimirlos.',
     },
     {
+      name: 'Caja rápida',
+      description:
+        'SuperZenda: vender y cobrar de una vez, y autorizar con el PIN del supervisor lo delicado de la caja.',
+    },
+    {
       name: 'Domiciliarios',
       description: 'Quienes llevan los domicilios. La caja los asigna al despachar cada pedido.',
     },
@@ -373,6 +379,7 @@ export const documentoOpenApi = {
     ...documentacionCaja,
     ...documentacionPedidos,
     ...documentacionRecibos,
+    ...documentacionCajaRapida,
     ...documentacionDomiciliarios,
     ...documentacionInventarioReportesAuditoria,
     ...documentacionConsola,

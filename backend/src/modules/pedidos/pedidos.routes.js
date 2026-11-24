@@ -31,14 +31,29 @@ import {
   esquemaParamsItem,
 } from './pedidos.schemas.js';
 
-const atienden = permitirRoles('administrador_zenda', 'dueno', 'administrador', 'cajero', 'mesero');
-const cobran = permitirRoles('administrador_zenda', 'dueno', 'administrador', 'cajero');
-const anulan = permitirRoles('administrador_zenda', 'dueno', 'administrador');
+const atienden = permitirRoles(
+  'administrador_zenda',
+  'dueno',
+  'administrador',
+  'supervisor',
+  'cajero',
+  'mesero',
+);
+const cobran = permitirRoles(
+  'administrador_zenda',
+  'dueno',
+  'administrador',
+  'supervisor',
+  'cajero',
+);
+// El supervisor (SuperZenda) también anula: es quien autoriza lo delicado en las cajas.
+const anulan = permitirRoles('administrador_zenda', 'dueno', 'administrador', 'supervisor');
 const soloRestaurantes = exigirNicho('restaurante');
 const entregan = permitirRoles(
   'administrador_zenda',
   'dueno',
   'administrador',
+  'supervisor',
   'cajero',
   'domiciliario',
 );

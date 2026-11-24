@@ -20,6 +20,7 @@
  * @property {string} [marca] Supermercado: marca del fabricante.
  * @property {string} [costo] Supermercado: lo que le cuesta al negocio.
  * @property {string} [stockMinimo] Supermercado: existencias mínimas.
+ * @property {boolean} [teclaRapida] Supermercado: sale en las teclas rápidas de la caja.
  */
 
 /**

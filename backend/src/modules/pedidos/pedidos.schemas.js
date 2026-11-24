@@ -88,7 +88,7 @@ const PAGA_CON_SOLO_CONTRA_ENTREGA = '"paga con" solo aplica a los domicilios co
  * Cantidad de un ítem: mayor que cero y con máximo 3 decimales (por ejemplo 0.5 porción).
  * Acepta número o texto y la entrega como texto para convertirla a Decimal.
  */
-const esquemaCantidad = z
+export const esquemaCantidad = z
   .union([z.string().trim(), z.number()])
   .transform(String)
   .pipe(

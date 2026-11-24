@@ -64,6 +64,7 @@ rutasProductos.get(
   validar({ query: esquemaBusquedaProductos }),
   controlador.buscarProductos,
 );
+rutasProductos.get('/teclas-rapidas', controlador.teclasRapidas);
 rutasProductos.get(
   '/codigo/:codigo',
   validar({ params: esquemaParamsCodigo }),

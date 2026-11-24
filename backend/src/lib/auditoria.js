@@ -27,6 +27,12 @@ export const ACCIONES = Object.freeze({
   // Productos creados o actualizados desde un Excel.
   IMPORTAR_PRODUCTOS: 'importar_productos',
   ANULAR_VENTA: 'anular_venta',
+  // Caja rápida (SuperZenda): lo que se quitó de una venta antes de cobrarla, o la venta que se
+  // canceló, con quién lo autorizó con su PIN.
+  QUITAR_PRODUCTO_DE_VENTA: 'quitar_producto_de_venta',
+  CANCELAR_VENTA: 'cancelar_venta',
+  // Alguien creó o cambió su PIN de autorización.
+  CAMBIAR_PIN: 'cambiar_pin',
   CERRAR_CAJA: 'cerrar_caja',
   AJUSTAR_INVENTARIO: 'ajustar_inventario',
   CREAR_USUARIO: 'crear_usuario',

@@ -68,3 +68,17 @@ export function redondearMonto(valor) {
 export function sumar(valores) {
   return valores.reduce((acumulado, valor) => acumulado.plus(aDecimal(valor)), new Decimal(0));
 }
+
+/**
+ * Un monto como se escribe en Colombia, para los mensajes al usuario: "$ 12.300" o
+ * "$ 12.300,50" (los centavos solo si los hay).
+ * @param {ValorNumerico} valor
+ * @returns {string}
+ */
+export function formatearPesos(valor) {
+  const monto = redondearMonto(valor);
+  const [enteros, centavos] = monto.abs().toFixed(DECIMALES_MONTO).split('.');
+  const conPuntos = enteros.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const signo = monto.isNegative() && !monto.isZero() ? '-' : '';
+  return `${signo}$ ${conPuntos}${centavos === '00' ? '' : `,${centavos}`}`;
+}

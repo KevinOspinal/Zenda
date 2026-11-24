@@ -108,6 +108,8 @@ const camposProducto = {
   // Lo que le cuesta al negocio, para el margen. Solo lo ven quienes editan el menú.
   costo: esquemaMonto.nullable(),
   stockMinimo: esquemaCantidad.nullable(),
+  // Sale en las teclas rápidas de la caja: lo que no tiene código de barras (pan, bolsa).
+  teclaRapida: z.boolean(),
 };
 
 /** POST /productos */
@@ -123,6 +125,7 @@ export const esquemaCrearProducto = z.object({
   marca: camposProducto.marca.optional(),
   costo: camposProducto.costo.optional(),
   stockMinimo: camposProducto.stockMinimo.optional(),
+  teclaRapida: camposProducto.teclaRapida.default(false),
 });
 
 /**
@@ -136,6 +139,9 @@ export const esquemaFiltrosProductos = z.object({
   categoriaId: esquemaId.optional(),
   activo: esquemaBooleanoEnUrl.optional(),
 });
+
+/** Cuántas teclas rápidas muestra la caja como máximo. */
+export const MAXIMO_TECLAS_RAPIDAS = 40;
 
 /** Productos por página en la búsqueda. */
 export const POR_PAGINA = 50;

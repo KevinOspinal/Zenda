@@ -15,7 +15,7 @@ import { tipoDelNegocio } from '../negocios/nichoDelNegocio.js';
 import { cuentaParaElLimite, exigirCupoDeUsuarios } from './limiteDeUsuarios.js';
 
 /** @typedef {import('../../lib/tokens.js').DatosSesion} DatosSesion */
-/** @typedef {'dueno' | 'administrador' | 'cajero' | 'mesero' | 'cocina'} RolAsignable */
+/** @typedef {'dueno' | 'administrador' | 'supervisor' | 'cajero' | 'mesero' | 'cocina'} RolAsignable */
 
 /** Datos públicos de un usuario: nunca se devuelve el hash de la contraseña. */
 const CAMPOS_PUBLICOS = /** @type {const} */ ({

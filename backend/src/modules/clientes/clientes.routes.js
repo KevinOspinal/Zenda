@@ -18,7 +18,7 @@ import {
 export const rutasClientes = Router();
 rutasClientes.use(
   autenticar,
-  permitirRoles('administrador_zenda', 'dueno', 'administrador', 'cajero'),
+  permitirRoles('administrador_zenda', 'dueno', 'administrador', 'supervisor', 'cajero'),
   exigirModulo('clientes'),
 );
 

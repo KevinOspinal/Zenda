@@ -120,6 +120,12 @@ export const esquemaConfiguracionNegocio = alMenosUnCampo(
       // Cobro por Bre-B: salen en la precuenta y en el cobro por transferencia.
       llaveBreB: esquemaLlaveBreB,
       qrBreB: esquemaQrBreB,
+      // SuperZenda: cuántos dígitos usa el PLU en las etiquetas de la balanza (4 a 6).
+      balanzaDigitosPlu: z
+        .number('debe ser un número')
+        .int('debe ser un número entero')
+        .min(4, 'mínimo 4 dígitos')
+        .max(6, 'máximo 6 dígitos'),
     })
     .partial(),
 );

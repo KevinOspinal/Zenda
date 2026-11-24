@@ -7,7 +7,13 @@ import { validar } from '../../middlewares/validar.js';
 import * as controlador from './recibos.controller.js';
 import { esquemaFiltrosRecibos } from './recibos.schemas.js';
 
-const cobran = permitirRoles('administrador_zenda', 'dueno', 'administrador', 'cajero');
+const cobran = permitirRoles(
+  'administrador_zenda',
+  'dueno',
+  'administrador',
+  'supervisor',
+  'cajero',
+);
 
 export const rutasRecibos = Router();
 rutasRecibos.use(autenticar);

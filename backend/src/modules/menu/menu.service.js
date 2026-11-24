@@ -20,11 +20,12 @@ import {
 
 /**
  * Datos de un producto al crearlo o editarlo. Los de supermercado (codigos, plu, unidad,
- * marca, costo y stockMinimo) quedan vacíos en un restaurante.
+ * marca, costo, stockMinimo y teclaRapida) quedan vacíos en un restaurante.
  * @typedef {{ categoriaId: string, nombre: string, descripcion?: string | null, precio: string,
  *   tipoImpuesto: TipoImpuesto, controlaStock: boolean, activo: boolean,
  *   gruposOpciones: string[], codigos: string[], plu?: string | null, unidad: UnidadVenta,
- *   marca?: string | null, costo?: string | null, stockMinimo?: string | null }} DatosProducto
+ *   marca?: string | null, costo?: string | null, stockMinimo?: string | null,
+ *   teclaRapida?: boolean }} DatosProducto
  */
 
 // ───────────────────────────── Categorías ─────────────────────────────

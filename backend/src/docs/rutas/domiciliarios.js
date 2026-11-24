@@ -20,6 +20,7 @@ const CONSULTAN = /** @type {const} */ ([
   'administrador_zenda',
   'dueno',
   'administrador',
+  'supervisor',
   'cajero',
 ]);
 /** Registrarlos, editarlos y darles acceso: como las demás cuentas del negocio. */
@@ -119,7 +120,7 @@ auditoría (\`quitar_acceso_domiciliario\`).`,
     post: operacion({
       etiqueta: 'Domiciliarios',
       resumen: 'Liquidar a un domiciliario (recibir el dinero de sus domicilios)',
-      roles: ['administrador_zenda', 'dueno', 'administrador', 'cajero'],
+      roles: ['administrador_zenda', 'dueno', 'administrador', 'supervisor', 'cajero'],
       descripcion: `
 El domiciliario trae a la caja el dinero de sus domicilios **contra entrega** ya entregados
 (los que están **por liquidar**). Cada uno queda cobrado por su total, con el método con que

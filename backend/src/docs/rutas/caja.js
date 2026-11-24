@@ -9,6 +9,7 @@ const MANEJAN_CAJA = /** @type {const} */ ([
   'administrador_zenda',
   'dueno',
   'administrador',
+  'supervisor',
   'cajero',
 ]);
 const VEN_HISTORIAL = /** @type {const} */ (['administrador_zenda', 'dueno', 'administrador']);

@@ -49,7 +49,7 @@ export async function crearNegocioDePrueba(
 
   /** @type {Rol[]} */
   const roles = esSupermercado
-    ? ['administrador_zenda', 'dueno', 'administrador', 'cajero']
+    ? ['administrador_zenda', 'dueno', 'administrador', 'supervisor', 'cajero']
     : ['administrador_zenda', 'dueno', 'administrador', 'cajero', 'mesero', 'cocina'];
   /** @type {Partial<Record<Rol, string>>} */
   const encabezados = {};

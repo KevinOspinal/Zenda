@@ -11,6 +11,7 @@ import {
   esquemaModoImportacion,
   esquemaParamsCodigo,
   esquemaPreciosEnBloque,
+  MAXIMO_TECLAS_RAPIDAS,
 } from '../../modules/menu/menu.schemas.js';
 import { TIPO_EXCEL } from '../../modules/menu/excelDeProductos.js';
 import { TODOS, cuerpo, operacion, parametros, respuesta } from '../ayudantes.js';
@@ -48,6 +49,8 @@ const DESCRIPCIONES_PRODUCTO = {
     'Lo que le cuesta al negocio una unidad, para el margen. **Solo lo ven** el administrador de Zenda, el dueño y el administrador; a los demás roles no se les envía.',
   stockMinimo:
     'Existencias mínimas: por debajo, el producto sale en `GET /productos/buscar?porAgotarse=true`.',
+  teclaRapida:
+    'SuperZenda. `true` lo pone en las teclas rápidas de la caja (`GET /productos/teclas-rapidas`): para lo que no tiene código de barras, como el pan o la bolsa.',
 };
 
 /** Un producto de SuperZenda, como lo ve el dueño (con su costo). */
@@ -67,8 +70,24 @@ const PRODUCTO_ARROZ = {
   marca: 'Diana',
   costo: '4300',
   stockMinimo: '20',
+  teclaRapida: false,
   gruposOpciones: [],
   codigos: ['7700000000017'],
+};
+
+/** Un producto a granel (se pesa) leído de la etiqueta de la balanza. */
+const PRODUCTO_TOMATE_DE_ETIQUETA = {
+  ...PRODUCTO_ARROZ,
+  nombre: 'Tomate chonto',
+  precio: '4800',
+  stock: '32.5',
+  plu: '2',
+  unidad: 'kilogramo',
+  marca: null,
+  costo: '3300',
+  stockMinimo: '5',
+  codigos: [],
+  cantidadEtiqueta: '1.250',
 };
 
 /** Cuerpo de un archivo de Excel. */
@@ -268,17 +287,55 @@ por **PLU**. Devuelve una página, ordenada por nombre, y cuántos hay en total.
   '/productos/codigo/{codigo}': {
     get: operacion({
       etiqueta: 'Menú',
-      resumen: 'Buscar un producto por su código de barras o su PLU',
+      resumen: 'Buscar un producto por su código de barras, su etiqueta de balanza o su PLU',
       roles: TODOS,
       descripcion: `
-Lo que usa la caja al escanear. Busca primero el código de barras exacto y, si no hay, un
-producto con ese PLU (de 1 a 6 dígitos, sin importar los ceros a la izquierda). Si ninguno lo
-tiene, responde 404 \`PRODUCTO_NO_ENCONTRADO\`.`,
+Lo que usa la caja al escanear. Busca, en este orden:
+
+1. El **código de barras** exacto.
+2. Una **etiqueta de la balanza**: un EAN-13 que empieza por 2 con el PLU del producto y el peso
+   en gramos (\`2X PPPPP GGGGG C\` con un PLU de 5 dígitos; cuántos usa lo configura el negocio
+   en \`balanzaDigitosPlu\`). Si el producto se vende por peso, la respuesta trae
+   \`cantidadEtiqueta\`: lo que pesó, en su unidad (1.250 kg).
+3. Un **PLU** escrito a mano (de 1 a 6 dígitos, sin importar los ceros a la izquierda).
+
+Si ninguno lo tiene, responde 404 \`PRODUCTO_NO_ENCONTRADO\`.`,
       parametros: parametros('path', esquemaParamsCodigo, {
-        codigo: { descripcion: 'Código de barras o PLU.', ejemplo: '7700000000017' },
+        codigo: {
+          descripcion: 'Código de barras, etiqueta de la balanza o PLU.',
+          ejemplo: '7700000000017',
+        },
       }),
-      respuestas: { 200: respuesta('El producto.', PRODUCTO_ARROZ) },
+      respuestas: {
+        200: {
+          description: 'El producto (con `cantidadEtiqueta` si era una etiqueta de la balanza).',
+          content: {
+            'application/json': {
+              examples: {
+                codigo: { summary: 'Código de barras', value: PRODUCTO_ARROZ },
+                etiqueta: {
+                  summary: 'Etiqueta de la balanza (2000002012504)',
+                  value: PRODUCTO_TOMATE_DE_ETIQUETA,
+                },
+              },
+            },
+          },
+        },
+      },
       errores: ['400', '404'],
+    }),
+  },
+
+  '/productos/teclas-rapidas': {
+    get: operacion({
+      etiqueta: 'Menú',
+      resumen: 'Las teclas rápidas de la caja',
+      roles: TODOS,
+      descripcion: `
+Los productos activos marcados con \`teclaRapida\` (lo que no tiene código de barras, como el
+pan o la bolsa), por categoría y nombre, hasta ${MAXIMO_TECLAS_RAPIDAS}. La caja los muestra
+como botones para venderlos con un toque.`,
+      respuestas: { 200: respuesta('Los productos de las teclas rápidas.', [PRODUCTO_ARROZ]) },
     }),
   },
 

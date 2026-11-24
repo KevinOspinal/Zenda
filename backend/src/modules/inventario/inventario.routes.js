@@ -16,12 +16,12 @@ rutasInventario.use(autenticar, exigirModulo('inventario'));
 
 rutasInventario.get(
   '/',
-  permitirRoles('administrador_zenda', 'dueno', 'administrador', 'cajero'),
+  permitirRoles('administrador_zenda', 'dueno', 'administrador', 'supervisor', 'cajero'),
   controlador.listar,
 );
 rutasInventario.get(
   '/:productoId/movimientos',
-  permitirRoles('administrador_zenda', 'dueno', 'administrador', 'cajero'),
+  permitirRoles('administrador_zenda', 'dueno', 'administrador', 'supervisor', 'cajero'),
   validar({ params: esquemaParamsProducto }),
   controlador.movimientos,
 );

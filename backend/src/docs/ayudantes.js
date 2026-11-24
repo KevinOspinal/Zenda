@@ -18,6 +18,7 @@ const NOMBRES_ROL = Object.freeze({
   administrador_zenda: 'Administrador Zenda',
   dueno: 'Dueño',
   administrador: 'Administrador',
+  supervisor: 'Supervisor',
   cajero: 'Cajero',
   mesero: 'Mesero',
   cocina: 'Cocina',
@@ -32,6 +33,7 @@ export const ATIENDEN = /** @type {Rol[]} */ ([
   'administrador_zenda',
   'dueno',
   'administrador',
+  'supervisor',
   'cajero',
   'mesero',
 ]);

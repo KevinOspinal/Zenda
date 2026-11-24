@@ -5,6 +5,7 @@
 // documentación compruebe que ninguna ruta quedó sin documentar en Swagger.
 import { rutasAuditoria } from './modules/auditoria/auditoria.routes.js';
 import { rutasAuth } from './modules/auth/auth.routes.js';
+import { rutasAutorizaciones } from './modules/autorizaciones/autorizaciones.routes.js';
 import { rutasCaja } from './modules/caja/caja.routes.js';
 import { rutasClientes } from './modules/clientes/clientes.routes.js';
 import { rutasAuthConsola } from './modules/consola/auth.routes.js';
@@ -22,6 +23,7 @@ import { rutasPlanes } from './modules/planes/planes.routes.js';
 import { rutasRecibos } from './modules/recibos/recibos.routes.js';
 import { rutasReportes } from './modules/reportes/reportes.routes.js';
 import { rutasUsuarios } from './modules/usuarios/usuarios.routes.js';
+import { rutasVentas } from './modules/ventas/ventas.routes.js';
 
 /** @type {ReadonlyArray<[prefijo: string, rutas: import('express').Router]>} */
 export const MODULOS = Object.freeze([
@@ -38,6 +40,8 @@ export const MODULOS = Object.freeze([
   ['/caja', rutasCaja],
   ['/pedidos', rutasPedidos],
   ['/recibos', rutasRecibos],
+  ['/ventas', rutasVentas],
+  ['/autorizaciones', rutasAutorizaciones],
   ['/domiciliarios', rutasDomiciliarios],
   ['/inventario', rutasInventario],
   ['/reportes', rutasReportes],

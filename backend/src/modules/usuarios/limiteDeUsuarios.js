@@ -1,8 +1,8 @@
 // @ts-check
 // Límite de usuarios del plan del negocio (ver limiteDeUsuarios en planDelNegocio.js).
 //
-// Cuentan los usuarios activos que atienden o administran: dueño, administrador, cajero y
-// mesero. No cuentan la cocina ni los domiciliarios (son pantallas de apoyo que el negocio no
+// Cuentan los usuarios activos que atienden o administran: dueño, administrador, supervisor,
+// cajero y mesero. No cuentan la cocina ni los domiciliarios (son pantallas de apoyo que el negocio no
 // debe dejar de usar por el plan) ni la cuenta del administrador de Zenda.
 //
 // Si el negocio ya tiene más usuarios que su límite (por ejemplo, porque bajó de plan), los que
@@ -17,6 +17,7 @@ import { limiteDeUsuarios } from '../negocios/planDelNegocio.js';
 export const ROLES_CON_LIMITE = /** @type {const} */ ([
   'dueno',
   'administrador',
+  'supervisor',
   'cajero',
   'mesero',
 ]);

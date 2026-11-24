@@ -15,6 +15,7 @@ const GESTIONAN_CLIENTES = /** @type {const} */ ([
   'administrador_zenda',
   'dueno',
   'administrador',
+  'supervisor',
   'cajero',
 ]);
 

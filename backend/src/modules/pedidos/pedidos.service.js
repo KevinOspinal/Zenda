@@ -23,7 +23,7 @@
 // producto o cliente que llega en la petición se busca primero dentro del negocio activo.
 import { Prisma } from '@prisma/client';
 import { ACCIONES, registrarAuditoria } from '../../lib/auditoria.js';
-import { aDecimal, sumar } from '../../lib/dinero.js';
+import { aDecimal, formatearPesos, sumar } from '../../lib/dinero.js';
 import { AppError } from '../../lib/errors.js';
 import { ZONA_HORARIA } from '../../lib/fechas.js';
 import { conNegocio } from '../../lib/negocio.js';
@@ -98,6 +98,7 @@ const HORAS_COBRADO_EN_COCINA = 12;
  */
 const MANEJAN_DOMICILIOS = /** @type {const} */ ([
   'cajero',
+  'supervisor',
   'administrador',
   'dueno',
   'administrador_zenda',
@@ -727,6 +728,101 @@ async function cobrarEnTransaccion(tx, sesion, pedidoId, { pagos, propina = '0',
   };
 }
 
+// ───────────────────────────── Venta rápida (SuperZenda) ─────────────────────────────
+
+/**
+ * Vende y cobra de una vez: la caja rápida de SuperZenda. Mientras se escanea, la venta vive en
+ * la caja (responde al instante); al cobrar llega completa. Se guarda como un pedido de
+ * mostrador ya pagado, así la caja, el arqueo, el recibo y los reportes la cuentan como
+ * cualquier otra venta. No pasa por la cocina.
+ *
+ * Si la venta ya había llegado (mismo `uuidOffline`: la caja reintentó porque se cayó la
+ * señal), se devuelve la misma sin cobrar otra vez.
+ *
+ * @param {DatosSesion} sesion
+ * @param {{ uuidOffline: string, items: { productoId: string, cantidad: string }[],
+ *   totalEsperado: string, pagos: DatosPago[], clienteId?: string }} datos
+ * @returns {Promise<{ pedido: object, cambio: string, repetida: boolean,
+ *   advertencias: import('../inventario/movimientos.js').AdvertenciaStock[] }>}
+ * @throws {AppError} 409 CAJA_CERRADA o TOTAL_CAMBIO; 422 si un producto no se puede vender o
+ *   los pagos no cuadran (ver cobrarEnTransaccion).
+ */
+export async function venderEnUnPaso(sesion, datos) {
+  const { uuidOffline, items, totalEsperado, pagos, clienteId } = datos;
+  try {
+    return await conNegocio(
+      sesion.tenantId,
+      async (tx) => {
+        // 1. Idempotencia: si la venta ya llegó, se devuelve tal cual.
+        const existente = await buscarPorUuidOffline(tx, sesion.tenantId, uuidOffline, sesion);
+        if (existente) return ventaRepetida(existente);
+
+        // 2. Debe haber caja abierta: toda venta pertenece a un turno.
+        const turno = await tx.turnoCaja.findFirst({ where: { cerradoEn: null } });
+        if (!turno) throw new AppError(409, 'CAJA_CERRADA', 'Abra la caja antes de vender');
+
+        // 3. Crear la venta con todos sus productos.
+        const pedido = await tx.pedido.create({
+          data: {
+            tenantId: sesion.tenantId,
+            turnoId: turno.id,
+            meseroId: sesion.usuarioId,
+            uuidOffline,
+            tipo: 'mostrador',
+            numero: await siguienteNumeroDelDia(tx, sesion.tenantId),
+          },
+        });
+        await agregarItemsDeLaVenta(tx, sesion.tenantId, pedido.id, items);
+
+        // 4. El total debe ser el que vio el cliente en la caja. Si un precio cambió mientras
+        //    se vendía, no se cobra otro valor sin avisar: la caja actualiza los precios.
+        const { total } = await tx.pedido.findUniqueOrThrow({
+          where: { id: pedido.id },
+          select: { total: true },
+        });
+        if (!total.equals(aDecimal(totalEsperado))) {
+          throw new AppError(
+            409,
+            'TOTAL_CAMBIO',
+            `Cambió el precio de algún producto: el total ahora es ${formatearPesos(total)}. ` +
+              'Revisa la venta y cobra de nuevo',
+          );
+        }
+
+        // 5. Cobrar.
+        const cobro = await cobrarEnTransaccion(tx, sesion, pedido.id, { pagos, clienteId });
+        return { ...cobro, repetida: false };
+      },
+      // Una compra grande trae cientos de productos.
+      { timeout: 30_000 },
+    );
+  } catch (error) {
+    // Dos envíos simultáneos de la misma venta: el índice único frena al segundo.
+    if (esViolacionDeUnicidad(error)) {
+      const existente = await conNegocio(sesion.tenantId, (tx) =>
+        buscarPorUuidOffline(tx, sesion.tenantId, uuidOffline, sesion),
+      );
+      if (existente) return ventaRepetida(existente);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Respuesta de una venta que ya había llegado: la misma, con el cambio que se dio.
+ * @param {any} pedido
+ */
+function ventaRepetida(pedido) {
+  /** @type {{ monto: Prisma.Decimal, recibido: Prisma.Decimal | null }[]} */
+  const pagos = pedido.pagos ?? [];
+  const cambio = sumar(
+    pagos
+      .filter((pago) => pago.recibido !== null)
+      .map((pago) => aDecimal(pago.recibido ?? 0).minus(pago.monto)),
+  );
+  return { pedido, cambio: cambio.toFixed(2), advertencias: [], repetida: true };
+}
+
 /**
  * Anula un pedido. Es una acción sensible: exige motivo y queda en la auditoría.
  * Un pedido cobrado solo se puede anular mientras su turno de caja siga abierto,
@@ -1150,6 +1246,67 @@ async function agregarItems(tx, tenantId, pedidoId, items) {
     });
   }
 
+  await recalcularTotales(tx, pedidoId);
+}
+
+/**
+ * Agrega los productos de una venta rápida de una sola vez (pueden ser cientos). En un
+ * supermercado no hay opciones ni notas para la cocina. Cada producto debe existir y estar
+ * activo, y lo que se vende por unidades no lleva decimales (lo pesado sí: 1,250 kg).
+ * @param {TransaccionPrisma} tx
+ * @param {string} tenantId
+ * @param {string} pedidoId
+ * @param {{ productoId: string, cantidad: string }[]} items
+ */
+async function agregarItemsDeLaVenta(tx, tenantId, pedidoId, items) {
+  // 1. Traer los productos de la venta en una sola consulta.
+  const { regimenImpuesto } = await tx.tenant.findUniqueOrThrow({
+    where: { id: tenantId },
+    select: { regimenImpuesto: true },
+  });
+  const ids = [...new Set(items.map((item) => item.productoId))];
+  const productos = await tx.producto.findMany({
+    where: { id: { in: ids } },
+    select: {
+      id: true,
+      nombre: true,
+      activo: true,
+      precio: true,
+      tipoImpuesto: true,
+      unidad: true,
+    },
+  });
+  const porId = new Map(productos.map((producto) => [producto.id, producto]));
+
+  // 2. Revisar cada línea y copiar el precio y el impuesto del momento. Cada línea lleva su
+  //    hora con un milisegundo de diferencia: así el recibo sale en el orden en que se escaneó.
+  const inicio = Date.now();
+  const filas = items.map(({ productoId, cantidad }, indice) => {
+    const producto = porId.get(productoId);
+    if (!producto) throw new AppError(404, 'PRODUCTO_NO_ENCONTRADO', 'El producto no existe');
+    if (!producto.activo) {
+      throw new AppError(422, 'PRODUCTO_INACTIVO', `"${producto.nombre}" ya no está a la venta`);
+    }
+    if (producto.unidad === 'unidad' && !aDecimal(cantidad).isInteger()) {
+      throw new AppError(
+        422,
+        'CANTIDAD_INVALIDA',
+        `"${producto.nombre}" se vende por unidades: la cantidad no lleva decimales`,
+      );
+    }
+    return {
+      tenantId,
+      pedidoId,
+      productoId,
+      cantidad,
+      precioUnitario: producto.precio,
+      tasaImpuesto: obtenerTasaImpuesto(regimenImpuesto, producto.tipoImpuesto),
+      creadoEn: new Date(inicio + indice),
+    };
+  });
+
+  // 3. Guardarlas todas juntas y calcular los totales.
+  await tx.itemPedido.createMany({ data: filas });
   await recalcularTotales(tx, pedidoId);
 }
 

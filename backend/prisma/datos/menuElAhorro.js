@@ -72,6 +72,25 @@ const aGranel = (nombre, plu, precio, costo, stock) => ({
   stockMinimo: '5',
 });
 
+/**
+ * Lo que se vende sin código de barras (el pan del día, los huevos sueltos): sale en las teclas
+ * rápidas de la caja.
+ * @param {string} nombre
+ * @param {string} precio
+ * @param {string} costo
+ * @param {string} stock
+ * @returns {ProductoMenu}
+ */
+const deTeclaRapida = (nombre, precio, costo, stock) => ({
+  nombre,
+  precio,
+  costo,
+  stock,
+  controlaStock: true,
+  stockMinimo: '20',
+  teclaRapida: true,
+});
+
 /** @type {CategoriaMenu[]} */
 export const menuElAhorro = [
   {
@@ -113,6 +132,7 @@ export const menuElAhorro = [
       empacado('Leche entera 1 L', 'La Pradera', '4600', '3700', '96'),
       empacado('Leche deslactosada 1 L', 'La Pradera', '5200', '4150', '48'),
       empacado('Huevos AA x 12', 'Granja Feliz', '13900', '11000', '40'),
+      deTeclaRapida('Huevo AA (unidad)', '1200', '950', '200'),
       empacado('Queso campesino 500 g', 'La Pradera', '12500', '9600', '20'),
       empacado('Yogur de fresa 1 L', 'La Pradera', '8900', '6800', '24'),
       empacado('Mantequilla 250 g', 'La Pradera', '7600', '5800', '18'),
@@ -121,6 +141,9 @@ export const menuElAhorro = [
   {
     nombre: 'Panadería',
     productos: [
+      deTeclaRapida('Pan francés', '500', '300', '120'),
+      deTeclaRapida('Pan aliñado', '800', '500', '80'),
+      deTeclaRapida('Croissant', '2500', '1600', '30'),
       empacado('Pan tajado 600 g', 'Horno Real', '7200', '5400', '30'),
       empacado('Pan de bono x 6', 'Horno Real', '6000', '4300', '20'),
       empacado('Tostadas integrales x 20', 'Horno Real', '6500', '4900', '15'),

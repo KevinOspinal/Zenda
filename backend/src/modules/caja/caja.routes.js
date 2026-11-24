@@ -12,7 +12,13 @@ import { validar } from '../../middlewares/validar.js';
 import * as controlador from './caja.controller.js';
 import { esquemaAbrirCaja, esquemaCerrarCaja } from './caja.schemas.js';
 
-const manejanCaja = permitirRoles('administrador_zenda', 'dueno', 'administrador', 'cajero');
+const manejanCaja = permitirRoles(
+  'administrador_zenda',
+  'dueno',
+  'administrador',
+  'supervisor',
+  'cajero',
+);
 const venHistorial = permitirRoles('administrador_zenda', 'dueno', 'administrador');
 const conHistorial = exigirModulo('historial_caja');
 

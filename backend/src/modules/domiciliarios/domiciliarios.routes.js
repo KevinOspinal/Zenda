@@ -22,7 +22,13 @@ import {
   esquemaFiltrosDomiciliarios,
 } from './domiciliarios.schemas.js';
 
-const consultan = permitirRoles('administrador_zenda', 'dueno', 'administrador', 'cajero');
+const consultan = permitirRoles(
+  'administrador_zenda',
+  'dueno',
+  'administrador',
+  'supervisor',
+  'cajero',
+);
 const soloZenda = permitirRoles('administrador_zenda');
 const conDomicilios = exigirModulo('domicilios');
 

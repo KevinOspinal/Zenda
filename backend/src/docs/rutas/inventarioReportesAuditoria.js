@@ -13,6 +13,7 @@ const VEN_INVENTARIO = /** @type {const} */ ([
   'administrador_zenda',
   'dueno',
   'administrador',
+  'supervisor',
   'cajero',
 ]);
 const MUEVEN_INVENTARIO = /** @type {const} */ (['administrador_zenda', 'dueno', 'administrador']);

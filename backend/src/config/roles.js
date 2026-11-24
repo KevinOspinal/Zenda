@@ -9,12 +9,15 @@
 //   está cerrado y solo se abre para registrar un cliente) o scripts/crear-administrador-zenda.js.
 // - dueno: el dueño del restaurante. Maneja la operación, el menú y su configuración.
 // - administrador: el encargado del restaurante, por debajo del dueño.
+// - supervisor (solo SuperZenda): vende y cobra como el cajero, maneja la caja y autoriza con
+//   su PIN lo delicado de la caja de otro (quitar un producto ya escaneado, cancelar una venta).
 // - cajero, mesero, cocina y domiciliario: ver la skill (seguridad-y-roles.md).
 
 export const ROLES = /** @type {const} */ ([
   'administrador_zenda',
   'dueno',
   'administrador',
+  'supervisor',
   'cajero',
   'mesero',
   'cocina',

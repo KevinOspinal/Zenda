@@ -10,7 +10,8 @@ import { AppError } from '../../lib/errors.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { sinTildes } from '../../lib/texto.js';
 import { INCLUIR_EN_PRODUCTO, presentarProducto } from './codigosDeProductos.js';
-import { normalizarPlu } from './menu.schemas.js';
+import { cantidadDeLaEtiqueta, leerEtiquetaDeBalanza } from './etiquetasDeBalanza.js';
+import { MAXIMO_TECLAS_RAPIDAS, normalizarPlu } from './menu.schemas.js';
 
 /** @typedef {import('../../lib/tokens.js').DatosSesion} DatosSesion */
 
@@ -106,23 +107,64 @@ export function buscarProductos(
 }
 
 /**
- * El producto que tiene un código de barras o, si no hay, el que tiene ese PLU. Es lo que usa
- * la caja al escanear.
+ * Los productos activos de las teclas rápidas de la caja (pan, bolsa...), por categoría y
+ * nombre.
+ * @param {DatosSesion} sesion
+ */
+export function listarTeclasRapidas(sesion) {
+  return conNegocio(sesion.tenantId, async (tx) => {
+    const productos = await tx.producto.findMany({
+      where: { teclaRapida: true, activo: true },
+      orderBy: [{ categoria: { orden: 'asc' } }, { nombre: 'asc' }],
+      take: MAXIMO_TECLAS_RAPIDAS,
+      include: INCLUIR_EN_PRODUCTO,
+    });
+    return productos.map((producto) => presentarProducto(producto, sesion.rol));
+  });
+}
+
+/**
+ * El producto de un código escaneado o escrito en la caja. Se busca, en este orden:
+ * 1. Por código de barras.
+ * 2. Por etiqueta de la balanza (EAN-13 que empieza por 2): su PLU dice el producto y su peso,
+ *    la cantidad (`cantidadEtiqueta`, en la unidad del producto).
+ * 3. Por PLU escrito a mano.
  * @param {DatosSesion} sesion
  * @param {string} codigo
  * @throws {AppError} 404 PRODUCTO_NO_ENCONTRADO si ningún producto lo tiene.
  */
 export function buscarPorCodigo(sesion, codigo) {
   return conNegocio(sesion.tenantId, async (tx) => {
-    // 1. Por código de barras.
+    // 1. Por código de barras. Va primero: hay productos con códigos propios que también
+    //    empiezan por 2.
     const porCodigo = await tx.codigoBarras.findUnique({
       where: { tenantId_codigo: { tenantId: sesion.tenantId, codigo } },
       select: { productoId: true },
     });
     let productoId = porCodigo?.productoId;
 
-    // 2. Por PLU de la balanza (de 1 a 6 dígitos, sin ceros a la izquierda).
-    if (!productoId && /^\d{1,6}$/.test(codigo)) {
+    // 2. Por etiqueta de la balanza, con el formato del negocio.
+    /** @type {{ plu: string, gramos: number } | null} */
+    let etiqueta = null;
+    if (!productoId) {
+      const { balanzaDigitosPlu } = await tx.tenant.findUniqueOrThrow({
+        where: { id: sesion.tenantId },
+        select: { balanzaDigitosPlu: true },
+      });
+      etiqueta = leerEtiquetaDeBalanza(codigo, balanzaDigitosPlu);
+      if (etiqueta) {
+        const porEtiqueta = await tx.producto.findUnique({
+          where: {
+            tenantId_plu: { tenantId: sesion.tenantId, plu: normalizarPlu(etiqueta.plu) },
+          },
+          select: { id: true },
+        });
+        productoId = porEtiqueta?.id;
+      }
+    }
+
+    // 3. Por PLU escrito a mano (de 1 a 6 dígitos, sin ceros a la izquierda).
+    if (!productoId && !etiqueta && /^\d{1,6}$/.test(codigo)) {
       const porPlu = await tx.producto.findUnique({
         where: { tenantId_plu: { tenantId: sesion.tenantId, plu: normalizarPlu(codigo) } },
         select: { id: true },
@@ -137,9 +179,15 @@ export function buscarPorCodigo(sesion, codigo) {
       throw new AppError(
         404,
         'PRODUCTO_NO_ENCONTRADO',
-        `Ningún producto tiene el código ${codigo}`,
+        etiqueta
+          ? `Ningún producto tiene el PLU ${normalizarPlu(etiqueta.plu)} de la etiqueta`
+          : `Ningún producto tiene el código ${codigo}`,
       );
     }
-    return presentarProducto(producto, sesion.rol);
+    const cantidadEtiqueta = etiqueta && cantidadDeLaEtiqueta(etiqueta.gramos, producto.unidad);
+    return {
+      ...presentarProducto(producto, sesion.rol),
+      ...(cantidadEtiqueta ? { cantidadEtiqueta } : {}),
+    };
   });
 }

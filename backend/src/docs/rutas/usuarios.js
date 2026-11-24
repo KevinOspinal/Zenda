@@ -32,9 +32,9 @@ const DESCRIPCIONES = {
   nombre: 'Nombre completo del empleado.',
   email: 'Correo con el que inicia sesión. Único en el negocio; no importan las mayúsculas.',
   rol:
-    '`dueno`, `administrador`, `cajero`, `mesero` o `cocina`. El administrador de Zenda no se ' +
-    'asigna desde aquí: lo crea el registro del negocio. Un supermercado (SuperZenda) no tiene ' +
-    'meseros ni cocina (422 `ROL_NO_DISPONIBLE`).',
+    '`dueno`, `administrador`, `supervisor`, `cajero`, `mesero` o `cocina`. El administrador de ' +
+    'Zenda no se asigna desde aquí: lo crea el registro del negocio. Un supermercado (SuperZenda) ' +
+    'no tiene meseros ni cocina, y el supervisor es solo de SuperZenda (422 `ROL_NO_DISPONIBLE`).',
   contrasena: 'Contraseña inicial: mínimo 8 caracteres, con al menos una letra y un número.',
   activo: '`false` desactiva al empleado (no puede iniciar sesión); `true` lo reactiva.',
   contrasenaNueva: 'Mínimo 8 caracteres, con al menos una letra y un número.',
@@ -79,8 +79,8 @@ segura y pídele que la cambie con \`POST /auth/cambiar-contrasena\`.
 
 Si el correo ya existe en el negocio, responde 409. Queda en la **auditoría**.
 
-**Límite de usuarios del plan:** cuentan los activos con rol dueño, administrador, cajero o
-mesero; la cocina, los domiciliarios y la cuenta de Zenda no cuentan. Si el negocio ya llegó a
+**Límite de usuarios del plan:** cuentan los activos con rol dueño, administrador, supervisor,
+cajero o mesero; la cocina, los domiciliarios y la cuenta de Zenda no cuentan. Si el negocio ya llegó a
 su límite (\`maxUsuarios\` en \`GET /auth/yo\`), responde 422 \`LIMITE_DE_USUARIOS\`. Un
 negocio que ya tiene más usuarios que su límite (por ejemplo, porque bajó de plan) los conserva,
 pero no puede sumar otro hasta quedar por debajo.`,

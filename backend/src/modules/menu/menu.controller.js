@@ -103,6 +103,14 @@ export async function buscarPorCodigo(_req, res) {
 }
 
 /**
+ * GET /productos/teclas-rapidas
+ * @type {import('express').RequestHandler}
+ */
+export async function teclasRapidas(_req, res) {
+  res.json(await busqueda.listarTeclasRapidas(obtenerSesion(res)));
+}
+
+/**
  * POST /productos/precios-en-bloque
  * @type {import('express').RequestHandler}
  */

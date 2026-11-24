@@ -198,11 +198,12 @@ Si usas Swagger, vuelve a autorizar con el \`tokenAcceso\` nuevo.`,
       roles: TODOS,
       descripcion: `
 Devuelve quién es el dueño del token y a qué negocio pertenece. Útil para comprobar que
-el token funciona y para mostrar el nombre del usuario en la app.
+el token funciona y para mostrar el nombre del usuario en la app. \`usuario.tienePin\` dice si
+ya creó su PIN de autorización (SuperZenda, ver \`PUT /autorizaciones/pin\`).
 ${EXPLICACION_SUSCRIPCION}`,
       respuestas: {
         200: respuesta('Usuario y negocio.', {
-          usuario: USUARIO_CAJERO,
+          usuario: { ...USUARIO_CAJERO, tienePin: false },
           negocio: {
             id: ID.negocio,
             nombre: 'La Industria',
