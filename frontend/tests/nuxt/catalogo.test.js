@@ -284,6 +284,31 @@ describe('formulario de un producto de supermercado', () => {
       stockMinimo: null,
       // En un supermercado, un producto nuevo controla inventario.
       controlaStock: true,
+      // Y no es tecla rápida de la caja hasta que se marque.
+      teclaRapida: false,
     });
+  });
+
+  it('se marca como tecla rápida de la caja', async () => {
+    simularBackend(fetchFalso, {
+      'PATCH /productos/pan': (opciones) => ({ ...ARROZ, id: 'pan', ...opciones.body }),
+    });
+    const formulario = await mountSuspended(FormularioProducto, {
+      props: {
+        categorias: CATEGORIAS,
+        producto: { ...ARROZ, id: 'pan', nombre: 'Pan francés', precio: '500', codigos: [] },
+      },
+    });
+
+    // El interruptor se encuentra por su etiqueta (el label apunta al botón).
+    const etiqueta = formulario
+      .findAll('label')
+      .find((label) => label.text() === 'Tecla rápida en la caja');
+    const tecla = formulario.find(`#${etiqueta?.attributes('for')}`);
+    await tecla.trigger('click');
+    await formulario.find('form').trigger('submit');
+
+    await vi.waitFor(() => expect(formulario.emitted('guardado')).toBeTruthy());
+    expect(llamadasA('PATCH /productos/pan')[0].body).toMatchObject({ teclaRapida: true });
   });
 });

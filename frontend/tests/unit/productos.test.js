@@ -7,6 +7,8 @@ import {
   codigosDelTexto,
   datosDeUnidad,
   describirCamposImportados,
+  digitoDeControlEan13,
+  ejemploDeEtiqueta,
   esCodigoValido,
   esPluValido,
   estaPorAgotarse,
@@ -80,5 +82,23 @@ describe('importación', () => {
   it('el Excel lleva la fecha de Colombia en el nombre', () => {
     // 11 p. m. del 24 en Colombia ya es el 25 en UTC.
     expect(nombreDelExcel(new Date('2026-11-25T04:00:00Z'))).toBe('productos-2026-11-24.xlsx');
+  });
+});
+
+describe('etiquetas de la balanza', () => {
+  it('calcula el dígito de control de un EAN-13', () => {
+    // 4006381333931: el ejemplo clásico de EAN-13.
+    expect(digitoDeControlEan13('400638133393')).toBe(1);
+  });
+
+  it('arma el ejemplo con los dígitos del PLU del negocio y siempre 13 dígitos', () => {
+    for (const digitos of [4, 5, 6]) {
+      const { prefijo, plu, gramos, control } = ejemploDeEtiqueta(digitos);
+      const codigo = `${prefijo}${plu}${gramos}${control}`;
+      expect(codigo).toMatch(/^2\d{12}$/);
+      expect(plu).toHaveLength(digitos);
+      expect(Number(control)).toBe(digitoDeControlEan13(codigo.slice(0, 12)));
+    }
+    expect(ejemploDeEtiqueta(5)).toMatchObject({ prefijo: '20', plu: '00012', gramos: '01250' });
   });
 });

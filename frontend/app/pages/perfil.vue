@@ -1,11 +1,15 @@
 <!--
-  Perfil: quién está en la sesión, preferencias del dispositivo, modo cocina, cambiar la
-  contraseña y cerrar sesión.
+  Perfil: quién está en la sesión, preferencias del dispositivo, modo cocina, el PIN para
+  autorizar en la caja (SuperZenda), cambiar la contraseña y cerrar sesión.
 -->
 <script setup>
 definePageMeta({ seccion: 'perfil' });
 
 const sesion = useSesionStore();
+/** En un supermercado, quien autoriza en la caja (supervisor, administrador, dueño) tiene PIN. */
+const conPin = computed(
+  () => sesion.tipoNegocio === 'supermercado' && puede(sesion.rol, 'autorizarEnCaja'),
+);
 </script>
 
 <template>
@@ -55,6 +59,8 @@ const sesion = useSesionStore();
         label="Usar como cocina"
       />
     </section>
+
+    <FormularioPin v-if="conPin" />
 
     <FormularioContrasena />
 

@@ -82,3 +82,19 @@ export function generarContrasena(alAzar = alAzarSeguro) {
     if (contrasenaValida(contrasena)) return contrasena;
   }
 }
+
+/**
+ * Indica si un PIN de autorización (SuperZenda) es de los primeros que alguien probaría: todos
+ * los dígitos iguales (0000) o seguidos hacia arriba o hacia abajo (1234, 98765). Es la misma
+ * regla del backend (autorizaciones.schemas.js).
+ * @param {string} pin
+ */
+export function esPinFacilDeAdivinar(pin) {
+  const digitos = [...pin].map(Number);
+  const pasos = digitos
+    .slice(1)
+    .map((digito, indice) => digito - /** @type {number} */ (digitos[indice]));
+  const todosIguales = pasos.every((paso) => paso === 0);
+  const seguidos = pasos.every((paso) => paso === 1) || pasos.every((paso) => paso === -1);
+  return todosIguales || seguidos;
+}

@@ -7,6 +7,7 @@
 const abierto = defineModel('abierto', { type: Boolean, default: false });
 
 const recibos = useRecibosStore();
+const sesion = useSesionStore();
 const toast = useToast();
 const { imprimir } = useImpresionDeRecibo();
 
@@ -131,7 +132,8 @@ async function reimprimir(recibo) {
                 </span>
               </p>
               <p class="truncate text-sm text-muted">
-                {{ nombreDelPedido(recibo.pedido) }} · {{ fechaRelativa(recibo.emitidoEn) }}
+                {{ nombreDelPedido(recibo.pedido, sesion.tipoNegocio) }} ·
+                {{ fechaRelativa(recibo.emitidoEn) }}
               </p>
               <p class="text-xs text-muted">{{ metodosDePago(recibo) }}</p>
             </div>

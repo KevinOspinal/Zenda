@@ -27,6 +27,8 @@ const pagos = computed(() => pagosDelRecibo(props.pedido));
 const valorDomicilio = computed(() => aDecimal(props.pedido.valorDomicilio ?? 0));
 const propina = computed(() => aDecimal(props.pedido.propina ?? 0));
 const tipo = computed(() => tipoDelPedido(props.pedido));
+/** En un supermercado la venta no es de "mostrador": se llama "Venta". */
+const tipoNegocio = computed(() => props.negocio?.tipoNegocio ?? useSesionStore().tipoNegocio);
 const cliente = computed(() => props.pedido.cliente ?? null);
 </script>
 
@@ -53,8 +55,8 @@ const cliente = computed(() => props.pedido.cliente ?? null);
       <p v-if="copia" class="text-center font-bold">*** COPIA ***</p>
       <p>Fecha: {{ formatearFechaYHora(pedido.recibo.emitidoEn) }}</p>
       <p>
-        Pedido: {{ nombreDelPedido(pedido) }}
-        <template v-if="tipo !== 'mesa'">({{ TIPOS_PEDIDO[tipo].etiqueta }})</template>
+        Pedido: {{ nombreDelPedido(pedido, tipoNegocio) }}
+        <template v-if="tipo !== 'mesa'">({{ datosDelTipo(tipo, tipoNegocio).etiqueta }})</template>
       </p>
       <p v-if="quienAtendio(pedido)">{{ quienAtendio(pedido) }}</p>
       <p v-if="cliente">

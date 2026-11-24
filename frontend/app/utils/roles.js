@@ -19,7 +19,7 @@ import { tieneModulo } from './modulos.js';
 // dueño y además lo que el dueño no: los usuarios, los domiciliarios y la facturación.
 
 /**
- * @typedef {'administrador_zenda' | 'dueno' | 'administrador' | 'cajero' | 'mesero' | 'cocina' | 'domiciliario'} Rol
+ * @typedef {'administrador_zenda' | 'dueno' | 'administrador' | 'supervisor' | 'cajero' | 'mesero' | 'cocina' | 'domiciliario'} Rol
  */
 
 /** @type {Readonly<Record<Rol, { etiqueta: string, icono: string }>>} */
@@ -27,6 +27,8 @@ export const ROLES = Object.freeze({
   administrador_zenda: { etiqueta: 'Administrador Zenda', icono: 'i-lucide-shield-user' },
   dueno: { etiqueta: 'Dueño', icono: 'i-lucide-crown' },
   administrador: { etiqueta: 'Administrador', icono: 'i-lucide-briefcase' },
+  // Solo SuperZenda: vende como el cajero y autoriza con su PIN lo delicado de las cajas.
+  supervisor: { etiqueta: 'Supervisor', icono: 'i-lucide-user-check' },
   cajero: { etiqueta: 'Cajero', icono: 'i-lucide-calculator' },
   mesero: { etiqueta: 'Mesero', icono: 'i-lucide-hand-platter' },
   cocina: { etiqueta: 'Cocina', icono: 'i-lucide-chef-hat' },
@@ -37,6 +39,7 @@ const TODOS = /** @type {Rol[]} */ ([
   'administrador_zenda',
   'dueno',
   'administrador',
+  'supervisor',
   'cajero',
   'mesero',
   'cocina',
@@ -47,11 +50,28 @@ const ATIENDEN = /** @type {Rol[]} */ ([
   'administrador_zenda',
   'dueno',
   'administrador',
+  'supervisor',
   'cajero',
   'mesero',
 ]);
 const GERENCIA = /** @type {Rol[]} */ (['administrador_zenda', 'dueno', 'administrador']);
-const CAJA = /** @type {Rol[]} */ (['administrador_zenda', 'dueno', 'administrador', 'cajero']);
+const CAJA = /** @type {Rol[]} */ ([
+  'administrador_zenda',
+  'dueno',
+  'administrador',
+  'supervisor',
+  'cajero',
+]);
+/**
+ * Quienes autorizan lo delicado de la caja (SuperZenda): lo hacen sin PIN en su propia caja y
+ * con su PIN en la de un cajero. También anulan ventas.
+ */
+const AUTORIZAN = /** @type {Rol[]} */ ([
+  'administrador_zenda',
+  'dueno',
+  'administrador',
+  'supervisor',
+]);
 /** Los que marcan los platos como "preparando" o "listo". El mesero no: eso lo sabe la cocina. */
 const PREPARAN = /** @type {Rol[]} */ ([
   'administrador_zenda',
@@ -73,7 +93,8 @@ export const PERMISOS = Object.freeze({
   tomarPedidos: ATIENDEN,
   prepararPlatos: PREPARAN, // y usar el dispositivo como pantalla de cocina
   cobrar: CAJA,
-  anularPedidos: GERENCIA,
+  anularPedidos: AUTORIZAN,
+  autorizarEnCaja: AUTORIZAN, // quitar productos o cancelar una venta sin pedir el PIN
   manejarCaja: CAJA, // abrir, ver y cerrar el turno
   verHistorialDeCaja: GERENCIA,
   gestionarClientes: CAJA,
@@ -273,6 +294,7 @@ export const INICIO_POR_ROL = Object.freeze({
   administrador_zenda: '/reportes',
   dueno: '/reportes',
   administrador: '/reportes',
+  supervisor: '/caja',
   cajero: '/caja',
   mesero: '/mesas',
   cocina: '/cocina',

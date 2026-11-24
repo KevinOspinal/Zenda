@@ -10,7 +10,9 @@
   - "Tu plan de Zenda": el plan, hasta cuándo está pagado y su estado. El dueño lo ve y le
     escribe a Zenda para renovarlo; el administrador de Zenda registra los pagos, lo corrige o
     suspende la cuenta.
-  - Un supermercado (SuperZenda) no tiene propina ni domicilios: esas dos partes no salen.
+  - Un supermercado (SuperZenda) no tiene propina ni domicilios: esas dos partes no salen. Trae
+    en cambio la caja: el formato de las etiquetas de la balanza y la guía para imprimir el
+    recibo sin diálogo y abrir el cajón.
 -->
 <script setup>
 // Sin el aviso del plan de arriba: esta página ya muestra "Tu plan de Zenda".
@@ -176,6 +178,11 @@ async function guardar() {
       />
       <DatosDelRecibo :negocio="negocio" @guardado="(guardado) => (negocio = guardado)" />
       <ConfiguracionBreB :negocio="negocio" @guardado="(guardado) => (negocio = guardado)" />
+      <CajaDelSupermercado
+        v-if="sesion.tipoNegocio === 'supermercado'"
+        :negocio="negocio"
+        @guardado="(guardado) => (negocio = guardado)"
+      />
 
       <section
         v-if="sesion.esRestaurante"

@@ -24,6 +24,7 @@ const ahora = useAhora(30_000);
 const busqueda = ref('');
 
 /** @typedef {import('~/utils/pedidos.js').TipoPedido} TipoPedido */
+const sesion = useSesionStore();
 /** Filtro por tipo: 'todos' o un tipo de pedido. */
 const filtro = ref(/** @type {'todos' | TipoPedido} */ ('todos'));
 
@@ -34,8 +35,7 @@ const filtros = computed(() => {
     { valor: 'todos', etiqueta: 'Todos', icono: 'i-lucide-list', cantidad: props.pedidos.length },
     .../** @type {TipoPedido[]} */ (['mesa', 'mostrador', 'domicilio']).map((tipo) => ({
       valor: tipo,
-      etiqueta: TIPOS_PEDIDO[tipo].etiqueta,
-      icono: TIPOS_PEDIDO[tipo].icono,
+      ...datosDelTipo(tipo, sesion.tipoNegocio),
       cantidad: cuantos(tipo),
     })),
   ];
@@ -62,7 +62,7 @@ const visibles = computed(() => {
     (pedido) =>
       (filtro.value === 'todos' || tipoDelPedido(pedido) === filtro.value) &&
       // Se busca por mesa, número del día o nombre del cliente ("#15 · Juan").
-      (!texto || nombreDelPedido(pedido).toLowerCase().includes(texto)),
+      (!texto || nombreDelPedido(pedido, sesion.tipoNegocio).toLowerCase().includes(texto)),
   );
 });
 </script>
@@ -148,14 +148,14 @@ const visibles = computed(() => {
         >
           <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-elevated">
             <UIcon
-              :name="TIPOS_PEDIDO[tipoDelPedido(pedido)].icono"
+              :name="datosDelTipo(tipoDelPedido(pedido), sesion.tipoNegocio).icono"
               class="size-5 text-toned"
-              :aria-label="TIPOS_PEDIDO[tipoDelPedido(pedido)].etiqueta"
+              :aria-label="datosDelTipo(tipoDelPedido(pedido), sesion.tipoNegocio).etiqueta"
             />
           </span>
           <span class="min-w-0 flex-1">
             <span class="block truncate font-semibold text-highlighted">
-              {{ nombreDelPedido(pedido) }}
+              {{ nombreDelPedido(pedido, sesion.tipoNegocio) }}
             </span>
             <span class="cifra block text-sm text-muted">
               {{ duracionCorta(minutosTranscurridos(pedido.abiertoEn, ahora)) }}

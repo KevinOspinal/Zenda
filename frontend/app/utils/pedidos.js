@@ -12,6 +12,20 @@ export const TIPOS_PEDIDO = Object.freeze({
   domicilio: { etiqueta: 'Domicilio', icono: 'i-lucide-bike' },
 });
 
+/**
+ * Cómo se llama un tipo de pedido en un tipo de negocio. En un supermercado (SuperZenda) no hay
+ * mostrador: cada compra es una "Venta".
+ * @param {TipoPedido} tipo
+ * @param {string} [tipoNegocio] El tipo del negocio (sin él, restaurante).
+ * @returns {{ etiqueta: string, icono: string }}
+ */
+export function datosDelTipo(tipo, tipoNegocio = 'restaurante') {
+  if (tipo === 'mostrador' && tipoNegocio === 'supermercado') {
+    return { etiqueta: 'Venta', icono: 'i-lucide-shopping-cart' };
+  }
+  return TIPOS_PEDIDO[tipo];
+}
+
 /** Por dónde llegó el pedido. @type {Readonly<Record<OrigenPedido, { etiqueta: string, icono: string }>>} */
 export const ORIGENES_PEDIDO = Object.freeze({
   local: { etiqueta: 'En el local', icono: 'i-lucide-store' },
@@ -31,13 +45,14 @@ export function tipoDelPedido(pedido) {
 
 /**
  * Nombre con el que se reconoce un pedido: la mesa, o el número del día y el cliente.
- * Por ejemplo: "Mesa 4", "#15 · Juan" o "#16 · Mostrador".
+ * Por ejemplo: "Mesa 4", "#15 · Juan", "#16 · Mostrador" o, en un supermercado, "#16 · Venta".
  * @param {{ tipo?: TipoPedido, mesa?: { nombre: string } | null, numero?: number,
  *   nombreCliente?: string | null }} pedido
+ * @param {string} [tipoNegocio] El tipo del negocio (sin él, restaurante).
  */
-export function nombreDelPedido(pedido) {
+export function nombreDelPedido(pedido, tipoNegocio = 'restaurante') {
   if (pedido.mesa) return pedido.mesa.nombre;
-  const quien = pedido.nombreCliente || TIPOS_PEDIDO[tipoDelPedido(pedido)].etiqueta;
+  const quien = pedido.nombreCliente || datosDelTipo(tipoDelPedido(pedido), tipoNegocio).etiqueta;
   return pedido.numero ? `#${pedido.numero} · ${quien}` : quien;
 }
 

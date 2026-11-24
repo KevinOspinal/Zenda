@@ -114,7 +114,8 @@ const porcentajePagado = computed(() =>
     : Math.min(100, estado.value.pagado.dividedBy(estado.value.aPagar).times(100).toNumber()),
 );
 const titulo = computed(
-  () => `Cobrar · ${pedido.value ? nombreDelPedido(pedido.value) : 'Mostrador'}`,
+  () =>
+    `Cobrar · ${pedido.value ? nombreDelPedido(pedido.value, sesion.tipoNegocio) : datosDelTipo('mostrador', sesion.tipoNegocio).etiqueta}`,
 );
 
 // 3. Confirmar el cobro.

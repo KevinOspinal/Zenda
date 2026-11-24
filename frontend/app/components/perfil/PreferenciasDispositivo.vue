@@ -1,7 +1,7 @@
 <!--
   Preferencias de este dispositivo: tema (claro, oscuro o automático), sonidos de avisos,
   sonidos al tocar, vibración y, si el negocio entrega recibo de venta, el ancho del papel de
-  su impresora.
+  su impresora y, en la caja de un supermercado, si el recibo se imprime solo al cobrar.
   Se guardan en el dispositivo, no en la cuenta: cada equipo del negocio tiene las suyas.
 -->
 <script setup>
@@ -15,6 +15,11 @@ const ANCHOS_PAPEL = Object.freeze([
   { value: '58', label: '58 mm', description: 'Impresoras pequeñas y portátiles' },
 ]);
 const { isSupported: vibracionDisponible } = useVibrate();
+/** La caja rápida de SuperZenda puede imprimir el recibo sola al cobrar. */
+const cajaRapida = computed(
+  () =>
+    imprimeRecibos.value && sesion.tipoNegocio === 'supermercado' && puede(sesion.rol, 'cobrar'),
+);
 
 const TEMAS = Object.freeze([
   { valor: 'light', etiqueta: 'Claro', icono: 'i-lucide-sun' },
@@ -88,5 +93,12 @@ const TEMAS = Object.freeze([
         variant="card"
       />
     </UFormField>
+    <USwitch
+      v-if="cajaRapida"
+      v-model="preferencias.imprimirAlCobrar"
+      size="lg"
+      label="Imprimir el recibo al cobrar"
+      description="En la caja, el recibo sale apenas se cobra. Para que salga sin el diálogo de impresión, mira la guía en Configuración."
+    />
   </section>
 </template>

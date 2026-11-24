@@ -1,6 +1,7 @@
 <!--
   Auditoría (el dueño y el administrador de Zenda): quién anuló ventas, cambió precios, cerró
-  la caja o ajustó el inventario, y cuándo. Se filtra por acción y por fechas. El registro no se
+  la caja o ajustó el inventario, y cuándo. En un supermercado, también lo que se quitó o se
+  canceló en la caja y quién lo autorizó con su PIN. Se filtra por acción y por fechas. El registro no se
   puede editar.
 -->
 <script setup>
@@ -39,53 +40,7 @@ async function cargar() {
 cargar();
 watch([accion, desde, hasta], cargar);
 
-/** Nombres legibles de los datos que guarda cada registro. */
-const NOMBRES_DETALLE = Object.freeze({
-  anterior: 'Antes',
-  nuevo: 'Ahora',
-  motivo: 'Motivo',
-  total: 'Total',
-  estadoAnterior: 'Estado anterior',
-  efectivoEsperado: 'Efectivo esperado',
-  montoContado: 'Contado',
-  diferencia: 'Diferencia',
-  cantidad: 'Cantidad',
-  rol: 'Rol',
-  llaveAnterior: 'Llave antes',
-  llaveNueva: 'Llave ahora',
-  qrAnterior: 'QR antes',
-  qrNuevo: 'QR ahora',
-  producto: 'Producto',
-  precioAnterior: 'Precio antes',
-  precioNuevo: 'Precio ahora',
-  productosActualizados: 'Productos ajustados',
-  // Precios en bloque e importación de productos (SuperZenda).
-  forma: 'Forma',
-  cambio: 'Cambio',
-  redondeo: 'Redondeo',
-  categoria: 'Categoría',
-  productos: 'Productos',
-  nuevos: 'Nuevos',
-  actualizados: 'Actualizados',
-  opcionesActualizadas: 'Opciones ajustadas',
-  nota: 'Nota',
-});
-
-/**
- * Datos del registro listos para mostrar. Los objetos anidados se omiten, salvo el plan de
- * Zenda de antes y de ahora, que se resume en una línea.
- * @param {Record<string, unknown> | null} detalle
- */
-function lineasDeDetalle(detalle) {
-  return Object.entries(detalle ?? {})
-    .filter(
-      ([, valor]) => valor !== null && (typeof valor !== 'object' || esSuscripcionGuardada(valor)),
-    )
-    .map(([clave, valor]) => ({
-      nombre: NOMBRES_DETALLE[/** @type {keyof typeof NOMBRES_DETALLE} */ (clave)] ?? clave,
-      valor: esSuscripcionGuardada(valor) ? resumenDeSuscripcion(valor) : String(valor),
-    }));
-}
+// El detalle de cada registro en líneas legibles: ver utils/auditoria.js.
 </script>
 
 <template>

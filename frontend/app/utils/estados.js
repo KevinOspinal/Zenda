@@ -172,6 +172,14 @@ export const ACCIONES_AUDITORIA = Object.freeze({
     icono: 'i-lucide-file-up',
   },
   anular_venta: { etiqueta: 'Venta anulada', color: 'error', icono: 'i-lucide-ban' },
+  // SuperZenda: lo que se quita en la caja antes de cobrar, autorizado por un supervisor.
+  quitar_producto_de_venta: {
+    etiqueta: 'Producto quitado en la caja',
+    color: 'warning',
+    icono: 'i-lucide-scan-barcode',
+  },
+  cancelar_venta: { etiqueta: 'Venta cancelada en la caja', color: 'error', icono: 'i-lucide-x' },
+  cambiar_pin: { etiqueta: 'PIN de autorización', color: 'info', icono: 'i-lucide-key-round' },
   cerrar_caja: { etiqueta: 'Cierre de caja', color: 'info', icono: 'i-lucide-lock' },
   ajustar_inventario: {
     etiqueta: 'Ajuste de inventario',

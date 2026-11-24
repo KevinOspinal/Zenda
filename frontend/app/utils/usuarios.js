@@ -57,6 +57,7 @@ export const ESTADOS_CUENTA = Object.freeze({
 export const ROLES_ASIGNABLES = /** @type {const} */ ([
   'dueno',
   'administrador',
+  'supervisor',
   'cajero',
   'mesero',
   'cocina',
@@ -65,7 +66,8 @@ export const ROLES_ASIGNABLES = /** @type {const} */ ([
 /** @typedef {(typeof ROLES_ASIGNABLES)[number]} RolAsignable */
 
 /**
- * Los roles que se asignan en un tipo de negocio: un supermercado no tiene meseros ni cocina.
+ * Los roles que se asignan en un tipo de negocio: un supermercado no tiene meseros ni cocina, y
+ * el supervisor es solo de los supermercados.
  * @param {string} [tipo] El tipo del negocio (sin él, restaurante).
  * @returns {RolAsignable[]}
  */
@@ -79,6 +81,7 @@ export const DESCRIPCION_DE_ROL = Object.freeze(
     administrador_zenda: 'El equipo de Zenda: las cuentas, los domiciliarios y la facturación',
     dueno: 'Todo el negocio: menú, caja, reportes, configuración y auditoría',
     administrador: 'Menú, inventario, reportes y caja',
+    supervisor: 'Vender y cobrar, manejar la caja y autorizar con su PIN',
     cajero: 'Cobrar, abrir y cerrar la caja',
     mesero: 'Tomar pedidos y enviarlos a la cocina',
     cocina: 'La tableta de la cocina: ve las comandas y marca los platos listos',
@@ -121,6 +124,10 @@ export const TONOS_DE_ROL = Object.freeze({
   administrador: {
     fondo: 'bg-cyan-100 dark:bg-cyan-500/20',
     texto: 'text-cyan-700 dark:text-cyan-300',
+  },
+  supervisor: {
+    fondo: 'bg-sky-100 dark:bg-sky-500/20',
+    texto: 'text-sky-700 dark:text-sky-300',
   },
   cajero: {
     fondo: 'bg-teal-100 dark:bg-teal-500/20',
@@ -186,7 +193,7 @@ export function conteoDeCuentas(cuentas, ahora = new Date()) {
  * domiciliarios no cuentan, ni la cuenta del administrador de Zenda.
  */
 export const ROLES_CON_LIMITE = /** @type {readonly Rol[]} */ (
-  Object.freeze(['dueno', 'administrador', 'cajero', 'mesero'])
+  Object.freeze(['dueno', 'administrador', 'supervisor', 'cajero', 'mesero'])
 );
 
 /**

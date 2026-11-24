@@ -74,10 +74,15 @@ export function esPlanInicial(clave) {
 
 /**
  * Roles que existen solo en un tipo de negocio, como en el backend. Los que no están aquí son
- * de los dos. Un supermercado no tiene meseros ni pantalla de cocina.
+ * de los dos. Un supermercado no tiene meseros ni pantalla de cocina; el supervisor es de sus
+ * cajas.
  * @type {Readonly<Partial<Record<import('./roles.js').Rol, TipoNegocio>>>}
  */
-const ROLES_DE_UN_NICHO = Object.freeze({ mesero: 'restaurante', cocina: 'restaurante' });
+const ROLES_DE_UN_NICHO = Object.freeze({
+  mesero: 'restaurante',
+  cocina: 'restaurante',
+  supervisor: 'supermercado',
+});
 
 /**
  * Indica si un rol se puede usar en un tipo de negocio.

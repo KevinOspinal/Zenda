@@ -26,7 +26,7 @@ const sePuedeDividir = computed(() =>
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
         <h2 class="truncate text-xl font-bold text-highlighted">
-          {{ nombreDelPedido(pedido) }}
+          {{ nombreDelPedido(pedido, sesion.tipoNegocio) }}
         </h2>
         <p class="text-sm text-muted">Abierto {{ haceCuanto(pedido.abiertoEn) }}</p>
         <p v-if="pedido.entrega" class="mt-1 flex items-start gap-1 text-sm text-default">

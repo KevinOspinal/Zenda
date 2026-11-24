@@ -13,7 +13,10 @@
 // las renovaciones simultáneas comparten una misma promesa.
 
 /** @typedef {import('~/utils/roles.js').Rol} Rol */
-/** @typedef {{ id: string, nombre: string, email: string, rol: Rol }} Usuario */
+/**
+ * @typedef {{ id: string, nombre: string, email: string, rol: Rol, tienePin?: boolean }} Usuario
+ * `tienePin`: ya creó su PIN para autorizar en la caja (SuperZenda).
+ */
 /**
  * @typedef {{ id: string, nombre: string, nit: string, ciudad?: string | null,
  *   regimenImpuesto?: string, tipoNegocio?: import('~/utils/nichos.js').TipoNegocio,

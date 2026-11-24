@@ -52,12 +52,19 @@ describe('las dos marcas', () => {
 });
 
 describe('roles por tipo de negocio', () => {
-  it('un supermercado no tiene meseros ni cocina', () => {
+  it('un supermercado no tiene meseros ni cocina, y un restaurante no tiene supervisor', () => {
     expect(rolDelNicho('mesero', 'supermercado')).toBe(false);
     expect(rolDelNicho('cocina', 'supermercado')).toBe(false);
     expect(rolDelNicho('cajero', 'supermercado')).toBe(true);
+    expect(rolDelNicho('supervisor', 'supermercado')).toBe(true);
     expect(rolDelNicho('mesero', 'restaurante')).toBe(true);
-    expect(rolesAsignablesDe('supermercado')).toEqual(['dueno', 'administrador', 'cajero']);
+    expect(rolDelNicho('supervisor', 'restaurante')).toBe(false);
+    expect(rolesAsignablesDe('supermercado')).toEqual([
+      'dueno',
+      'administrador',
+      'supervisor',
+      'cajero',
+    ]);
     expect(rolesAsignablesDe()).toEqual(['dueno', 'administrador', 'cajero', 'mesero', 'cocina']);
   });
 

@@ -81,14 +81,14 @@ describe('SuperZenda', () => {
     expect(llamadas()).not.toContain('GET /mesas');
   });
 
-  it('sus cuentas solo pueden ser de dueño, administrador o cajero', async () => {
+  it('sus cuentas solo pueden ser de dueño, administrador, supervisor o cajero', async () => {
     sesionEnElSupermercado('administrador_zenda');
     const formulario = await mountSuspended(FormularioUsuario);
 
     const roles = formulario
       .findAll('button[role="radio"]')
       .map((radio) => radio.attributes('value'));
-    expect(roles).toEqual(['dueno', 'administrador', 'cajero']);
+    expect(roles).toEqual(['dueno', 'administrador', 'supervisor', 'cajero']);
     // Una cuenta nueva empieza como cajero.
     expect(formulario.find('button[role="radio"][value="cajero"]').attributes('aria-checked')).toBe(
       'true',

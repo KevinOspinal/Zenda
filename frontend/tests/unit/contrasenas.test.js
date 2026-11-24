@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   LARGO_MAXIMO_CONTRASENA,
   contrasenaValida,
+  esPinFacilDeAdivinar,
   generarContrasena,
   requisitosDe,
 } from '../../app/utils/contrasenas.js';
@@ -57,5 +58,19 @@ describe('generarContrasena', () => {
       return bytes;
     };
     expect(generarContrasena(alAzar)).toBe('2A2A-2A2A-2A2A');
+  });
+});
+
+describe('esPinFacilDeAdivinar', () => {
+  it('descarta los dígitos iguales y los seguidos, hacia arriba o hacia abajo', () => {
+    for (const pin of ['0000', '1111', '1234', '456789', '9876', '3210']) {
+      expect(esPinFacilDeAdivinar(pin)).toBe(true);
+    }
+  });
+
+  it('acepta un PIN cualquiera', () => {
+    for (const pin of ['4831', '1243', '0001', '135790']) {
+      expect(esPinFacilDeAdivinar(pin)).toBe(false);
+    }
   });
 });

@@ -4,7 +4,8 @@
   (término, adiciones...), si controla inventario y si está activo. Las reglas copian las del
   backend; un cambio de precio queda en la auditoría.
   En un supermercado (SuperZenda) no hay opciones, pero sí códigos de barras, unidad de venta,
-  PLU, marca, costo y existencias mínimas (CamposDeSupermercado).
+  PLU, marca, costo y existencias mínimas (CamposDeSupermercado), y si es una tecla rápida de la
+  caja (lo que se vende sin código, como el pan).
 -->
 <script setup>
 import { z } from 'zod';
@@ -73,6 +74,7 @@ const datos = reactive({
   marca: props.producto?.marca ?? '',
   costo: props.producto?.costo ? montoComoTexto(props.producto.costo) : '',
   stockMinimo: props.producto?.stockMinimo ? formatearCantidad(props.producto.stockMinimo) : '',
+  teclaRapida: props.producto?.teclaRapida ?? false,
 });
 const error = ref('');
 
@@ -111,6 +113,7 @@ function datosDeSupermercado() {
     marca: datos.marca.trim() || null,
     costo: datos.costo || null,
     stockMinimo: datos.stockMinimo.trim().replace(',', '.') || null,
+    teclaRapida: datos.teclaRapida,
   };
 }
 
@@ -233,6 +236,13 @@ async function guardar() {
           ? 'Cada venta descuenta de sus existencias.'
           : 'Cada venta descuenta una unidad (por ejemplo, bebidas embotelladas).'
       "
+    />
+    <USwitch
+      v-if="esSupermercado"
+      v-model="datos.teclaRapida"
+      size="lg"
+      label="Tecla rápida en la caja"
+      :description="`Para lo que se vende sin código, como el pan: en Vender se agrega con un toque. La caja muestra hasta ${MAXIMO_TECLAS_RAPIDAS}.`"
     />
     <USwitch
       v-model="datos.activo"
