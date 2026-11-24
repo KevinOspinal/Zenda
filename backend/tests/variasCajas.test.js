@@ -196,13 +196,17 @@ describe('las cajas del supermercado', () => {
     expect(enUnRestaurante.body.error.code).toBe('CAJAS_SOLO_EN_SUPERMERCADOS');
   });
 
-  it('los planes de SuperZenda dicen cuántas cajas traen', async () => {
+  it('los planes de SuperZenda dicen cuántas cajas y cuántos usuarios traen', async () => {
     const res = await llamar('get', '/planes', superAhorro.encabezados.dueno);
 
-    const cajas = Object.fromEntries(
-      res.body.planes.map((/** @type {any} */ plan) => [plan.clave, plan.maxCajas]),
-    );
-    expect(cajas).toMatchObject({ super_esencial: 2, super: 4, super_pro: 8 });
+    /** @param {string} campo */
+    const porPlan = (campo) =>
+      Object.fromEntries(
+        res.body.planes.map((/** @type {any} */ plan) => [plan.clave, plan[campo]]),
+      );
+    expect(porPlan('maxCajas')).toMatchObject({ super_esencial: 2, super: 4, super_pro: 8 });
+    // Coherentes con las cajas: unas 2,3 personas por caja abierta todo el día, más el resto.
+    expect(porPlan('maxUsuarios')).toMatchObject({ super_esencial: 5, super: 15, super_pro: 30 });
   });
 
   it('un negocio no ve ni cambia las cajas de otro, y un restaurante no tiene cajas', async () => {

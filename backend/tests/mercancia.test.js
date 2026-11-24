@@ -84,11 +84,15 @@ beforeAll(async () => {
     tipoNegocio: 'supermercado',
     regimenImpuesto: 'no_responsable',
   });
-  // Super Esencial no trae el módulo de inventario.
+  // Un supermercado al que Zenda le quitó el inventario de su plan (todos los planes lo traen).
   superPequeno = await crearNegocioDePrueba('620000003', {
     tipoNegocio: 'supermercado',
     regimenImpuesto: 'no_responsable',
     plan: 'super_esencial',
+  });
+  await prisma.tenant.update({
+    where: { id: superPequeno.tenantId },
+    data: { modulosQuitados: ['inventario'] },
   });
   restaurante = await crearNegocioDePrueba('620000004');
 
