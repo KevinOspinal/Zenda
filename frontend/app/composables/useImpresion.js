@@ -5,6 +5,10 @@
 // No se abre en otra pestaña: esa pestaña tendría que renovar la sesión y podría cerrar la de
 // la caja.
 //
+// La hoja sale a la medida del documento, como un tiquete de supermercado: el ancho del rollo
+// elegido en este dispositivo (80 o 58 mm) y el largo de lo que se imprime (ver hojaDelRecibo).
+// Sin esto, el navegador usaría una hoja carta con el recibo en una esquina.
+//
 // Hay dos documentos: el recibo de venta (ver useImpresionDeRecibo) y la precuenta (ver
 // useImpresionDePrecuenta). Solo uno se imprime a la vez.
 
@@ -14,12 +18,30 @@
  * `fecha` de la precuenta: cuándo se imprimió.
  */
 
+/** Id de la regla con el tamaño de la hoja (una sola, se actualiza en cada impresión). */
+const ID_DEL_TAMANO_DE_HOJA = 'zenda-tamano-de-hoja';
+
 export function useImpresion() {
   /** Documento que se está imprimiendo (o el último que se imprimió). */
   const documento = useState(
     'documento-para-imprimir',
     () => /** @type {DocumentoParaImprimir | null} */ (null),
   );
+  const preferencias = usePreferenciasStore();
+
+  /** Mide el documento ya dibujado y deja la hoja de su ancho de rollo y de su largo. */
+  function ajustarLaHoja() {
+    const zona = document.querySelector('.zona-impresion');
+    if (!zona) return;
+    let regla = document.getElementById(ID_DEL_TAMANO_DE_HOJA);
+    if (!regla) {
+      regla = document.createElement('style');
+      regla.id = ID_DEL_TAMANO_DE_HOJA;
+      document.head.append(regla);
+    }
+    const alto = zona.getBoundingClientRect().height;
+    regla.textContent = `@media print { ${hojaDelRecibo(preferencias.anchoRecibo, alto)} }`;
+  }
 
   /**
    * Dibuja el documento en la zona de impresión y abre el diálogo de impresión.
@@ -27,8 +49,9 @@ export function useImpresion() {
    */
   async function imprimir(nuevo) {
     documento.value = nuevo;
-    // Se espera a que el documento esté dibujado antes de abrir el diálogo.
+    // Se espera a que el documento esté dibujado para medirlo y abrir el diálogo.
     await nextTick();
+    ajustarLaHoja();
     window.print();
   }
 

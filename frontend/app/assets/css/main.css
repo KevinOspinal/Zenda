@@ -278,22 +278,24 @@ input[type='search']::-webkit-search-cancel-button {
   --zenda-pago-otro: #9085e9;
 }
 
-/* Impresión del recibo de venta y de la precuenta: solo se imprime la zona del recibo, sin la app alrededor
-   (ver DocumentoParaImprimir). Sin márgenes, para la impresora térmica. */
+/* Impresión del recibo de venta y de la precuenta: solo sale la zona del documento, que va
+   directo en el body (ver DocumentoParaImprimir). Lo demás se quita sin dejar su espacio: si lo
+   dejara, saldrían hojas en blanco detrás del recibo. Sin márgenes, para la impresora térmica;
+   el tamaño de la hoja (el ancho del rollo y el largo del recibo) lo pone useImpresion al
+   imprimir. */
 @media print {
   @page {
     margin: 0;
   }
-  body * {
-    visibility: hidden;
+  /* Papel blanco aunque la app esté en tema oscuro (si se imprimen los fondos). */
+  html,
+  body {
+    background: white !important;
   }
-  .zona-impresion,
-  .zona-impresion * {
-    visibility: visible;
+  body > :not(.zona-impresion) {
+    display: none !important;
   }
   .zona-impresion {
-    position: absolute;
-    top: 0;
-    left: 0;
+    position: static;
   }
 }

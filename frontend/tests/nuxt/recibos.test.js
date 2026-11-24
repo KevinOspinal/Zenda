@@ -55,6 +55,7 @@ const PEDIDO_COBRADO = {
     },
   ],
   pagos: [{ id: 'pg1', metodo: 'efectivo', monto: '15000', recibido: '20000' }],
+  mesero: { nombre: 'Camilo Torres', rol: 'cajero' },
   cliente: null,
   recibo: { numero: 7, emitidoEn: '2026-10-28T19:45:00.000Z', encabezado: ENCABEZADO },
 };
@@ -101,7 +102,7 @@ afterEach(() => {
 });
 
 describe('recibo de venta', () => {
-  it('trae los datos del negocio, el número, los productos, el pago con su cambio y las leyendas', async () => {
+  it('trae los datos del negocio, el número, quién atendió, los productos, el pago con su cambio y las leyendas', async () => {
     const recibo = await mountSuspended(ReciboDeVenta, { props: { pedido: PEDIDO_COBRADO } });
 
     const texto = recibo.text();
@@ -110,6 +111,7 @@ describe('recibo de venta', () => {
     expect(texto).toContain('Carrera 2 # 98-22');
     expect(texto).toContain('RECIBO DE VENTA No. 000007');
     expect(texto).toContain('#16 · Ana');
+    expect(texto).toContain('Atendió: Camilo Torres');
     expect(texto).toContain('IND Classic Artesanal');
     expect(texto).toContain('Sin cebolla');
     expect(texto).toContain(pesos('15.000'));

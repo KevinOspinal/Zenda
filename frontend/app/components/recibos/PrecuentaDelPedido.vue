@@ -1,8 +1,9 @@
 <!--
-  Precuenta de un pedido abierto, como sale en una impresora térmica (58 u 80 mm) o en PDF: la
-  cuenta que se lleva a la mesa antes de cobrar. Lleva los datos del negocio, los productos, el
-  total, la propina sugerida (voluntaria, Ley 1935 de 2018) y cómo pagar por Bre-B, con el QR
-  del banco y la llave. Siempre negro sobre blanco: es papel, no depende del tema.
+  Precuenta de un pedido abierto, como sale en una impresora térmica (rollo de 80 o 58 mm, ver
+  estiloDelPapel) o en PDF: la cuenta que se lleva a la mesa antes de cobrar. Lleva los datos
+  del negocio, quién atendió, los productos, el total, la propina sugerida (voluntaria, Ley 1935
+  de 2018) y cómo pagar por Bre-B, con el QR del banco y la llave. Siempre negro sobre blanco: es
+  papel, no depende del tema.
   No es un recibo ni una factura: así lo dice al final, para que nadie la presente como pago.
   ⚠️ Pendiente de validar con un contador: el contenido y las leyendas.
 -->
@@ -42,10 +43,11 @@ const conBreB = computed(() => tieneCobroBreB(props.negocio));
 </script>
 
 <template>
-  <!-- Área imprimible: 72 mm en papel de 80 mm y 48 mm en papel de 58 mm. -->
+  <!-- Todo el ancho del rollo, con el texto en lo que se alcanza a imprimir: 72 mm en el papel
+       de 80 mm y 48 mm en el de 58 mm (ver estiloDelPapel). -->
   <article
-    class="space-y-2 bg-white p-[3mm] font-mono leading-snug text-black"
-    :class="ancho === '58' ? 'w-[54mm] text-[10px]' : 'w-[78mm] text-[12px]'"
+    class="space-y-2 bg-white font-mono leading-snug text-black"
+    :style="estiloDelPapel(ancho)"
   >
     <header class="space-y-0.5 text-center">
       <p class="text-[1.25em] font-bold uppercase">{{ negocio.nombre }}</p>
@@ -62,6 +64,7 @@ const conBreB = computed(() => tieneCobroBreB(props.negocio));
         Pedido: {{ nombreDelPedido(pedido) }}
         <template v-if="tipo !== 'mesa'">({{ TIPOS_PEDIDO[tipo].etiqueta }})</template>
       </p>
+      <p v-if="quienAtendio(pedido)">{{ quienAtendio(pedido) }}</p>
     </section>
 
     <section class="space-y-1 border-t border-dashed border-black pt-2">

@@ -11,8 +11,8 @@ const sesion = useSesionStore();
 /** Solo los negocios sin factura electrónica imprimen recibo de venta. */
 const imprimeRecibos = computed(() => !facturaElectronica(sesion.negocio?.regimenImpuesto));
 const ANCHOS_PAPEL = Object.freeze([
-  { value: '80', label: '80 mm', description: 'El más común' },
-  { value: '58', label: '58 mm', description: 'Impresoras pequeñas' },
+  { value: '80', label: '80 mm', description: 'El de los supermercados, el más común' },
+  { value: '58', label: '58 mm', description: 'Impresoras pequeñas y portátiles' },
 ]);
 const { isSupported: vibracionDisponible } = useVibrate();
 
@@ -79,7 +79,7 @@ const TEMAS = Object.freeze([
     <UFormField
       v-if="imprimeRecibos"
       label="Papel de la impresora de recibos"
-      help="El ancho del rollo de la impresora térmica conectada a este equipo."
+      help="El ancho del rollo de la impresora térmica de este equipo. El recibo sale tan largo como su contenido, como un tiquete."
     >
       <URadioGroup
         v-model="preferencias.anchoRecibo"
