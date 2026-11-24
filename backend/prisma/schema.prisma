@@ -404,6 +404,7 @@ model Tenant {
   opciones              Opcion[]
   productosGrupos       ProductoGrupoOpciones[]
   opcionesItems         ItemPedidoOpcion[]
+  promociones           Promocion[]
 
   @@map("tenants")
 }
@@ -538,6 +539,7 @@ model Producto {
   grupos      ProductoGrupoOpciones[]
   // Códigos de barras con los que se escanea (puede tener varios: presentaciones, proveedores).
   codigos     CodigoBarras[]
+  promociones Promocion[]
 
   @@unique([tenantId, plu])
   @@index([tenantId, categoriaId])
@@ -1012,6 +1014,10 @@ model ItemPedido {
   // Lo que le costaba al negocio una unidad al venderla (el costo del producto en ese
   // momento), para el margen. Null si el producto no tenía costo.
   costoUnitario     Decimal?     @map("costo_unitario") @db.Decimal(14, 2)
+  // Promoción de SuperZenda (ver promociones/calculoPromociones.js): lo que se descontó de la
+  // línea, con impuesto incluido, y cuál promoción fue. La línea vale precio × cantidad − descuento.
+  descuento         Decimal      @default(0) @db.Decimal(14, 2)
+  promocionId       String?      @map("promocion_id") @db.Uuid
   estadoCocina      EstadoCocina @default(pendiente) @map("estado_cocina")
   notas             String?
   // Hora exacta en que se agregó. clock_timestamp() (y no now()) para que los ítems
@@ -1021,10 +1027,11 @@ model ItemPedido {
   // (la señal se cayó y la app reintentó), el ítem no se duplica. Único por negocio.
   claveIdempotencia String?      @map("clave_idempotencia") @db.Uuid
 
-  tenant   Tenant             @relation(fields: [tenantId], references: [id])
-  pedido   Pedido             @relation(fields: [pedidoId], references: [id])
-  producto Producto           @relation(fields: [productoId], references: [id])
-  opciones ItemPedidoOpcion[]
+  tenant    Tenant             @relation(fields: [tenantId], references: [id])
+  pedido    Pedido             @relation(fields: [pedidoId], references: [id])
+  producto  Producto           @relation(fields: [productoId], references: [id])
+  promocion Promocion?         @relation(fields: [promocionId], references: [id], onDelete: SetNull)
+  opciones  ItemPedidoOpcion[]
 
   @@unique([tenantId, claveIdempotencia])
   @@index([tenantId, pedidoId])
@@ -1226,4 +1233,48 @@ model MovimientoPuntos {
   @@index([tenantId, clienteId, creadoEn])
   @@index([pedidoId])
   @@map("movimientos_puntos")
+}
+
+// ───────────────────────────── Promociones (SuperZenda) ─────────────────────────────
+
+enum TipoPromocion {
+  // Un porcentaje menos en cada unidad (o kilo).
+  descuento
+  // Lleve N pague M: de cada N unidades, N − M salen gratis (por ejemplo 3×2).
+  lleve_pague
+  // Desde cierta cantidad, cada unidad (o kilo) vale menos.
+  precio_por_cantidad
+
+  @@map("tipo_promocion")
+}
+
+/// Una promoción de un producto que la caja aplica sola mientras está vigente. Si a un producto
+/// le aplican varias, se usa la que más le descuenta al cliente (no se suman).
+model Promocion {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String        @map("tenant_id") @db.Uuid
+  productoId      String        @map("producto_id") @db.Uuid
+  nombre          String        @db.VarChar(80)
+  tipo            TipoPromocion
+  // descuento: porcentaje (20 = 20 %).
+  porcentaje      Decimal?      @db.Decimal(5, 2)
+  // lleve_pague: lleve N pague M.
+  lleve           Int?          @db.SmallInt
+  pague           Int?          @db.SmallInt
+  // precio_por_cantidad: desde esta cantidad, cada unidad vale precioPromocion.
+  cantidadMinima  Decimal?      @map("cantidad_minima") @db.Decimal(12, 3)
+  precioPromocion Decimal?      @map("precio_promocion") @db.Decimal(14, 2)
+  // Días en que rige (hora de Colombia), los dos incluidos. Sin fecha: desde ya o sin fin.
+  desde           DateTime?     @db.Date
+  hasta           DateTime?     @db.Date
+  activa          Boolean       @default(true)
+  creadoEn        DateTime      @default(now()) @map("creado_en") @db.Timestamptz(6)
+  actualizadoEn   DateTime      @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id])
+  producto Producto     @relation(fields: [productoId], references: [id])
+  items    ItemPedido[]
+
+  @@index([tenantId, productoId])
+  @@map("promociones")
 }

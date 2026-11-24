@@ -43,6 +43,7 @@ import {
   gruposParaPedir,
   revisarOpcionesElegidas,
 } from '../opciones/opcionesDeProductos.js';
+import { aplicarPromociones } from '../promociones/promociones.service.js';
 import { puntosDeLaVenta, revertirPuntosDeLaVenta } from '../puntos/puntos.service.js';
 import { calcularLinea, calcularTotalesPedido, obtenerTasaImpuesto } from './calculoImpuestos.js';
 import { calcularPropinaSugerida } from './propina.js';
@@ -1285,9 +1286,9 @@ async function agregarItems(tx, tenantId, pedidoId, items) {
  */
 async function agregarItemsDeLaVenta(tx, tenantId, pedidoId, items) {
   // 1. Traer los productos de la venta en una sola consulta.
-  const { regimenImpuesto } = await tx.tenant.findUniqueOrThrow({
+  const { regimenImpuesto, tipoNegocio } = await tx.tenant.findUniqueOrThrow({
     where: { id: tenantId },
-    select: { regimenImpuesto: true },
+    select: { regimenImpuesto: true, tipoNegocio: true },
   });
   const ids = [...new Set(items.map((item) => item.productoId))];
   const productos = await tx.producto.findMany({
@@ -1333,7 +1334,13 @@ async function agregarItemsDeLaVenta(tx, tenantId, pedidoId, items) {
     };
   });
 
-  // 3. Guardarlas todas juntas y calcular los totales.
+  // 3. Las promociones de hoy (SuperZenda, con el módulo): cada producto con la que más le
+  //    descuenta (ver promociones.service.js).
+  if (tipoNegocio === 'supermercado' && (await tieneModulo(tx, tenantId, 'promociones'))) {
+    await aplicarPromociones(tx, filas, porId);
+  }
+
+  // 4. Guardarlas todas juntas y calcular los totales.
   await tx.itemPedido.createMany({ data: filas });
   await recalcularTotales(tx, pedidoId);
 }
@@ -1347,6 +1354,17 @@ async function agregarItemsDeLaVenta(tx, tenantId, pedidoId, items) {
  *   opciones: { precioExtra: Prisma.Decimal, tasaImpuesto: Prisma.Decimal }[] }} item
  */
 function lineasDelItem(item) {
+  // Con promoción (SuperZenda, sin opciones): la línea vale lo que paga el cliente, y de ahí
+  // salen la base y el impuesto.
+  if (aDecimal(item.descuento ?? 0).greaterThan(0)) {
+    return [
+      calcularLinea({
+        precioConImpuesto: aDecimal(item.precioUnitario).times(item.cantidad).minus(item.descuento),
+        cantidad: 1,
+        tasaImpuesto: item.tasaImpuesto,
+      }),
+    ];
+  }
   const conPrecio = item.opciones.filter((opcion) => opcion.precioExtra.greaterThan(0));
   const precioDelPlato = aDecimal(item.precioUnitario).minus(
     sumar(conPrecio.map((opcion) => opcion.precioExtra)),

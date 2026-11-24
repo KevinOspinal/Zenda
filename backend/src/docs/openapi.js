@@ -15,6 +15,7 @@ import { documentacionConsolaPlanes } from './rutas/consolaPlanes.js';
 import { documentacionDomiciliarios } from './rutas/domiciliarios.js';
 import { documentacionInventarioReportesAuditoria } from './rutas/inventarioReportesAuditoria.js';
 import { documentacionMenu } from './rutas/menu.js';
+import { documentacionPromociones } from './rutas/promociones.js';
 import { documentacionPuntos } from './rutas/puntos.js';
 import { documentacionMercancia } from './rutas/mercancia.js';
 import { documentacionMesasYClientes } from './rutas/mesasYClientes.js';
@@ -356,6 +357,11 @@ export const documentoOpenApi = {
       description: 'SuperZenda: a quién se le compra la mercancía, su plazo y lo que se le debe.',
     },
     {
+      name: 'Promociones',
+      description:
+        'SuperZenda: descuentos, lleve N pague M y precio por cantidad que la caja aplica sola.',
+    },
+    {
       name: 'Puntos',
       description:
         'SuperZenda: puntos por compra. Se ganan al cobrar a nombre de un cliente y se usan para pagar.',
@@ -416,6 +422,7 @@ export const documentoOpenApi = {
     ...documentacionInventarioReportesAuditoria,
     ...documentacionMercancia,
     ...documentacionPuntos,
+    ...documentacionPromociones,
     ...documentacionConsola,
     ...documentacionConsolaPlanes,
     ...documentacionConsolaHistorial,

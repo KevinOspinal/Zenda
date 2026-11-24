@@ -33,7 +33,7 @@ export function obtenerMargen(sesion, rango) {
     const filas = await tx.$queryRaw`
       WITH lineas AS (
         SELECT it.producto_id, it.cantidad, it.costo_unitario,
-               it.precio_unitario * it.cantidad / (1 + it.tasa_impuesto / 100) AS venta
+               (it.precio_unitario * it.cantidad - it.descuento) / (1 + it.tasa_impuesto / 100) AS venta
         FROM items_pedido it
         JOIN pedidos pe ON pe.id = it.pedido_id
         WHERE pe.tenant_id = ${tenantId}::uuid AND pe.estado = 'pagado'

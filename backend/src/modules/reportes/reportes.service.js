@@ -164,7 +164,7 @@ export function obtenerVentasPorProducto(sesion, rango) {
     const filas = await tx.$queryRaw`
       SELECT pr.id AS "productoId", pr.nombre AS producto, ca.nombre AS categoria,
              sum(it.cantidad) AS cantidad,
-             sum(it.precio_unitario * it.cantidad) AS total
+             sum((it.precio_unitario * it.cantidad - it.descuento)) AS total
       FROM items_pedido it
       JOIN pedidos pe    ON pe.id = it.pedido_id
       JOIN productos pr  ON pr.id = it.producto_id

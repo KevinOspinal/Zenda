@@ -27,6 +27,8 @@
 const DE_LOS_DOS = Object.freeze(/** @type {TipoNegocio[]} */ (['restaurante', 'supermercado']));
 /** Solo los restaurantes. */
 const SOLO_RESTAURANTES = Object.freeze(/** @type {TipoNegocio[]} */ (['restaurante']));
+/** Solo los supermercados (SuperZenda). */
+const SOLO_SUPERMERCADOS = Object.freeze(/** @type {TipoNegocio[]} */ (['supermercado']));
 
 /** Módulos opcionales, en el orden en que se muestran (cada uno es un Modulo). */
 export const MODULOS_OPCIONALES = Object.freeze({
@@ -64,6 +66,11 @@ export const MODULOS_OPCIONALES = Object.freeze({
     nombre: 'Historial de turnos de caja',
     descripcion: 'Todos los turnos cerrados, con su resumen y el resultado del arqueo',
     nichos: DE_LOS_DOS,
+  },
+  promociones: {
+    nombre: 'Promociones',
+    descripcion: 'Descuentos, lleve N pague M y precio por cantidad que la caja aplica sola',
+    nichos: SOLO_SUPERMERCADOS,
   },
 });
 

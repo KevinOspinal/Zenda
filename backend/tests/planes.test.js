@@ -4,7 +4,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
-import { CLAVES_MODULOS } from '../src/config/modulos.js';
+import { CLAVES_MODULOS, MODULOS_OPCIONALES } from '../src/config/modulos.js';
 import { prisma } from '../src/lib/db.js';
 import { aDecimal } from '../src/lib/dinero.js';
 import { conNegocio } from '../src/lib/negocio.js';
@@ -205,8 +205,9 @@ describe('catálogo de planes', () => {
         modulos: PRO,
       },
     ]);
+    // Los de los restaurantes (las promociones son de SuperZenda).
     expect(res.body.modulos.map((/** @type {{ clave: string }} */ m) => m.clave)).toEqual(
-      CLAVES_MODULOS,
+      CLAVES_MODULOS.filter((clave) => MODULOS_OPCIONALES[clave].nichos.includes('restaurante')),
     );
     expect(res.body.modulos[0]).toEqual({
       clave: 'domicilios',
