@@ -149,24 +149,23 @@ describe('las cajas del supermercado', () => {
 
   it('el plan limita las cajas activas; una desactivada no cuenta', async () => {
     const admin = superPequeno.encabezados.administrador;
+    // Super Esencial trae 1 caja: la "Caja 1" con la que empieza todo supermercado.
+    const { body } = await llamar('get', '/cajas', admin);
+    const primera = body.cajas.find((/** @type {any} */ caja) => caja.nombre === 'Caja 1');
 
     const segunda = await llamar('post', '/cajas', admin, { nombre: 'Caja 2' });
-    const tercera = await llamar('post', '/cajas', admin, { nombre: 'Caja 3' });
-    const desactivada = await llamar('patch', `/cajas/${segunda.body.id}`, admin, {
-      activa: false,
-    });
-    const terceraYa = await llamar('post', '/cajas', admin, { nombre: 'Caja 3' });
-    const reactivada = await llamar('patch', `/cajas/${segunda.body.id}`, admin, { activa: true });
+    const desactivada = await llamar('patch', `/cajas/${primera.id}`, admin, { activa: false });
+    const segundaYa = await llamar('post', '/cajas', admin, { nombre: 'Caja 2' });
+    const reactivada = await llamar('patch', `/cajas/${primera.id}`, admin, { activa: true });
 
-    expect(segunda.status).toBe(201);
-    expect(tercera.status).toBe(422);
-    expect(tercera.body.error).toEqual({
+    expect(segunda.status).toBe(422);
+    expect(segunda.body.error).toEqual({
       code: 'LIMITE_DE_CAJAS',
-      message: 'Tu plan permite 2 cajas. Desactiva una o habla con Zenda para ampliar el plan',
+      message: 'Tu plan permite 1 caja. Desactiva una o habla con Zenda para ampliar el plan',
     });
     expect(desactivada.status).toBe(200);
     expect(desactivada.body.activa).toBe(false);
-    expect(terceraYa.status).toBe(201);
+    expect(segundaYa.status).toBe(201);
     expect(reactivada.status).toBe(422);
     expect(reactivada.body.error.code).toBe('LIMITE_DE_CAJAS');
   });
@@ -204,7 +203,7 @@ describe('las cajas del supermercado', () => {
       Object.fromEntries(
         res.body.planes.map((/** @type {any} */ plan) => [plan.clave, plan[campo]]),
       );
-    expect(porPlan('maxCajas')).toMatchObject({ super_esencial: 2, super: 4, super_pro: 8 });
+    expect(porPlan('maxCajas')).toMatchObject({ super_esencial: 1, super: 4, super_pro: 8 });
     // Coherentes con las cajas: unas 2,3 personas por caja abierta todo el día, más el resto.
     expect(porPlan('maxUsuarios')).toMatchObject({ super_esencial: 5, super: 15, super_pro: 30 });
   });
