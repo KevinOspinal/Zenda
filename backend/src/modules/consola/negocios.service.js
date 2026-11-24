@@ -19,6 +19,7 @@ import { presentarNegocio } from '../negocios/negocios.service.js';
 import { exigirPlanDelNicho, exigirRegimenDelNicho } from '../negocios/nichoDelNegocio.js';
 import { CAMPOS_SUSCRIPCION } from '../negocios/suscripcion.js';
 import { ajustarSuscripcion, registrarPagoSuscripcion } from '../negocios/suscripcion.service.js';
+import { NOMBRE_PRIMERA_CAJA } from '../cajas/cajas.schemas.js';
 import { ROLES_CON_LIMITE } from '../usuarios/limiteDeUsuarios.js';
 
 /** @typedef {import('../../lib/negocio.js').TransaccionPrisma} TransaccionPrisma */
@@ -199,6 +200,10 @@ export async function crearNegocio(cuentaZendaId, { negocio, tipoNegocio, dueno,
           rol: 'dueno',
         },
       });
+      // Un supermercado empieza con su primera caja: así puede vender desde el primer día.
+      if (tipoNegocio === 'supermercado') {
+        await tx.caja.create({ data: { tenantId, nombre: NOMBRE_PRIMERA_CAJA } });
+      }
       await registrarAuditoria(
         tx,
         { tenantId, cuentaZendaId },

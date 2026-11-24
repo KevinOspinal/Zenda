@@ -7,6 +7,7 @@ import { rutasAuditoria } from './modules/auditoria/auditoria.routes.js';
 import { rutasAuth } from './modules/auth/auth.routes.js';
 import { rutasAutorizaciones } from './modules/autorizaciones/autorizaciones.routes.js';
 import { rutasCaja } from './modules/caja/caja.routes.js';
+import { rutasCajas } from './modules/cajas/cajas.routes.js';
 import { rutasClientes } from './modules/clientes/clientes.routes.js';
 import { rutasAuthConsola } from './modules/consola/auth.routes.js';
 import { rutasHistorialConsola } from './modules/consola/historial.routes.js';
@@ -38,6 +39,7 @@ export const MODULOS = Object.freeze([
   ['/mesas', rutasMesas],
   ['/clientes', rutasClientes],
   ['/caja', rutasCaja],
+  ['/cajas', rutasCajas],
   ['/pedidos', rutasPedidos],
   ['/recibos', rutasRecibos],
   ['/ventas', rutasVentas],

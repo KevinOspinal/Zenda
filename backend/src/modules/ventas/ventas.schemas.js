@@ -11,6 +11,8 @@ export const MAXIMO_LINEAS_POR_VENTA = 300;
 export const esquemaVenta = z.object({
   // Lo genera la caja al empezar la venta y lo repite si reintenta: la venta no se duplica.
   uuidOffline: z.uuid('uuidOffline debe ser un UUID'),
+  // La caja de este equipo: la venta va al turno abierto de esa caja.
+  cajaId: esquemaId,
   // Cada línea como se escaneó. Lo pesado lleva decimales (1.250 kg).
   items: z
     .array(z.object({ productoId: esquemaId, cantidad: esquemaCantidad }))

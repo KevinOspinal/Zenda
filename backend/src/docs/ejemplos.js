@@ -26,6 +26,9 @@ export const ID = Object.freeze({
   opcionTresCuartos: '7e8f9a0b-1c2d-4e3f-8a4b-5c6d7e8f9a0b',
   grupoAdiciones: '4d5e6f70-8192-4a3b-9c4d-5e6f7a8b9c0d',
   opcionQueso: '9a0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d',
+  caja: 'e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b',
+  supervisor: '7d5a4e3c-9f6b-4cad-9e8a-3b4c5d6e7f8a',
+  movimiento: 'f2a3b4c5-d6e7-4f8a-9b0c-1d2e3f4a5b6c',
 });
 
 /** Un token de ejemplo (recortado). Usa el que te entrega POST /auth/login. */

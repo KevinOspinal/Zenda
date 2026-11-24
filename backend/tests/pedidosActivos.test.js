@@ -64,7 +64,13 @@ describe('GET /caja/estado', () => {
     const res = await llamar('get', '/caja/estado', negocio.encabezados.mesero);
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ abierta: false, turnoId: null, abiertoEn: null });
+    expect(res.body).toEqual({
+      abierta: false,
+      turnoId: null,
+      abiertoEn: null,
+      cajaId: null,
+      abiertoPor: null,
+    });
   });
 
   it('cuando el cajero abre la caja, el mesero lo ve, sin montos', async () => {
@@ -78,6 +84,9 @@ describe('GET /caja/estado', () => {
       abierta: true,
       turnoId: apertura.body.id,
       abiertoEn: apertura.body.abiertoEn,
+      // Un restaurante tiene una sola caja.
+      cajaId: null,
+      abiertoPor: { id: negocio.usuarios.cajero, nombre: expect.any(String) },
     });
     expect(JSON.stringify(res.body)).not.toContain('100000');
   });

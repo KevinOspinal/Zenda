@@ -24,6 +24,7 @@ export async function obtenerCatalogo(tenantId) {
       precioMensual: true,
       precioAnual: true,
       maxUsuarios: true,
+      maxCajas: true,
       modulos: true,
     },
   });

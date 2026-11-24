@@ -65,7 +65,10 @@ beforeAll(async () => {
     });
     return producto.id;
   });
-  await llamar('post', '/caja/abrir', supermercado.encabezados.cajero, { montoInicial: 100000 });
+  await llamar('post', '/caja/abrir', supermercado.encabezados.cajero, {
+    montoInicial: 100000,
+    cajaId: supermercado.cajaId,
+  });
 });
 
 afterAll(async () => {
@@ -244,6 +247,9 @@ describe('planes y módulos de su tipo en la consola', () => {
     expect(guardado.propinaSugerida.toFixed(0)).toBe('0');
     // Sin régimen, empieza como no responsable (un supermercado no cobra impoconsumo).
     expect(guardado.regimenImpuesto).toBe('no_responsable');
+    // Empieza con su primera caja, para vender desde el primer día.
+    const cajas = await conNegocio(guardado.id, (tx) => tx.caja.findMany());
+    expect(cajas.map((caja) => caja.nombre)).toEqual(['Caja 1']);
   });
 
   it('un supermercado no puede tener el régimen de impoconsumo (INC)', async () => {
@@ -329,6 +335,7 @@ describe('planes y módulos de su tipo en la consola', () => {
       precioMensual: '100000',
       precioAnual: '1000000',
       maxUsuarios: 5,
+      maxCajas: 2,
       modulos: ['avisos_mesero'],
     });
     const editar = await consola('patch', '/plataforma/planes/super_esencial', {

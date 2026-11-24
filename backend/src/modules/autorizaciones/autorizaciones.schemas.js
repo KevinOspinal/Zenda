@@ -28,7 +28,7 @@ export const MINUTOS_BLOQUEO_PIN = 5;
 export const MAXIMO_PRODUCTOS_AUTORIZADOS = 300;
 
 /** Un PIN: de 4 a 6 dígitos. */
-const esquemaPin = z
+export const esquemaPin = z
   .string()
   .trim()
   .regex(/^\d{4,6}$/, 'el PIN debe tener de 4 a 6 dígitos');

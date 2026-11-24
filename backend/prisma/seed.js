@@ -6,7 +6,7 @@
 //   dos domiciliarios (uno con acceso a Zenda).
 // - "Cafetería El Trigal": negocio pequeño que sirve para comprobar el aislamiento entre negocios.
 // - "Supermercado El Ahorro": un supermercado de SuperZenda (ver src/config/nichos.js), sin
-//   mesas ni cocina, con productos de mercado.
+//   mesas ni cocina, con productos de mercado, tres cajas y dos cajeras.
 //
 // Uso: npm run db:seed   (necesita SEED_CONTRASENA en el .env)
 //
@@ -34,6 +34,7 @@ import { menuLaIndustria } from './datos/menuLaIndustria.js';
  * @property {string} ciudad
  * @property {{ nombre: string, email: string, rol: Rol }[]} usuarios
  * @property {{ nombre: string, zona: string, capacidad: number }[]} mesas
+ * @property {string[]} [cajas] Cajas físicas de un supermercado, en orden (SuperZenda).
  * @property {{ nombre: string, telefono: string, email?: string }[]} [domiciliarios] Con
  *   `email`, el domiciliario tiene acceso a Zenda (usuario con rol domiciliario).
  * @property {CategoriaMenu[]} menu
@@ -123,6 +124,8 @@ const EL_AHORRO = {
     { nombre: 'Sebastián Ortiz', email: 'caja2@elahorro.test', rol: 'cajero' },
   ],
   mesas: [],
+  // Su plan (Super) permite hasta 4: queda una libre para mostrar cómo se agrega.
+  cajas: ['Caja 1', 'Caja 2', 'Caja 3'],
   menu: menuElAhorro,
 };
 
@@ -187,11 +190,14 @@ async function crearNegocio(datos, passwordHash) {
       },
     });
 
-    // 3. Usuarios, mesas y clientes.
+    // 3. Usuarios, mesas, cajas y clientes.
     await tx.usuario.createMany({
       data: datos.usuarios.map((usuario) => ({ ...usuario, tenantId, passwordHash })),
     });
     await tx.mesa.createMany({ data: datos.mesas.map((mesa) => ({ ...mesa, tenantId })) });
+    await tx.caja.createMany({
+      data: (datos.cajas ?? []).map((nombre, orden) => ({ tenantId, nombre, orden })),
+    });
     for (const { email, ...domiciliario } of datos.domiciliarios ?? []) {
       // Con correo, primero su usuario (rol domiciliario) y luego el domiciliario vinculado.
       const usuario = email

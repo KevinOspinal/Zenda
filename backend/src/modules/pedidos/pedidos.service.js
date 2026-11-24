@@ -31,6 +31,11 @@ import {
   descontarInventarioPorVenta,
   devolverInventarioPorAnulacion,
 } from '../inventario/movimientos.js';
+import {
+  buscarTurnoAbierto,
+  exigirQuePuedaUsarElTurno,
+  turnoParaTomarPedido,
+} from '../caja/turnoAbierto.js';
 import { exigirQueTengaModulo, tieneModulo } from '../negocios/modulosDelNegocio.js';
 import { tipoDelNegocio } from '../negocios/nichoDelNegocio.js';
 import {
@@ -181,8 +186,9 @@ export async function crearPedido(sesion, datos) {
       //    módulo se haya apagado después.
       if (tipo === 'domicilio') await exigirQueTengaModulo(tx, sesion.tenantId, 'domicilios');
 
-      // 3. Debe haber caja abierta: todo pedido pertenece a un turno.
-      const turno = await tx.turnoCaja.findFirst({ where: { cerradoEn: null } });
+      // 3. Debe haber caja abierta: todo pedido pertenece a un turno (en un supermercado, el de
+      //    la caja que tiene abierta quien lo toma).
+      const turno = await turnoParaTomarPedido(tx, sesion);
       if (!turno) {
         throw new AppError(409, 'CAJA_CERRADA', 'Abra la caja antes de tomar pedidos');
       }
@@ -740,15 +746,16 @@ async function cobrarEnTransaccion(tx, sesion, pedidoId, { pagos, propina = '0',
  * señal), se devuelve la misma sin cobrar otra vez.
  *
  * @param {DatosSesion} sesion
- * @param {{ uuidOffline: string, items: { productoId: string, cantidad: string }[],
- *   totalEsperado: string, pagos: DatosPago[], clienteId?: string }} datos
+ * @param {{ uuidOffline: string, cajaId: string,
+ *   items: { productoId: string, cantidad: string }[], totalEsperado: string,
+ *   pagos: DatosPago[], clienteId?: string }} datos
  * @returns {Promise<{ pedido: object, cambio: string, repetida: boolean,
  *   advertencias: import('../inventario/movimientos.js').AdvertenciaStock[] }>}
- * @throws {AppError} 409 CAJA_CERRADA o TOTAL_CAMBIO; 422 si un producto no se puede vender o
- *   los pagos no cuadran (ver cobrarEnTransaccion).
+ * @throws {AppError} 409 CAJA_CERRADA o TOTAL_CAMBIO; 403 CAJA_DE_OTRA_PERSONA; 422 si un
+ *   producto no se puede vender o los pagos no cuadran (ver cobrarEnTransaccion).
  */
 export async function venderEnUnPaso(sesion, datos) {
-  const { uuidOffline, items, totalEsperado, pagos, clienteId } = datos;
+  const { uuidOffline, cajaId, items, totalEsperado, pagos, clienteId } = datos;
   try {
     return await conNegocio(
       sesion.tenantId,
@@ -757,9 +764,11 @@ export async function venderEnUnPaso(sesion, datos) {
         const existente = await buscarPorUuidOffline(tx, sesion.tenantId, uuidOffline, sesion);
         if (existente) return ventaRepetida(existente);
 
-        // 2. Debe haber caja abierta: toda venta pertenece a un turno.
-        const turno = await tx.turnoCaja.findFirst({ where: { cerradoEn: null } });
+        // 2. La caja de este equipo debe estar abierta, y si es un cajero, por él: toda venta
+        //    pertenece al turno de una caja.
+        const turno = await buscarTurnoAbierto(tx, sesion, cajaId);
         if (!turno) throw new AppError(409, 'CAJA_CERRADA', 'Abra la caja antes de vender');
+        exigirQuePuedaUsarElTurno(sesion, turno);
 
         // 3. Crear la venta con todos sus productos.
         const pedido = await tx.pedido.create({

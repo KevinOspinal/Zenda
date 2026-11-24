@@ -66,6 +66,21 @@ describe('seed de datos de ejemplo', () => {
     expect(pedro.usuario).toEqual({ email: 'pedro@laindustria.test', rol: 'domiciliario' });
   });
 
+  it('El Ahorro trae tres cajas, dentro de las que permite su plan, y dos cajeras', async () => {
+    const elAhorro = await prisma.tenant.findUniqueOrThrow({
+      where: { nit: '900777888' },
+      include: { planDeZenda: { select: { maxCajas: true } } },
+    });
+    const { cajas, cajeras } = await conNegocio(elAhorro.id, async (tx) => ({
+      cajas: await tx.caja.findMany({ orderBy: { orden: 'asc' } }),
+      cajeras: await tx.usuario.count({ where: { rol: 'cajero' } }),
+    }));
+
+    expect(cajas.map((caja) => caja.nombre)).toEqual(['Caja 1', 'Caja 2', 'Caja 3']);
+    expect(cajas.length).toBeLessThan(/** @type {number} */ (elAhorro.planDeZenda.maxCajas));
+    expect(cajeras).toBe(2);
+  });
+
   it('no duplica nada si se ejecuta otra vez', async () => {
     const resultados = await sembrarDatos({ contrasena: CONTRASENA });
     const productos = await conNegocio(laIndustria.id, (tx) => tx.producto.count());

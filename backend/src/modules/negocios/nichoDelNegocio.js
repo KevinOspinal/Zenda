@@ -51,6 +51,18 @@ export async function exigirQueSeaDelNicho(cliente, tenantId, tipo) {
 }
 
 /**
+ * Error de un límite de cajas en un restaurante: solo los supermercados (SuperZenda) tienen
+ * varias cajas.
+ */
+export function errorCajasSoloEnSupermercados() {
+  return new AppError(
+    422,
+    'CAJAS_SOLO_EN_SUPERMERCADOS',
+    'Los restaurantes tienen una sola caja: el límite de cajas es de SuperZenda',
+  );
+}
+
+/**
  * Exige que un plan sea del tipo del negocio: un supermercado no puede tener un plan de
  * restaurante, ni al revés.
  * @param {{ nombre: string, tipoNegocio: TipoNegocio }} plan

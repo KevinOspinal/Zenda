@@ -1,7 +1,7 @@
 // @ts-check
 // Lo que hace el administrador de Zenda con la suscripción de un negocio: registrar un pago
 // (corre el vencimiento 1 mes o 1 año) y corregir la suscripción o armar su plan personalizado
-// (plan, prueba, ciclo, fecha, suspensión, módulos, límite de usuarios y precio). Todo queda en
+// (plan, prueba, ciclo, fecha, suspensión, módulos, límites de usuarios y de cajas y precio). Todo queda en
 // la auditoría del negocio. Las reglas de fechas están en suscripcion.js y las de los ajustes
 // en planDelNegocio.js.
 import { ACCIONES, registrarAuditoria } from '../../lib/auditoria.js';
@@ -9,7 +9,11 @@ import { AppError } from '../../lib/errors.js';
 import { fechaParaLaBase, textoDeFecha } from '../../lib/fechas.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { DATOS_NEGOCIO, presentarNegocio } from './negocios.service.js';
-import { exigirModulosDelNicho, exigirPlanDelNicho } from './nichoDelNegocio.js';
+import {
+  errorCajasSoloEnSupermercados,
+  exigirModulosDelNicho,
+  exigirPlanDelNicho,
+} from './nichoDelNegocio.js';
 import { CAMPOS_PLAN, ajustesQueQuedan } from './planDelNegocio.js';
 import { CAMPOS_SUSCRIPCION, vencimientoDespuesDelPago } from './suscripcion.js';
 
@@ -37,6 +41,7 @@ function paraLaAuditoria(datos) {
     modulosAgregados: datos.modulosAgregados,
     modulosQuitados: datos.modulosQuitados,
     maxUsuarios: datos.maxUsuarios,
+    maxCajas: datos.maxCajas,
     precioAcordado: datos.precioAcordado === null ? null : datos.precioAcordado.toFixed(2),
   };
 }
@@ -134,12 +139,13 @@ export function registrarPagoSuscripcion(sesion, { plan, cicloPago, nota }) {
  * - Prueba: `enPrueba: true` la vuelve a la prueba (borra el ciclo); dar un ciclo la saca. Un
  *   negocio fuera de la prueba necesita su ciclo.
  * - Fecha y suspensión a mano.
- * - Módulos, límite de usuarios y precio acordado (ver ajustesQueQuedan).
+ * - Módulos, límites de usuarios y de cajas y precio acordado (ver ajustesQueQuedan).
  * @param {AutorDeAuditoria} sesion
  * @param {{ plan?: string, enPrueba?: boolean, cicloPago?: CicloPago, venceEl?: string,
  *   suspendida?: boolean } & CambiosDeAjustes} datos
  * @throws {AppError} 422 si el plan no existe o es de otro tipo de negocio, si un módulo es de
- *   otro tipo de negocio o si queda fuera de la prueba sin ciclo de pago.
+ *   otro tipo de negocio, si se le pone límite de cajas a un restaurante o si queda fuera de la
+ *   prueba sin ciclo de pago.
  */
 export function ajustarSuscripcion(sesion, datos) {
   return conNegocio(sesion.tenantId, async (tx) => {
@@ -151,8 +157,12 @@ export function ajustarSuscripcion(sesion, datos) {
     const clavePlan = datos.plan ?? anterior.plan;
     const plan = await planConElQueQueda(tx, anterior, clavePlan);
 
-    // 2. Los módulos que se encienden tienen que ser del tipo del negocio.
+    // 2. Los módulos que se encienden tienen que ser del tipo del negocio, y solo un
+    //    supermercado tiene límite de cajas.
     if (datos.modulos) exigirModulosDelNicho(datos.modulos, anterior.tipoNegocio);
+    if (typeof datos.maxCajas === 'number' && anterior.tipoNegocio !== 'supermercado') {
+      throw errorCajasSoloEnSupermercados();
+    }
 
     // 3. La prueba no tiene ciclo; fuera de ella, el negocio necesita uno.
     const cicloPago = datos.enPrueba ? null : (datos.cicloPago ?? anterior.cicloPago);
@@ -169,6 +179,7 @@ export function ajustarSuscripcion(sesion, datos) {
       cambios: {
         modulos: datos.modulos,
         maxUsuarios: datos.maxUsuarios,
+        maxCajas: datos.maxCajas,
         precioAcordado: datos.precioAcordado,
       },
     });

@@ -60,6 +60,7 @@ const ean13 = (doce) => `${doce}${digitoDeControlEan13(doce)}`;
 function venta(cambios = {}) {
   return {
     uuidOffline: randomUUID(),
+    cajaId: superAhorro.cajaId,
     // 2 × 5.600 + 1,25 kg × 4.800 = 11.200 + 6.000
     items: [
       { productoId: arroz, cantidad: '2' },
@@ -133,7 +134,10 @@ beforeAll(async () => {
 
   await ponerContrasena(superAhorro, superAhorro.usuarios.supervisor);
   await ponerContrasena(superAhorro, superAhorro.usuarios.administrador);
-  await llamar('post', '/caja/abrir', superAhorro.encabezados.cajero, { montoInicial: 100000 });
+  await llamar('post', '/caja/abrir', superAhorro.encabezados.cajero, {
+    montoInicial: 100000,
+    cajaId: superAhorro.cajaId,
+  });
 });
 
 afterAll(async () => {
@@ -171,7 +175,11 @@ describe('el rol supervisor', () => {
   });
 
   it('ve la caja y puede anular una venta, como en las cajas de un supermercado', async () => {
-    const caja = await llamar('get', '/caja/actual', superAhorro.encabezados.supervisor);
+    const caja = await llamar(
+      'get',
+      `/caja/actual?cajaId=${superAhorro.cajaId}`,
+      superAhorro.encabezados.supervisor,
+    );
     const vendida = await llamar('post', '/ventas', superAhorro.encabezados.supervisor, venta());
     const anulada = await llamar(
       'post',
@@ -459,7 +467,12 @@ describe('venta en un paso', () => {
   });
 
   it('necesita la caja abierta, y es solo de SuperZenda', async () => {
-    const sinCaja = await llamar('post', '/ventas', superSinCaja.encabezados.cajero, venta());
+    const sinCaja = await llamar(
+      'post',
+      '/ventas',
+      superSinCaja.encabezados.cajero,
+      venta({ cajaId: superSinCaja.cajaId }),
+    );
     const enRestaurante = await llamar('post', '/ventas', restaurante.encabezados.cajero, venta());
 
     expect(sinCaja.status).toBe(409);

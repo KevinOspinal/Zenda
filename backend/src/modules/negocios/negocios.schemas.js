@@ -141,6 +141,12 @@ export const esquemaClavePlan = z
   .trim()
   .regex(/^[a-z0-9_]{2,40}$/, 'plan inválido');
 
+/** Cuántas cajas puede tener un supermercado (SuperZenda), en un plan o en un negocio. */
+export const esquemaMaxCajas = z
+  .int('debe ser un número entero')
+  .min(1, 'mínimo 1 caja')
+  .max(100, 'máximo 100 cajas');
+
 /** POST /negocios/actual/suscripcion/pagos: el negocio pagó un plan. */
 export const esquemaPagoSuscripcion = z.object({
   plan: esquemaClavePlan,
@@ -173,6 +179,9 @@ export const esquemaAjusteSuscripcion = alMenosUnCampo(
         .min(1, 'mínimo 1 usuario')
         .max(1000, 'máximo 1000 usuarios')
         .nullable(),
+      // Límite propio de cajas de un supermercado (por ejemplo, una caja adicional que se cobra
+      // aparte); null = el del plan.
+      maxCajas: esquemaMaxCajas.nullable(),
       // Lo que paga por su ciclo si se acordó un precio distinto; null = el del plan.
       precioAcordado: esquemaMonto.nullable(),
     })

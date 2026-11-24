@@ -13,8 +13,8 @@ Los planes que Zenda ofrece hoy (sin los archivados), en orden, y los **módulos
 encienden o se apagan según el plan.
 
 - \`planes\`: clave, nombre, para quién es (\`descripcion\`), precio mensual y anual (el anual
-  vale 10 meses), límite de usuarios (\`maxUsuarios\`; \`null\` = ilimitados) y los módulos que
-  trae.
+  vale 10 meses), límite de usuarios (\`maxUsuarios\`; \`null\` = ilimitados), en SuperZenda
+  cuántas cajas trae (\`maxCajas\`; \`null\` = ilimitadas) y los módulos que trae.
 - \`modulos\`: cada módulo opcional con su nombre y qué trae. Lo que no está en esta lista viene
   en todos los planes: mesas, mostrador y cocina; pedidos, cobro, caja y arqueo; el menú con
   opciones; el resumen de cada turno; los usuarios y la configuración.
@@ -31,6 +31,7 @@ Los módulos que tiene cada negocio (su plan con sus ajustes) vienen en
               precioMensual: '70000',
               precioAnual: '700000',
               maxUsuarios: 3,
+              maxCajas: null,
               modulos: [],
             },
             {
@@ -40,6 +41,7 @@ Los módulos que tiene cada negocio (su plan con sus ajustes) vienen en
               precioMensual: '120000',
               precioAnual: '1200000',
               maxUsuarios: 10,
+              maxCajas: null,
               modulos: ['domicilios', 'avisos_mesero', 'inventario', 'clientes', 'reportes'],
             },
           ],

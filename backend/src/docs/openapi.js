@@ -7,6 +7,7 @@
 // - rutas/*.js: un archivo por módulo con sus endpoints.
 import { documentacionAuth } from './rutas/auth.js';
 import { documentacionCaja } from './rutas/caja.js';
+import { documentacionCajas } from './rutas/cajas.js';
 import { documentacionCajaRapida } from './rutas/cajaRapida.js';
 import { documentacionConsola } from './rutas/consola.js';
 import { documentacionConsolaHistorial } from './rutas/consolaHistorial.js';
@@ -320,7 +321,16 @@ export const documentoOpenApi = {
     { name: 'Menú', description: 'Categorías y productos. El menú para tomar pedidos.' },
     { name: 'Mesas', description: 'Mesas del local y su estado (libre u ocupada).' },
     { name: 'Clientes', description: 'Personas o empresas que piden factura a su nombre.' },
-    { name: 'Caja', description: 'Apertura de turno, resumen de lo vendido y cierre con arqueo.' },
+    {
+      name: 'Caja',
+      description:
+        'Apertura de turno, resumen de lo vendido, retiros y egresos (SuperZenda) y cierre con arqueo.',
+    },
+    {
+      name: 'Cajas',
+      description:
+        'SuperZenda: las cajas físicas del supermercado (Caja 1, Caja 2...). Cada turno es de una caja.',
+    },
     {
       name: 'Pedidos',
       description: 'El ciclo de una venta: crear, agregar productos, cocina, cobrar y anular.',
@@ -377,6 +387,7 @@ export const documentoOpenApi = {
     ...documentacionOpciones,
     ...documentacionMesasYClientes,
     ...documentacionCaja,
+    ...documentacionCajas,
     ...documentacionPedidos,
     ...documentacionRecibos,
     ...documentacionCajaRapida,

@@ -95,7 +95,9 @@ La venta de la caja rápida: mientras se escanea, vive en la caja (responde al i
 cobrar llega **completa** con sus pagos. Se guarda como un pedido de mostrador ya **pagado**
 (sin cocina), así la caja, el arqueo, el recibo y los reportes la cuentan como cualquier venta.
 
-1. Debe haber **caja abierta** (si no, 409 \`CAJA_CERRADA\`).
+1. La caja de este equipo (\`cajaId\`, ver \`GET /cajas\`) debe estar **abierta** (si no, 409
+   \`CAJA_CERRADA\`). Un cajero solo vende en la caja que él abrió (403
+   \`CAJA_DE_OTRA_PERSONA\`).
 2. Cada producto debe existir y estar activo. Lo que se vende por **unidades** no lleva
    decimales (422 \`CANTIDAD_INVALIDA\`); lo pesado sí (\`1.250\` kg). Hasta
    ${MAXIMO_LINEAS_POR_VENTA} líneas.
@@ -112,6 +114,7 @@ estaba y \`repetida: true\`, sin cobrar otra vez.`,
       cuerpo: cuerpo(esquemaVenta, {
         ejemplo: {
           uuidOffline: ID.uuidOffline,
+          cajaId: ID.caja,
           items: [
             { productoId: ID_ARROZ, cantidad: '2' },
             { productoId: ID_TOMATE, cantidad: '1.250' },
@@ -121,6 +124,7 @@ estaba y \`repetida: true\`, sin cobrar otra vez.`,
         },
         descripciones: {
           uuidOffline: 'Lo genera la caja al empezar la venta y lo repite si reintenta.',
+          cajaId: 'La caja de este equipo: la venta va a su turno abierto.',
           items: 'Cada línea como se escaneó.',
           'items.cantidad': 'Unidades, o el peso en la unidad del producto (1.250 kg).',
           totalEsperado: 'El total que vio el cliente en la caja.',

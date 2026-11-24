@@ -16,6 +16,7 @@ const SIN_AJUSTES = {
   modulosAgregados: [],
   modulosQuitados: [],
   maxUsuarios: null,
+  maxCajas: null,
   precioAcordado: null,
 };
 
@@ -38,6 +39,7 @@ export const SUSCRIPCION_AL_DIA = {
 export const PLAN_RESTAURANTE = {
   modulos: ['domicilios', 'avisos_mesero', 'inventario', 'clientes', 'reportes'],
   maxUsuarios: 10,
+  maxCajas: null,
 };
 
 /** Qué significa cada campo de `suscripcion`, para las descripciones. */
@@ -57,13 +59,14 @@ muestra los avisos con estos datos.
   salvo el administrador de Zenda). \`suspendidaAMano\`: Zenda la suspendió aunque la fecha no
   haya vencido.
 - \`ajustes\`: en qué se diferencia este negocio de su plan (su plan personalizado):
-  \`modulosAgregados\`, \`modulosQuitados\`, \`maxUsuarios\` y \`precioAcordado\` (\`null\` =
-  los del plan).
+  \`modulosAgregados\`, \`modulosQuitados\`, \`maxUsuarios\`, \`maxCajas\` y \`precioAcordado\`
+  (\`null\` = los del plan).
 
 **Lo que puede usar** (fuera de \`suscripcion\`): \`modulos\` son los módulos que tiene
 activos (los de su plan, más los agregados, menos los quitados; ver \`GET /planes\`) y
-\`maxUsuarios\` cuántos usuarios puede tener (\`null\` = ilimitados). La app muestra u oculta
-pantallas con ellos.`;
+\`maxUsuarios\` cuántos usuarios puede tener (\`null\` = ilimitados). En SuperZenda,
+\`maxCajas\` cuántas cajas activas puede tener (\`null\` = ilimitadas; en Zenda no aplica). La
+app muestra u oculta pantallas con ellos.`;
 
 /** El negocio del demo, como lo entregan GET y PATCH /negocios/actual. */
 const NEGOCIO_ACTUAL = {
@@ -350,9 +353,12 @@ fecha.
   plan, al negocio le llega sin perder sus ajustes. \`[]\` deja solo lo que viene en todos los
   planes.
 - \`maxUsuarios\`: límite propio de usuarios (1 a 1000); \`null\` = el del plan.
+- \`maxCajas\` (solo SuperZenda): límite propio de cajas (1 a 100), por ejemplo una caja
+  adicional que se cobra aparte; \`null\` = el del plan. En un restaurante responde 422
+  \`CAJAS_SOLO_EN_SUPERMERCADOS\`.
 - \`precioAcordado\`: lo que paga por su ciclo si se acordó otro precio; \`null\` = el del
   plan.
-- Si cambia de plan sin enviar estos valores, el límite y el precio vuelven a los del plan nuevo
+- Si cambia de plan sin enviar estos valores, los límites y el precio vuelven a los del plan nuevo
   y los módulos agregados o quitados se acomodan a él. Si cambia de ciclo, el precio acordado
   vuelve al del plan.
 
@@ -379,6 +385,7 @@ Queda en la **auditoría** (\`cambiar_suscripcion\`) con la suscripción anterio
           suspendida: '`true` suspende la cuenta; `false` quita la suspensión a mano.',
           modulos: 'Módulos que debe tener activos. Claves de `GET /planes` (`modulos`).',
           maxUsuarios: 'Límite propio de usuarios; `null` = el del plan.',
+          maxCajas: 'Solo SuperZenda: límite propio de cajas; `null` = el del plan.',
           precioAcordado: 'Precio propio por su ciclo, en pesos; `null` = el del plan.',
         },
       }),
@@ -394,11 +401,13 @@ Queda en la **auditoría** (\`cambiar_suscripcion\`) con la suscripción anterio
               modulosAgregados: ['domicilios'],
               modulosQuitados: [],
               maxUsuarios: 5,
+              maxCajas: null,
               precioAcordado: '85000',
             },
           },
           modulos: ['domicilios'],
           maxUsuarios: 5,
+          maxCajas: null,
         }),
       },
       errores: ['400', '422'],

@@ -12,6 +12,8 @@ import { firmarTokenAcceso, firmarTokenConsola } from '../src/lib/tokens.js';
  * @property {string} tenantId
  * @property {Record<Rol, string>} encabezados Encabezado `Authorization` listo para cada rol.
  * @property {Record<Rol, string>} usuarios Id del usuario de cada rol.
+ * @property {string | null} cajaId Un supermercado empieza con "Caja 1" (como al crearlo en la
+ *   consola); un restaurante no tiene cajas.
  */
 
 /**
@@ -22,7 +24,8 @@ import { firmarTokenAcceso, firmarTokenConsola } from '../src/lib/tokens.js';
  * módulos y no tiene límite de usuarios: así cada prueba prueba su función y no el plan. Las
  * pruebas de los planes piden el suyo.
  *
- * Un supermercado (SuperZenda) no tiene meseros ni cocina: no se crean esos usuarios.
+ * Un supermercado (SuperZenda) no tiene meseros ni cocina: no se crean esos usuarios. Empieza
+ * con su "Caja 1".
  *
  * @param {string} nit NIT único para la prueba (los archivos de prueba comparten la base).
  * @param {{ regimenImpuesto?: 'responsable_inc' | 'franquicia_iva' | 'no_responsable',
@@ -74,10 +77,17 @@ export async function crearNegocioDePrueba(
     usuarios[rol] = usuario.id;
   }
 
+  const caja = esSupermercado
+    ? await conNegocio(negocio.id, (tx) =>
+        tx.caja.create({ data: { tenantId: negocio.id, nombre: 'Caja 1' } }),
+      )
+    : null;
+
   return {
     tenantId: negocio.id,
     encabezados: /** @type {Record<Rol, string>} */ (encabezados),
     usuarios: /** @type {Record<Rol, string>} */ (usuarios),
+    cajaId: caja?.id ?? null,
   };
 }
 

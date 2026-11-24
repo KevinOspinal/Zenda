@@ -14,6 +14,7 @@
 import { diasEntre, hoyEnColombia, sumarDias, sumarMeses, textoDeFecha } from '../../lib/fechas.js';
 import {
   CAMPOS_PLAN,
+  limiteDeCajas,
   limiteDeUsuarios,
   modulosActivos,
   ordenarModulos,
@@ -71,6 +72,7 @@ export const CAMPOS_SUSCRIPCION = /** @type {const} */ ({
   modulosAgregados: true,
   modulosQuitados: true,
   maxUsuarios: true,
+  maxCajas: true,
   precioAcordado: true,
   planDeZenda: { select: CAMPOS_PLAN },
 });
@@ -134,6 +136,7 @@ export function presentarSuscripcion(datos, hoy = hoyEnColombia()) {
       modulosAgregados: ordenarModulos(datos.modulosAgregados),
       modulosQuitados: ordenarModulos(datos.modulosQuitados),
       maxUsuarios: datos.maxUsuarios,
+      maxCajas: datos.maxCajas,
       precioAcordado: datos.precioAcordado,
     },
   };
@@ -156,6 +159,7 @@ export function presentarConSuscripcion(registro, hoy = hoyEnColombia()) {
     modulosAgregados,
     modulosQuitados,
     maxUsuarios,
+    maxCajas,
     precioAcordado,
     planDeZenda,
     ...negocio
@@ -169,6 +173,7 @@ export function presentarConSuscripcion(registro, hoy = hoyEnColombia()) {
     modulosAgregados,
     modulosQuitados,
     maxUsuarios,
+    maxCajas,
     precioAcordado,
     planDeZenda,
   };
@@ -179,6 +184,8 @@ export function presentarConSuscripcion(registro, hoy = hoyEnColombia()) {
     modulos: modulosActivos(planDeZenda.modulos, datos),
     // Null = usuarios ilimitados.
     maxUsuarios: limiteDeUsuarios(planDeZenda, datos),
+    // Cajas activas que puede tener un supermercado (SuperZenda). Null = ilimitadas.
+    maxCajas: limiteDeCajas(planDeZenda, datos),
   };
 }
 

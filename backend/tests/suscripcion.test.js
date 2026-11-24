@@ -34,6 +34,7 @@ const RESTAURANTE = {
   precioMensual: aDecimal('120000'),
   precioAnual: aDecimal('1200000'),
   maxUsuarios: 10,
+  maxCajas: null,
   modulos: ['domicilios', 'avisos_mesero', 'inventario', 'clientes', 'reportes'],
 };
 
@@ -42,6 +43,7 @@ const SIN_AJUSTES = {
   modulosAgregados: [],
   modulosQuitados: [],
   maxUsuarios: null,
+  maxCajas: null,
   precioAcordado: null,
 };
 

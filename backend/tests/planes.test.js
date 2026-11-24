@@ -30,6 +30,7 @@ const PLAN_ESENCIAL = {
   precioMensual: aDecimal('70000'),
   precioAnual: aDecimal('700000'),
   maxUsuarios: 3,
+  maxCajas: null,
   modulos: [],
 };
 
@@ -38,6 +39,7 @@ const SIN_AJUSTES = {
   modulosAgregados: [],
   modulosQuitados: [],
   maxUsuarios: null,
+  maxCajas: null,
   precioAcordado: null,
 };
 
@@ -114,6 +116,7 @@ describe('reglas del plan de un negocio', () => {
       modulosAgregados: ['domicilios'],
       modulosQuitados: [],
       maxUsuarios: 5,
+      maxCajas: null,
       precioAcordado: aDecimal('85000'),
     };
     const base = { anteriores, plan: PLAN_ESENCIAL };
@@ -177,6 +180,8 @@ describe('catálogo de planes', () => {
         precioMensual: '70000',
         precioAnual: '700000',
         maxUsuarios: 3,
+        // Los planes de restaurante no tienen varias cajas.
+        maxCajas: null,
         modulos: [],
       },
       {
@@ -186,6 +191,7 @@ describe('catálogo de planes', () => {
         precioMensual: '120000',
         precioAnual: '1200000',
         maxUsuarios: 10,
+        maxCajas: null,
         modulos: RESTAURANTE,
       },
       {
@@ -195,6 +201,7 @@ describe('catálogo de planes', () => {
         precioMensual: '200000',
         precioAnual: '2000000',
         maxUsuarios: null,
+        maxCajas: null,
         modulos: PRO,
       },
     ]);

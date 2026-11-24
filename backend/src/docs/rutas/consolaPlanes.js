@@ -15,6 +15,7 @@ const PLAN_EN_LA_CONSOLA = {
   precioMensual: '120000',
   precioAnual: '1200000',
   maxUsuarios: 10,
+  maxCajas: null,
   modulos: ['domicilios', 'avisos_mesero', 'inventario', 'clientes', 'reportes'],
   archivado: false,
   orden: 2,
@@ -37,8 +38,9 @@ const PLAN_NUEVO = {
 
 const EXPLICACION_PLAN = `
 **Cada plan** trae su clave (no cambia), nombre, para quién es (\`descripcion\`), precio
-mensual y anual, límite de usuarios (\`maxUsuarios\`; \`null\` = ilimitados), módulos, si está
-archivado, su orden y cuántos negocios lo tienen (\`negocios\`).`;
+mensual y anual, límite de usuarios (\`maxUsuarios\`; \`null\` = ilimitados), en SuperZenda
+el límite de cajas (\`maxCajas\`; \`null\` = ilimitadas), módulos, si está archivado, su orden y
+cuántos negocios lo tienen (\`negocios\`).`;
 
 export const documentacionConsolaPlanes = {
   '/plataforma/planes': {
@@ -70,7 +72,9 @@ ${EXPLICACION_PLAN}`,
 Crea un plan del catálogo. Desde ese momento se ofrece en \`GET /planes\` y se puede asignar a
 los negocios. Si no se manda \`orden\`, queda de último. Queda en el historial de la consola.
 
-\`maxUsuarios\` es obligatorio: \`null\` (ilimitados) hay que pedirlo a propósito.
+\`maxUsuarios\` es obligatorio: \`null\` (ilimitados) hay que pedirlo a propósito. En un plan de
+supermercado también \`maxCajas\` (cuántas cajas activas trae); un plan de restaurante no lo
+lleva (tiene una sola caja).
 
 \`tipoNegocio\` dice para quién es: \`restaurante\` (Zenda, por defecto) o \`supermercado\`
 (SuperZenda). No se cambia después, y sus módulos tienen que ser de ese tipo.
@@ -85,6 +89,7 @@ los negocios. Si no se manda \`orden\`, queda de último. Queda en el historial 
             '`restaurante` (Zenda) o `supermercado` (SuperZenda). Por defecto, `restaurante`.',
           maxUsuarios:
             'Usuarios con rol dueño, administrador, cajero o mesero. `null` = ilimitados.',
+          maxCajas: 'Solo SuperZenda: cajas activas que trae. `null` = ilimitadas.',
           modulos: 'Los módulos opcionales que trae (ver `modulos` en la lista).',
           orden: 'Dónde se muestra (menor primero). Por defecto, de último.',
         },
@@ -108,14 +113,14 @@ los negocios. Si no se manda \`orden\`, queda de último. Queda en el historial 
       etiqueta: 'Consola · Planes',
       resumen: 'Editar o archivar un plan',
       descripcion: `
-Cambia el nombre, la descripción, los precios, el límite de usuarios, los módulos, el orden o
-si está archivado. Envía solo lo que cambia; la clave no se cambia. Queda en el historial de
+Cambia el nombre, la descripción, los precios, el límite de usuarios, el de cajas (solo
+SuperZenda), los módulos, el orden o si está archivado. Envía solo lo que cambia; la clave no se cambia. Queda en el historial de
 la consola, con lo de antes y lo nuevo.
 
 **Les llega a todos los negocios con este plan**, sin tocar sus ajustes (su plan
 personalizado): si a Restaurante se le agrega auditoría, la tienen todos, menos los que la
-tengan quitada en sus ajustes. Si un negocio ya tiene más usuarios que el límite nuevo, no se
-le desactiva ninguno: solo no puede crear más.
+tengan quitada en sus ajustes. Si un negocio ya tiene más usuarios (o cajas) que el límite
+nuevo, no se le desactiva ninguno: solo no puede crear más.
 
 **Archivar** (\`archivado: true\`): el plan ya no se ofrece ni se puede asignar; los negocios
 que lo tienen lo conservan. Los planes con los que empiezan los negocios nuevos
@@ -129,7 +134,8 @@ mesero no van en un plan de SuperZenda.
 este plan lo recibe en vivo con \`negocio:plan\`.
 
 **Errores:** 404 \`PLAN_NO_EXISTE\`; 422 \`PLAN_POR_DEFECTO\` al archivar \`restaurante\` o
-\`super\`; 422 \`MODULO_DE_OTRO_TIPO\`.`,
+\`super\`; 422 \`MODULO_DE_OTRO_TIPO\`; 422 \`CAJAS_SOLO_EN_SUPERMERCADOS\` si se le ponen cajas a
+un plan de restaurante.`,
       parametros: parametros('path', esquemaClaveDelPlan, {
         clave: { descripcion: 'Clave del plan.', ejemplo: 'restaurante' },
       }),

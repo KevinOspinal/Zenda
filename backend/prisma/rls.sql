@@ -47,7 +47,9 @@ BEGIN
     'opciones',
     'productos_grupos_opciones',
     'items_pedido_opciones',
-    'codigos_barras'
+    'codigos_barras',
+    'cajas',
+    'movimientos_caja'
   ]
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tabla);

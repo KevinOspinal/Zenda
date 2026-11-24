@@ -108,26 +108,9 @@ export async function autorizar(sesion, { accion, supervisorId, pin, productos }
   // intento fallido del PIN (lanzar dentro desharía ese cambio).
   const resultado = await conNegocio(sesion.tenantId, async (tx) => {
     // 1. Quién autoriza: quien está en la caja, si puede; si no, la persona elegida con su PIN.
-    /** @type {{ id: string, nombre: string }} */
-    let autoriza;
-    if (supervisorId === undefined && puedeAutorizar(sesion.rol)) {
-      autoriza = await tx.usuario.findUniqueOrThrow({
-        where: { id: sesion.usuarioId },
-        select: { id: true, nombre: true },
-      });
-    } else if (supervisorId === undefined || pin === undefined) {
-      return {
-        error: new AppError(
-          422,
-          'PIN_REQUERIDO',
-          'Esta acción la autoriza un supervisor con su PIN',
-        ),
-      };
-    } else {
-      const verificacion = await verificarPin(tx, supervisorId, pin);
-      if ('error' in verificacion) return verificacion;
-      autoriza = verificacion.usuario;
-    }
+    const quien = await quienAutoriza(tx, sesion, { supervisorId, pin });
+    if ('error' in quien) return quien;
+    const autoriza = quien.usuario;
 
     // 2. Describir lo que se quita con el nombre y el precio de cada producto.
     const descripcion = await describirProductos(tx, productos);
@@ -148,6 +131,33 @@ export async function autorizar(sesion, { accion, supervisorId, pin, productos }
 
   if ('error' in resultado) throw resultado.error;
   return resultado;
+}
+
+/**
+ * Quién autoriza una acción de la caja: quien está en la caja, si puede autorizar y no eligió a
+ * otro; si no, la persona elegida, con su PIN.
+ *
+ * Devuelve el error en vez de lanzarlo: quien llama lo lanza cuando la transacción ya terminó,
+ * para que se guarde el intento fallido del PIN (lanzar dentro desharía ese cambio).
+ * @param {TransaccionPrisma} tx
+ * @param {DatosSesion} sesion
+ * @param {{ supervisorId?: string, pin?: string }} datos
+ * @returns {Promise<{ usuario: { id: string, nombre: string } } | { error: AppError }>}
+ */
+export async function quienAutoriza(tx, sesion, { supervisorId, pin }) {
+  if (supervisorId === undefined && puedeAutorizar(sesion.rol)) {
+    const usuario = await tx.usuario.findUniqueOrThrow({
+      where: { id: sesion.usuarioId },
+      select: { id: true, nombre: true },
+    });
+    return { usuario };
+  }
+  if (supervisorId === undefined || pin === undefined) {
+    return {
+      error: new AppError(422, 'PIN_REQUERIDO', 'Esta acción la autoriza un supervisor con su PIN'),
+    };
+  }
+  return verificarPin(tx, supervisorId, pin);
 }
 
 // ───────────────────────────── Funciones internas ─────────────────────────────

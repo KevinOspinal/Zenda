@@ -158,6 +158,15 @@ enum EstadoCocina {
   @@map("estado_cocina")
 }
 
+/// Movimientos del efectivo de la caja que no son ventas (ver MovimientoCaja).
+enum TipoMovimientoCaja {
+  retiro
+  egreso
+  apertura_cajon
+
+  @@map("tipo_movimiento_caja")
+}
+
 enum MetodoPago {
   efectivo
   tarjeta
@@ -206,6 +215,9 @@ model Plan {
   precioAnual   Decimal     @map("precio_anual") @db.Decimal(14, 2)
   // Null = usuarios ilimitados.
   maxUsuarios   Int?        @map("max_usuarios")
+  // Cajas físicas que puede tener un supermercado (SuperZenda). Null = ilimitadas. En los planes
+  // de restaurante no aplica (Zenda tiene una sola caja por negocio).
+  maxCajas      Int?        @map("max_cajas")
   modulos       String[]    @default([])
   // Un plan archivado ya no se puede asignar; los negocios que lo tienen lo conservan.
   archivado     Boolean     @default(false)
@@ -320,6 +332,9 @@ model Tenant {
   modulosQuitados   String[]        @default([]) @map("modulos_quitados")
   // Límite de usuarios propio de este negocio; null = el del plan.
   maxUsuarios       Int?            @map("max_usuarios")
+  // Límite de cajas propio (SuperZenda), por ejemplo una caja adicional que se cobra aparte;
+  // null = el del plan.
+  maxCajas          Int?            @map("max_cajas")
   // Lo que paga este negocio por su ciclo (mes o año) si se acordó un precio distinto al del
   // catálogo; null = el precio del plan.
   precioAcordado    Decimal?        @map("precio_acordado") @db.Decimal(14, 2)
@@ -357,7 +372,9 @@ model Tenant {
   codigosBarras         CodigoBarras[]
   movimientosInventario MovimientoInventario[]
   clientes              Cliente[]
+  cajas                 Caja[]
   turnosCaja            TurnoCaja[]
+  movimientosCaja       MovimientoCaja[]
   pedidos               Pedido[]
   itemsPedido           ItemPedido[]
   pagos                 Pago[]
@@ -397,14 +414,16 @@ model Usuario {
   pinBloqueadoHasta DateTime?  @map("pin_bloqueado_hasta") @db.Timestamptz(6)
   creadoEn          DateTime   @default(now()) @map("creado_en") @db.Timestamptz(6)
 
-  tenant           Tenant          @relation(fields: [tenantId], references: [id])
-  sesiones         SesionUsuario[]
-  turnosAbiertos   TurnoCaja[]     @relation("TurnoAbiertoPor")
-  turnosCerrados   TurnoCaja[]     @relation("TurnoCerradoPor")
-  pedidosAtendidos Pedido[]
-  auditoria        Auditoria[]
+  tenant                 Tenant           @relation(fields: [tenantId], references: [id])
+  sesiones               SesionUsuario[]
+  turnosAbiertos         TurnoCaja[]      @relation("TurnoAbiertoPor")
+  turnosCerrados         TurnoCaja[]      @relation("TurnoCerradoPor")
+  movimientosCaja        MovimientoCaja[] @relation("MovimientoHechoPor")
+  movimientosAutorizados MovimientoCaja[] @relation("MovimientoAutorizadoPor")
+  pedidosAtendidos       Pedido[]
+  auditoria              Auditoria[]
   // Solo los usuarios con rol domiciliario: el domiciliario al que corresponde su acceso.
-  domiciliario     Domiciliario?
+  domiciliario           Domiciliario?
 
   @@unique([tenantId, email])
   @@map("usuarios")
@@ -628,6 +647,9 @@ model Cliente {
 model TurnoCaja {
   id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId     String    @map("tenant_id") @db.Uuid
+  // Caja física del turno (SuperZenda: un turno abierto por caja). Null en los restaurantes,
+  // que tienen una sola caja y un solo turno abierto a la vez.
+  cajaId       String?   @map("caja_id") @db.Uuid
   abiertoPorId String    @map("abierto_por") @db.Uuid
   cerradoPorId String?   @map("cerrado_por") @db.Uuid
   abiertoEn    DateTime  @default(now()) @map("abierto_en") @db.Timestamptz(6)
@@ -637,13 +659,65 @@ model TurnoCaja {
   // Efectivo contado al cerrar (arqueo).
   montoContado Decimal?  @map("monto_contado") @db.Decimal(14, 2)
 
-  tenant     Tenant   @relation(fields: [tenantId], references: [id])
-  abiertoPor Usuario  @relation("TurnoAbiertoPor", fields: [abiertoPorId], references: [id])
-  cerradoPor Usuario? @relation("TurnoCerradoPor", fields: [cerradoPorId], references: [id])
-  pedidos    Pedido[]
+  tenant      Tenant           @relation(fields: [tenantId], references: [id])
+  caja        Caja?            @relation(fields: [cajaId], references: [id], onDelete: Restrict)
+  abiertoPor  Usuario          @relation("TurnoAbiertoPor", fields: [abiertoPorId], references: [id])
+  cerradoPor  Usuario?         @relation("TurnoCerradoPor", fields: [cerradoPorId], references: [id])
+  pedidos     Pedido[]
+  movimientos MovimientoCaja[]
 
+  // Los índices únicos parciales (un turno abierto por caja, por persona y, en los
+  // restaurantes, por negocio) están en la migración varias_cajas: Prisma no los expresa.
   @@index([tenantId, abiertoEn])
+  @@index([cajaId, abiertoEn])
   @@map("turnos_caja")
+}
+
+/// Caja física de un supermercado (SuperZenda): Caja 1, Caja 2... Cada turno es de una caja.
+/// No se borra (sus turnos la nombran): se desactiva. Cuántas activas puede tener el negocio lo
+/// dice su plan (maxCajas).
+model Caja {
+  id       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId String   @map("tenant_id") @db.Uuid
+  nombre   String   @db.VarChar(40)
+  activa   Boolean  @default(true)
+  // Orden en que se muestran (menor primero).
+  orden    Int      @default(0)
+  creadoEn DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id])
+  turnos TurnoCaja[]
+
+  @@unique([tenantId, nombre])
+  @@map("cajas")
+}
+
+/// Lo que pasa con el efectivo de un turno sin ser una venta (SuperZenda):
+/// - retiro: se saca efectivo del cajón para guardarlo (en la caja fuerte, por seguridad).
+/// - egreso: se paga algo con el efectivo del cajón (un domicilio, el hielo, un proveedor).
+/// - apertura_cajon: se abre el cajón sin vender (para dar cambio de billetes, por ejemplo).
+/// Los retiros y egresos restan del efectivo que debe haber al cerrar. Si los hace un cajero,
+/// los autoriza un supervisor con su PIN.
+model MovimientoCaja {
+  id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String             @map("tenant_id") @db.Uuid
+  turnoId         String             @map("turno_id") @db.Uuid
+  tipo            TipoMovimientoCaja
+  // Null en la apertura del cajón (no mueve dinero).
+  monto           Decimal?           @db.Decimal(14, 2)
+  // Para qué fue: obligatorio en los egresos ("Pago del hielo").
+  motivo          String?            @db.VarChar(200)
+  hechoPorId      String             @map("hecho_por") @db.Uuid
+  autorizadoPorId String             @map("autorizado_por") @db.Uuid
+  creadoEn        DateTime           @default(now()) @map("creado_en") @db.Timestamptz(6)
+
+  tenant        Tenant    @relation(fields: [tenantId], references: [id])
+  turno         TurnoCaja @relation(fields: [turnoId], references: [id])
+  hechoPor      Usuario   @relation("MovimientoHechoPor", fields: [hechoPorId], references: [id])
+  autorizadoPor Usuario   @relation("MovimientoAutorizadoPor", fields: [autorizadoPorId], references: [id])
+
+  @@index([tenantId, turnoId])
+  @@map("movimientos_caja")
 }
 
 // ───────────────────────────── Ventas ─────────────────────────────

@@ -11,7 +11,10 @@ import { prisma } from '../../lib/db.js';
 import { aDecimal } from '../../lib/dinero.js';
 import { AppError } from '../../lib/errors.js';
 import { ACCIONES_CONSOLA, registrarEnHistorial } from '../../lib/historialZenda.js';
-import { exigirModulosDelNicho } from '../negocios/nichoDelNegocio.js';
+import {
+  errorCajasSoloEnSupermercados,
+  exigirModulosDelNicho,
+} from '../negocios/nichoDelNegocio.js';
 import { ordenarModulos } from '../negocios/planDelNegocio.js';
 import { CAMPOS_SUSCRIPCION, presentarConSuscripcion } from '../negocios/suscripcion.js';
 import { catalogoDeModulos } from '../planes/planes.service.js';
@@ -32,6 +35,7 @@ const CAMPOS_DEL_PLAN = /** @type {const} */ ({
   precioMensual: true,
   precioAnual: true,
   maxUsuarios: true,
+  maxCajas: true,
   modulos: true,
   archivado: true,
   orden: true,
@@ -49,6 +53,7 @@ const CAMPOS_QUE_VEN_LOS_NEGOCIOS = /** @type {const} */ ([
   'precioMensual',
   'precioAnual',
   'maxUsuarios',
+  'maxCajas',
   'modulos',
 ]);
 
@@ -61,6 +66,7 @@ const CAMPOS_DEL_HISTORIAL = [
   'precioMensual',
   'precioAnual',
   'maxUsuarios',
+  'maxCajas',
   'modulos',
   'orden',
 ];
@@ -72,6 +78,7 @@ const CAMPOS_DEL_HISTORIAL = [
  * @property {string} [precioMensual]
  * @property {string} [precioAnual]
  * @property {number | null} [maxUsuarios]
+ * @property {number | null} [maxCajas]
  * @property {string[]} [modulos]
  * @property {number} [orden]
  * @property {boolean} [archivado]
@@ -94,7 +101,8 @@ export async function listarPlanes() {
  * @param {string} cuentaZendaId Quién lo crea.
  * @param {Omit<CambiosDelPlan, 'archivado'> & { clave: string, nombre: string,
  *   tipoNegocio: import('../../config/nichos.js').TipoNegocio, precioMensual: string,
- *   precioAnual: string, maxUsuarios: number | null, modulos: string[] }} datos
+ *   precioAnual: string, maxUsuarios: number | null, maxCajas?: number | null,
+ *   modulos: string[] }} datos
  * @throws {AppError} 409 si ya existe un plan con esa clave (aunque esté archivado); 422 si un
  *   módulo es de otro tipo de negocio.
  */
@@ -135,7 +143,8 @@ export async function crearPlan(cuentaZendaId, datos) {
  * @returns {Promise<{ plan: ReturnType<typeof presentarPlan>, cambiaParaLosNegocios: boolean }>}
  *   `cambiaParaLosNegocios`: cambió algo que ven los negocios que lo tienen (hay que avisarles).
  * @throws {AppError} 404 si el plan no existe; 422 si se intenta archivar el plan inicial de un
- *   tipo de negocio o si un módulo es de otro tipo de negocio.
+ *   tipo de negocio, si un módulo es de otro tipo de negocio o si se le ponen cajas a un plan
+ *   de restaurante.
  */
 export async function editarPlan(cuentaZendaId, clave, cambios) {
   if (cambios.archivado === true && PLANES_INICIALES.has(clave)) {
@@ -156,6 +165,9 @@ export async function editarPlan(cuentaZendaId, clave, cambios) {
       throw new AppError(404, 'PLAN_NO_EXISTE', 'No existe un plan con esa clave');
     }
     if (datos.modulos) exigirModulosDelNicho(datos.modulos, registro.tipoNegocio);
+    if (typeof datos.maxCajas === 'number' && registro.tipoNegocio !== 'supermercado') {
+      throw errorCajasSoloEnSupermercados();
+    }
     const antes = presentarPlan(registro);
 
     // 2. Lo que de verdad cambia. Si nada cambia, no se guarda ni se avisa.

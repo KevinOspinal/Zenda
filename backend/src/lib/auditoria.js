@@ -34,6 +34,11 @@ export const ACCIONES = Object.freeze({
   // Alguien creó o cambió su PIN de autorización.
   CAMBIAR_PIN: 'cambiar_pin',
   CERRAR_CAJA: 'cerrar_caja',
+  // Efectivo de una caja que no es una venta (SuperZenda): lo que se saca para guardarlo, lo
+  // que se paga con él y el cajón que se abre sin vender, con quién lo autorizó.
+  RETIRO_DE_CAJA: 'retiro_de_caja',
+  EGRESO_DE_CAJA: 'egreso_de_caja',
+  ABRIR_CAJON: 'abrir_cajon',
   AJUSTAR_INVENTARIO: 'ajustar_inventario',
   CREAR_USUARIO: 'crear_usuario',
   EDITAR_USUARIO: 'editar_usuario',
