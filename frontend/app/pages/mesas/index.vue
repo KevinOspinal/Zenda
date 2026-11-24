@@ -1,7 +1,8 @@
 <!--
-  Mapa de mesas en vivo. Cada mesa se dibuja vista desde arriba, con una silla por puesto, y si
-  está ocupada cuenta qué pasa: cómo va la cocina, si falta enviar el pedido, cuánto llevan
-  esperando, quién la atiende y su total (ver TarjetaMesa).
+  Mapa de mesas en vivo. Cada mesa se dibuja vista desde arriba sobre su plano, con una silla
+  por puesto, y si está ocupada cuenta qué pasa: cuánto lleva, quién la atiende, su total, cómo
+  va la cocina y, al pie, lo más importante (sin enviar, esperando mucho, platos listos…). Ver
+  TarjetaMesa.
 
   - Arriba, contadores que también filtran (libres, ocupadas, platos listos, esperando mucho) y
     las zonas. Con "Todas", las mesas se agrupan por zona.
@@ -9,8 +10,11 @@
     tablet horizontal y PC abre al lado una vista rápida (PanelMesa) y el mapa sigue a la vista.
     Una mesa que ya pagó sigue ocupada hasta que le entreguen los platos.
   - Sin caja abierta no se pueden tomar pedidos: se avisa arriba.
-  - Movimiento: las mesas entran en cascada al abrir la pantalla y, al filtrar, se reacomodan
-    deslizándose. Con "reducir movimiento" solo cambian de opacidad.
+  - Cada zona dice cuántas mesas tiene libres, con una barrita de cuánto está ocupada.
+  - Movimiento: las mesas entran en cascada con un rebote de resorte al abrir la pantalla y,
+    al filtrar, se reacomodan deslizándose. Cuando termina la primera carga, los cambios de
+    estado de cada mesa son en vivo y traen su efecto (ver TarjetaMesa). Con "reducir
+    movimiento" solo cambian de opacidad.
 -->
 <script setup>
 definePageMeta({ seccion: 'mesas' });
@@ -35,11 +39,30 @@ const {
   verTodas,
 } = useMapaDeMesas();
 
+/**
+ * Ya terminó la primera carga: desde aquí, un cambio de estado de una mesa es en vivo y se
+ * muestra con su efecto (al cargar, los pedidos llegan después que las mesas y las cambian).
+ */
+const cargaTerminada = ref(false);
+
 /** Trae las mesas, los pedidos activos y si la caja está abierta. */
 function cargar() {
-  return Promise.all([mesas.cargar(), pedidos.cargarActivos(), caja.cargarEstado()]);
+  return Promise.all([mesas.cargar(), pedidos.cargarActivos(), caja.cargarEstado()]).finally(
+    async () => {
+      // Después de que las tarjetas se pongan al día con lo que llegó.
+      await nextTick();
+      cargaTerminada.value = true;
+    },
+  );
 }
 cargar();
+
+/**
+ * Qué parte de la zona está ocupada, en porcentaje, para su barrita.
+ * @param {{ libres: number, total: number }} grupo
+ */
+const ocupacion = (grupo) =>
+  grupo.total ? Math.round(((grupo.total - grupo.libres) / grupo.total) * 100) : 0;
 
 /** @param {import('~/stores/mesas.js').Mesa} mesa */
 async function abrirMesa(mesa) {
@@ -139,7 +162,7 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
         <USkeleton v-for="n in 4" :key="n" class="h-16 rounded-xl" />
       </div>
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-        <USkeleton v-for="n in 8" :key="n" class="h-52 rounded-xl" />
+        <USkeleton v-for="n in 8" :key="n" class="h-60 rounded-2xl" />
       </div>
     </div>
 
@@ -215,14 +238,25 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
           />
 
           <section v-for="grupo in grupos" :key="grupo.zona || 'todas'" class="space-y-3">
-            <h2 v-if="grupo.zona" class="flex items-baseline gap-2">
+            <h2 v-if="grupo.zona" class="flex items-center gap-3">
               <span class="text-lg font-bold text-highlighted">{{ grupo.zona }}</span>
               <span class="cifra text-sm text-muted"
                 >{{ grupo.libres }} de {{ grupo.total }} libres</span
               >
+              <!-- Cuánto está ocupada la zona: lo ocupado en naranja sobre lo libre en verde. -->
+              <span
+                class="h-1.5 w-16 overflow-hidden rounded-full bg-success/25 sm:w-20"
+                aria-hidden="true"
+              >
+                <span
+                  class="block h-full rounded-full bg-warning transition-[width] duration-500 ease-resorte motion-reduce:transition-none"
+                  :style="{ width: `${ocupacion(grupo)}%` }"
+                />
+              </span>
             </h2>
-            <!-- type="transition": el halo de las mesas con platos listos es una animación sin
-                 fin; sin esto, Vue esperaría a que termine para dar por hecha la entrada. -->
+            <!-- type="transition": las mesas con platos listos tienen animaciones sin fin (la luz
+                 del borde, la campana); sin esto, Vue esperaría a que terminen para dar por
+                 hecha la entrada. -->
             <TransitionGroup
               tag="div"
               name="mesa"
@@ -249,6 +283,7 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
                 :resaltada="mesas.resaltadas.has(mesa.id)"
                 :seleccionada="mesaElegidaId === mesa.id"
                 :bloqueada="caja.abierta === false"
+                :con-efectos="cargaTerminada"
                 @seleccionar="abrirMesa"
               />
             </TransitionGroup>
@@ -279,29 +314,30 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
 </template>
 
 <style scoped>
-/* Al abrir la pantalla: las mesas entran en cascada (cada una trae su --retraso). */
+/* Al abrir la pantalla: las mesas entran en cascada (cada una trae su --retraso) y caen en
+   su sitio con un rebote de resorte. */
 .mesa-aparece-desde {
   opacity: 0;
-  transform: translateY(10px) scale(0.98);
+  transform: translateY(16px) scale(0.94);
 }
 .mesa-aparece-activa {
   transition:
     opacity 250ms ease-out,
-    transform 250ms ease-out;
+    transform 500ms var(--ease-resorte);
   transition-delay: var(--retraso, 0ms);
 }
 
-/* Al filtrar: las que entran aparecen, las que salen se desvanecen en su sitio y las demás
-   se deslizan a su nuevo lugar. */
+/* Al filtrar: las que entran aparecen con resorte, las que salen se desvanecen en su sitio y
+   las demás se deslizan a su nuevo lugar. */
 .mesa-enter-from,
 .mesa-leave-to {
   opacity: 0;
-  transform: scale(0.96);
+  transform: scale(0.92);
 }
 .mesa-enter-active {
   transition:
     opacity 200ms ease-out,
-    transform 200ms ease-out;
+    transform 450ms var(--ease-resorte);
 }
 .mesa-leave-active {
   position: absolute;

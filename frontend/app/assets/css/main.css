@@ -7,6 +7,37 @@
      sirve desde la propia app, así no depende de internet al usarse. */
   --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 
+  /* Curva de resorte (clase ease-resorte o var(--ease-resorte)): llega rápido, se pasa un
+     8 % y se asienta, como algo con peso. Es un resorte amortiguado (amortiguación 0,62)
+     muestreado en 28 puntos con linear(). Para entradas y cosas que "caen en su sitio". */
+  --ease-resorte: linear(
+    0,
+    0.052 3.6%,
+    0.179 7.1%,
+    0.341 10.7%,
+    0.51 14.3%,
+    0.668 17.9%,
+    0.803 21.4%,
+    0.91 25%,
+    0.988 28.6%,
+    1.04 32.1%,
+    1.07 35.7%,
+    1.082 39.3%,
+    1.082 42.9%,
+    1.074 46.4%,
+    1.062 50%,
+    1.048 53.6%,
+    1.034 57.1%,
+    1.022 60.7%,
+    1.012 64.3%,
+    1.004 67.9%,
+    0.999 71.4%,
+    0.995 75%,
+    0.993 82.1%,
+    0.995 92.9%,
+    1
+  );
+
   /* Animaciones del ingreso. Se usan con motion-safe: (animate-flotar, por ejemplo) para que
      no se muevan si el dispositivo pide reducir el movimiento. */
   --animate-flotar: flotar 7s ease-in-out infinite; /* tarjetas de ejemplo del panel de marca */
@@ -14,7 +45,6 @@
   --animate-sacudir: sacudir 350ms ease-in-out; /* "no": datos de ingreso incorrectos */
 
   /* Animaciones del mapa de mesas y del inventario (también con motion-safe:). */
-  --animate-respirar: respirar 2.4s ease-in-out infinite; /* mesa con platos listos: halo */
   --animate-campana: campana 2.4s ease-in-out infinite; /* campana de platos listos */
   --animate-onda: onda 400ms ease-out both; /* una mesa o un producto que cambió en vivo */
   --animate-latido: latido 2.4s ease-in-out infinite; /* inventario por revisar: el ícono late */
@@ -22,15 +52,6 @@
   /* Animaciones de usuarios y clientes (también con motion-safe:). */
   --animate-marcar: marcar 300ms ease-out both; /* un requisito que se cumple o un "copiado" */
 
-  @keyframes respirar {
-    0%,
-    100% {
-      box-shadow: 0 0 0 0 color-mix(in oklab, var(--ui-info) 35%, transparent);
-    }
-    50% {
-      box-shadow: 0 0 0 7px color-mix(in oklab, var(--ui-info) 0%, transparent);
-    }
-  }
   /* Se mece un momento y descansa el resto del ciclo, para no distraer. */
   @keyframes campana {
     0%,

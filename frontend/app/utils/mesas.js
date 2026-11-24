@@ -1,13 +1,14 @@
 // @ts-check
 // Lógica del mapa de mesas que no depende de la pantalla:
-// - El dibujo de cada mesa vista desde arriba: su forma según los puestos y una silla por puesto.
+// - El dibujo de cada mesa vista desde arriba: su forma según los puestos, una silla por puesto
+//   (con el lado de la mesa en que está, para dibujarle el respaldo) y un plato por puesto.
 // - Lo que el mapa cuenta de una mesa ocupada: cómo va la cocina, si falta enviar el pedido,
-//   cuánto llevan esperando sus platos y quién la atiende.
+//   cuánto llevan esperando sus platos, quién la atiende y el aviso del pie de su tarjeta.
 // - Los filtros del resumen (libres, ocupadas, platos listos, esperando mucho) y las zonas.
 // Son funciones puras, sin Vue ni el API, para probarlas fácil (tests/unit/mesas.test.js).
 import { minutosDeEspera } from './cocina.js';
 import { MINUTOS_URGENTE, urgenciaDeEspera } from './estados.js';
-import { minutosTranscurridos } from './fechas.js';
+import { duracionCorta, minutosTranscurridos } from './fechas.js';
 
 // ───────────────────────────── Dibujo de la mesa ─────────────────────────────
 
@@ -20,6 +21,12 @@ export const MAX_SILLAS_DIBUJADAS = 12;
 /** Medidas de una silla y su distancia al borde de la mesa. */
 const SILLA = Object.freeze({ largo: 14, corto: 9, separacion: 3, radio: 3 });
 
+/** Radio de cada plato y su distancia (del centro) al borde de la mesa, del lado de su silla. */
+export const PLATO = Object.freeze({ radio: 4, adentro: 6 });
+
+/** Lado de las mesas pequeñas (redondas y cuadradas). */
+const LADO_MESA_PEQUENA = 38;
+
 /** Espacio que ocupa cada silla a lo largo de una mesa rectangular, y el margen de los bordes. */
 const PUESTO = 18;
 const MARGEN_PUESTOS = 6;
@@ -30,8 +37,11 @@ const CENTRO_Y = LIENZO_MESA.alto / 2;
 /**
  * @typedef {{ x: number, y: number, ancho: number, alto: number, radio: number }} Rectangulo
  * @typedef {'arriba' | 'abajo' | 'izquierda' | 'derecha'} Lado
+ * @typedef {Rectangulo & { lado: Lado }} Silla Una silla y el lado de la mesa en que está (su
+ *   respaldo va del lado de afuera).
+ * @typedef {{ x: number, y: number }} Punto
  * @typedef {{ forma: 'redonda' | 'cuadrada' | 'rectangular', mesa: Rectangulo,
- *   sillas: Rectangulo[], sillasDeMas: number }} FiguraMesa
+ *   sillas: Silla[], platos: Punto[], sillasDeMas: number }} FiguraMesa
  */
 
 /**
@@ -39,16 +49,60 @@ const CENTRO_Y = LIENZO_MESA.alto / 2;
  * @param {Lado} lado
  * @param {Rectangulo} mesa
  * @param {number} centro Posición del centro de la silla (x arriba y abajo; y a los lados).
- * @returns {Rectangulo}
+ * @returns {Silla}
  */
 function sillaAl(lado, mesa, centro) {
   const { largo, corto, separacion, radio } = SILLA;
   if (lado === 'arriba' || lado === 'abajo') {
     const y = lado === 'arriba' ? mesa.y - separacion - corto : mesa.y + mesa.alto + separacion;
-    return { x: centro - largo / 2, y, ancho: largo, alto: corto, radio };
+    return { x: centro - largo / 2, y, ancho: largo, alto: corto, radio, lado };
   }
   const x = lado === 'izquierda' ? mesa.x - separacion - corto : mesa.x + mesa.ancho + separacion;
-  return { x, y: centro - largo / 2, ancho: corto, alto: largo, radio };
+  return { x, y: centro - largo / 2, ancho: corto, alto: largo, radio, lado };
+}
+
+/**
+ * El plato de una silla: sobre la mesa, frente a la silla y a PLATO.adentro del borde.
+ * @param {Silla} silla
+ * @param {Rectangulo} mesa
+ * @returns {Punto}
+ */
+function platoDe(silla, mesa) {
+  const centroX = silla.x + silla.ancho / 2;
+  const centroY = silla.y + silla.alto / 2;
+  if (silla.lado === 'arriba') return { x: centroX, y: mesa.y + PLATO.adentro };
+  if (silla.lado === 'abajo') return { x: centroX, y: mesa.y + mesa.alto - PLATO.adentro };
+  if (silla.lado === 'izquierda') return { x: mesa.x + PLATO.adentro, y: centroY };
+  return { x: mesa.x + mesa.ancho - PLATO.adentro, y: centroY };
+}
+
+/** Grosor del respaldo de cada silla y el espacio entre el respaldo y el asiento. */
+const RESPALDO = 3;
+const HOLGURA_RESPALDO = 1;
+
+/**
+ * Una silla en dos partes, para dibujarla como en un plano: el respaldo, del lado de afuera de
+ * la mesa, y el asiento, del lado de la mesa.
+ * @param {Silla} silla
+ * @returns {{ respaldo: Rectangulo, asiento: Rectangulo }}
+ */
+export function partesDeLaSilla({ x, y, ancho, alto, lado }) {
+  const resto = RESPALDO + HOLGURA_RESPALDO;
+  const radio = RESPALDO / 2;
+  if (lado === 'arriba' || lado === 'abajo') {
+    const respaldoY = lado === 'arriba' ? y : y + alto - RESPALDO;
+    const asientoY = lado === 'arriba' ? y + resto : y;
+    return {
+      respaldo: { x, y: respaldoY, ancho, alto: RESPALDO, radio },
+      asiento: { x: x + 1, y: asientoY, ancho: ancho - 2, alto: alto - resto, radio: 2 },
+    };
+  }
+  const respaldoX = lado === 'izquierda' ? x : x + ancho - RESPALDO;
+  const asientoX = lado === 'izquierda' ? x + resto : x;
+  return {
+    respaldo: { x: respaldoX, y, ancho: RESPALDO, alto, radio },
+    asiento: { x: asientoX, y: y + 1, ancho: ancho - resto, alto: alto - 2, radio: 2 },
+  };
 }
 
 /**
@@ -57,7 +111,7 @@ function sillaAl(lado, mesa, centro) {
  * @param {'redonda' | 'cuadrada'} forma
  */
 function mesaPequena(sillas, forma) {
-  const lado = 34;
+  const lado = LADO_MESA_PEQUENA;
   const mesa = {
     x: CENTRO_X - lado / 2,
     y: CENTRO_Y - lado / 2,
@@ -96,7 +150,8 @@ function mesaRectangular(sillas) {
   const arriba = Math.ceil(resto / 2);
   const abajo = resto - arriba;
   const ancho = arriba * PUESTO + MARGEN_PUESTOS;
-  const alto = 30;
+  // 32 de alto: caben los platos de los dos lados y, en medio, el ícono del centro.
+  const alto = 32;
   const mesa = { x: CENTRO_X - ancho / 2, y: CENTRO_Y - alto / 2, ancho, alto, radio: 7 };
 
   /**
@@ -127,7 +182,8 @@ function mesaRectangular(sillas) {
 
 /**
  * Dibujo de una mesa vista desde arriba: redonda para 1 o 2 puestos, cuadrada para 3 o 4 y
- * rectangular desde 5, con una silla por puesto alrededor (hasta MAX_SILLAS_DIBUJADAS).
+ * rectangular desde 5, con una silla por puesto alrededor y su plato en la mesa (hasta
+ * MAX_SILLAS_DIBUJADAS).
  * @param {number} capacidad Puestos de la mesa.
  * @returns {FiguraMesa}
  */
@@ -135,9 +191,11 @@ export function figuraDeMesa(capacidad) {
   const puestos = Math.max(1, Math.floor(Number(capacidad) || 1));
   const sillas = Math.min(puestos, MAX_SILLAS_DIBUJADAS);
   const sillasDeMas = puestos - sillas;
-  if (sillas <= 2) return { forma: 'redonda', ...mesaPequena(sillas, 'redonda'), sillasDeMas };
-  if (sillas <= 4) return { forma: 'cuadrada', ...mesaPequena(sillas, 'cuadrada'), sillasDeMas };
-  return { forma: 'rectangular', ...mesaRectangular(sillas), sillasDeMas };
+  /** @type {FiguraMesa['forma']} */
+  const forma = sillas <= 2 ? 'redonda' : sillas <= 4 ? 'cuadrada' : 'rectangular';
+  const dibujo = forma === 'rectangular' ? mesaRectangular(sillas) : mesaPequena(sillas, forma);
+  const platos = dibujo.sillas.map((silla) => platoDe(silla, dibujo.mesa));
+  return { forma, ...dibujo, platos, sillasDeMas };
 }
 
 // ───────────────────────────── La mesa ocupada ─────────────────────────────
@@ -248,6 +306,81 @@ export function datosDeMesa(pedido, { pagada, platosListos }, ahora = new Date()
     sinEnviar: faltaEnviarACocina(pedido),
     mesero: pedido.mesero?.nombre ?? null,
   };
+}
+
+/**
+ * @typedef {object} AvisoDeMesa Lo más importante que pasa en una mesa, en una frase corta
+ *   para el pie de su tarjeta.
+ * @property {string} texto
+ * @property {string} icono
+ * @property {'success' | 'primary' | 'info' | 'warning' | 'error' | 'neutral'} tono
+ * @property {boolean} [late] El ícono late: la espera ya es urgente.
+ * @property {boolean} [accion] Dice lo que pasa al tocarla (empezar un pedido): el ícono va
+ *   al final, como una flecha.
+ */
+
+/**
+ * Lo más importante que pasa en una mesa, de lo más urgente a lo de rutina:
+ * 1. Libre: empezar un pedido (o que la caja está cerrada).
+ * 2. Un pedido que no se ha enviado a la cocina, para que no se quede olvidado.
+ * 3. Platos que llevan mucho esperando la cocina.
+ * 4. Platos listos para llevar.
+ * 5. Cuántos platos van servidos o, si aún no hay ninguno, que se está tomando el pedido.
+ * @param {object} mesa
+ * @param {'libre' | 'ocupada' | 'con_platos_listos'} mesa.estado Ver estadoVisualDeMesa.
+ * @param {boolean} [mesa.bloqueada] No se puede empezar un pedido (la caja está cerrada).
+ * @param {boolean} [mesa.sinEnviar] Ver faltaEnviarACocina.
+ * @param {number | null} [mesa.minutosEsperando] Ver minutosEsperandoCocina.
+ * @param {AvanceDeCocina | null} [mesa.avance] Ver avanceDeCocina.
+ * @returns {AvisoDeMesa}
+ */
+export function avisoDeLaMesa({
+  estado,
+  bloqueada = false,
+  sinEnviar = false,
+  minutosEsperando = null,
+  avance = null,
+}) {
+  if (estado === 'libre') {
+    return bloqueada
+      ? { texto: 'Caja cerrada', icono: 'i-lucide-lock', tono: 'neutral' }
+      : { texto: 'Nuevo pedido', icono: 'i-lucide-arrow-right', tono: 'success', accion: true };
+  }
+  if (sinEnviar) return { texto: 'Sin enviar a cocina', icono: 'i-lucide-send', tono: 'primary' };
+  const urgencia = minutosEsperando === null ? null : urgenciaDeEspera(minutosEsperando);
+  if (urgencia && urgencia.nivel !== 'normal') {
+    return {
+      texto: `Esperando ${duracionCorta(/** @type {number} */ (minutosEsperando))}`,
+      icono: 'i-lucide-alarm-clock',
+      tono: /** @type {'warning' | 'error'} */ (urgencia.color),
+      late: urgencia.late,
+    };
+  }
+  if (avance?.listo) {
+    const texto = `${avance.listo} ${avance.listo === 1 ? 'listo' : 'listos'} para llevar`;
+    return { texto, icono: 'i-lucide-bell-ring', tono: 'info' };
+  }
+  if (avance?.total) {
+    const texto = `${avance.entregado} de ${avance.total} servidos`;
+    return { texto, icono: 'i-lucide-check-check', tono: 'neutral' };
+  }
+  return { texto: 'Tomando el pedido', icono: 'i-lucide-notebook-pen', tono: 'neutral' };
+}
+
+/**
+ * Efecto con que la tarjeta muestra un cambio de estado en vivo (nunca al cargar la pantalla):
+ * - 'listos': llegaron platos listos. Salen ondas de la mesa, como el sonido de una campana.
+ * - 'liberada': la mesa quedó libre. Un brillo pasa por encima, como al limpiarla.
+ * Ocuparse no necesita uno: las sillas ya "se sientan" y se sirven los platos.
+ * @param {'libre' | 'ocupada' | 'con_platos_listos'} anterior
+ * @param {'libre' | 'ocupada' | 'con_platos_listos'} nuevo
+ * @returns {'listos' | 'liberada' | null}
+ */
+export function efectoDelCambioDeMesa(anterior, nuevo) {
+  if (anterior === nuevo) return null;
+  if (nuevo === 'con_platos_listos') return 'listos';
+  if (nuevo === 'libre') return 'liberada';
+  return null;
 }
 
 // ───────────────────────────── Filtros y zonas ─────────────────────────────

@@ -1,7 +1,8 @@
 <!--
   Cómo va la cocina con los platos de una mesa: una barra con un tramo por paso, del más
   avanzado al que falta (servidos, listos para llevar, en preparación y pendientes). Cuando un
-  plato avanza, los tramos se acomodan con una transición; un paso nuevo crece desde cero.
+  plato avanza, los tramos se acomodan con una transición; un paso nuevo crece desde cero. El
+  tramo en preparación lleva rayas que avanzan (quietas con "reducir movimiento").
 
   Los colores son los del avance de un pedido de mesa (ver AVANCE_EN_COCINA y ESTADOS_COCINA).
   La barra es visual; los lectores de pantalla oyen el resumen en texto.
@@ -49,7 +50,7 @@ const descripcion = computed(() =>
         v-for="tramo in tramos"
         :key="tramo.paso"
         class="tramo h-full min-w-1.5 rounded-full"
-        :class="tramo.clase"
+        :class="[tramo.clase, tramo.paso === 'preparando' && 'en-marcha']"
         :style="{ '--peso': tramo.cantidad }"
       />
     </div>
@@ -79,9 +80,29 @@ const descripcion = computed(() =>
     flex-grow: 0;
   }
 }
+/* Lo que está en preparación lleva rayas claras que avanzan: la cocina está trabajando. */
+.en-marcha {
+  background-image: linear-gradient(
+    135deg,
+    color-mix(in oklab, white 35%, transparent) 25%,
+    transparent 25% 50%,
+    color-mix(in oklab, white 35%, transparent) 50% 75%,
+    transparent 75%
+  );
+  background-size: 8px 8px;
+  animation: avanzar 900ms linear infinite;
+}
+@keyframes avanzar {
+  to {
+    background-position: 8px 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .tramo {
     transition: none;
+  }
+  .en-marcha {
+    animation: none;
   }
 }
 </style>

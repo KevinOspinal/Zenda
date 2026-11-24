@@ -1,6 +1,6 @@
 // @ts-check
 // Pruebas de la lógica del mapa de mesas: el dibujo de cada mesa, cómo va la cocina, la
-// espera, los filtros del resumen y los grupos por zona.
+// espera, el aviso del pie de cada tarjeta, los filtros del resumen y los grupos por zona.
 import { describe, expect, it } from 'vitest';
 import {
   FILTROS_MESAS,
@@ -8,13 +8,17 @@ import {
   MAX_SILLAS_DIBUJADAS,
   agruparPorZona,
   avanceDeCocina,
+  avisoDeLaMesa,
   conteoPorFiltro,
   cumpleFiltro,
+  PLATO,
   datosDeMesa,
+  efectoDelCambioDeMesa,
   esperaMucho,
   faltaEnviarACocina,
   figuraDeMesa,
   minutosEsperandoCocina,
+  partesDeLaSilla,
 } from '../../app/utils/mesas.js';
 
 /**
@@ -46,6 +50,58 @@ describe('figuraDeMesa', () => {
       for (const [i, silla] of sillas.entries()) {
         expect(seCruzan(silla, mesa)).toBe(false);
         for (const otra of sillas.slice(i + 1)) expect(seCruzan(silla, otra)).toBe(false);
+      }
+    }
+  });
+
+  it('cada silla sabe de qué lado de la mesa está', () => {
+    expect(figuraDeMesa(4).sillas.map((silla) => silla.lado)).toEqual([
+      'arriba',
+      'derecha',
+      'abajo',
+      'izquierda',
+    ]);
+  });
+
+  it('el respaldo va del lado de afuera y el asiento del lado de la mesa, dentro de la silla', () => {
+    for (const silla of figuraDeMesa(6).sillas) {
+      const { respaldo, asiento } = partesDeLaSilla(silla);
+      for (const parte of [respaldo, asiento]) {
+        expect(parte.x).toBeGreaterThanOrEqual(silla.x);
+        expect(parte.y).toBeGreaterThanOrEqual(silla.y);
+        expect(parte.x + parte.ancho).toBeLessThanOrEqual(silla.x + silla.ancho);
+        expect(parte.y + parte.alto).toBeLessThanOrEqual(silla.y + silla.alto);
+      }
+      expect(seCruzan(respaldo, asiento)).toBe(false);
+      // Afuera es lejos del centro de la mesa.
+      const centro = (/** @type {import('../../app/utils/mesas.js').Rectangulo} */ r) => ({
+        x: r.x + r.ancho / 2,
+        y: r.y + r.alto / 2,
+      });
+      const distancia = (
+        /** @type {{ x: number, y: number }} */ a,
+        /** @type {{ x: number, y: number }} */ b,
+      ) => Math.hypot(a.x - b.x, a.y - b.y);
+      const mesa = centro(figuraDeMesa(6).mesa);
+      expect(distancia(centro(respaldo), mesa)).toBeGreaterThan(distancia(centro(asiento), mesa));
+    }
+  });
+
+  it('un plato por silla, sobre la mesa, sin montarse uno en otro', () => {
+    for (let puestos = 1; puestos <= MAX_SILLAS_DIBUJADAS; puestos += 1) {
+      const { mesa, platos } = figuraDeMesa(puestos);
+
+      expect(platos).toHaveLength(puestos);
+      for (const plato of platos) {
+        expect(plato.x - PLATO.radio).toBeGreaterThanOrEqual(mesa.x);
+        expect(plato.y - PLATO.radio).toBeGreaterThanOrEqual(mesa.y);
+        expect(plato.x + PLATO.radio).toBeLessThanOrEqual(mesa.x + mesa.ancho);
+        expect(plato.y + PLATO.radio).toBeLessThanOrEqual(mesa.y + mesa.alto);
+      }
+      for (const [i, plato] of platos.entries()) {
+        for (const otro of platos.slice(i + 1)) {
+          expect(Math.hypot(plato.x - otro.x, plato.y - otro.y)).toBeGreaterThan(2 * PLATO.radio);
+        }
       }
     }
   });
@@ -154,6 +210,89 @@ describe('esperaMucho', () => {
     expect(esperaMucho(null)).toBe(false);
     expect(esperaMucho(20)).toBe(false);
     expect(esperaMucho(21)).toBe(true);
+  });
+});
+
+describe('avisoDeLaMesa', () => {
+  const avance = (/** @type {Partial<import('../../app/utils/mesas.js').AvanceDeCocina>} */ v) => ({
+    pendiente: 0,
+    preparando: 0,
+    listo: 0,
+    entregado: 0,
+    total: 0,
+    ...v,
+  });
+
+  it('una mesa libre invita a empezar un pedido, salvo con la caja cerrada', () => {
+    expect(avisoDeLaMesa({ estado: 'libre' })).toEqual({
+      texto: 'Nuevo pedido',
+      icono: 'i-lucide-arrow-right',
+      tono: 'success',
+      accion: true,
+    });
+    expect(avisoDeLaMesa({ estado: 'libre', bloqueada: true })).toMatchObject({
+      texto: 'Caja cerrada',
+      tono: 'neutral',
+    });
+  });
+
+  it('lo que falta enviar a la cocina va primero, para que no se olvide', () => {
+    expect(
+      avisoDeLaMesa({
+        estado: 'con_platos_listos',
+        sinEnviar: true,
+        minutosEsperando: 30,
+        avance: avance({ listo: 2, total: 2 }),
+      }),
+    ).toMatchObject({ texto: 'Sin enviar a cocina', tono: 'primary' });
+  });
+
+  it('después, la espera larga: en atención o urgente (y el ícono late)', () => {
+    const conListos = avance({ listo: 1, preparando: 1, total: 2 });
+    expect(
+      avisoDeLaMesa({ estado: 'ocupada', minutosEsperando: 12, avance: conListos }),
+    ).toMatchObject({ texto: 'Esperando 12 min', tono: 'warning', late: false });
+    expect(
+      avisoDeLaMesa({ estado: 'ocupada', minutosEsperando: 25, avance: conListos }),
+    ).toMatchObject({ texto: 'Esperando 25 min', tono: 'error', late: true });
+    // Una espera corta no se menciona: se dice lo que sigue.
+    expect(
+      avisoDeLaMesa({ estado: 'con_platos_listos', minutosEsperando: 5, avance: conListos }),
+    ).toMatchObject({ texto: '1 listo para llevar', tono: 'info' });
+  });
+
+  it('luego, los platos listos y, si no hay, cuántos van servidos', () => {
+    expect(
+      avisoDeLaMesa({ estado: 'con_platos_listos', avance: avance({ listo: 3, total: 4 }) }),
+    ).toMatchObject({ texto: '3 listos para llevar' });
+    expect(
+      avisoDeLaMesa({
+        estado: 'ocupada',
+        avance: avance({ entregado: 2, preparando: 3, total: 5 }),
+      }),
+    ).toMatchObject({ texto: '2 de 5 servidos', tono: 'neutral' });
+  });
+
+  it('una mesa ocupada sin productos todavía está tomando el pedido', () => {
+    expect(avisoDeLaMesa({ estado: 'ocupada', avance: avance({}) })).toMatchObject({
+      texto: 'Tomando el pedido',
+    });
+    expect(avisoDeLaMesa({ estado: 'ocupada' })).toMatchObject({ texto: 'Tomando el pedido' });
+  });
+});
+
+describe('efectoDelCambioDeMesa', () => {
+  it('platos listos suenan como una campana; liberarse, como limpiar la mesa', () => {
+    expect(efectoDelCambioDeMesa('ocupada', 'con_platos_listos')).toBe('listos');
+    expect(efectoDelCambioDeMesa('libre', 'con_platos_listos')).toBe('listos');
+    expect(efectoDelCambioDeMesa('ocupada', 'libre')).toBe('liberada');
+    expect(efectoDelCambioDeMesa('con_platos_listos', 'libre')).toBe('liberada');
+  });
+
+  it('ocuparse o entregar los platos listos no lleva efecto aparte', () => {
+    expect(efectoDelCambioDeMesa('libre', 'ocupada')).toBeNull();
+    expect(efectoDelCambioDeMesa('con_platos_listos', 'ocupada')).toBeNull();
+    expect(efectoDelCambioDeMesa('ocupada', 'ocupada')).toBeNull();
   });
 });
 
