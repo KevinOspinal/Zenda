@@ -40,6 +40,12 @@ export const ACCIONES = Object.freeze({
   EGRESO_DE_CAJA: 'egreso_de_caja',
   ABRIR_CAJON: 'abrir_cajon',
   AJUSTAR_INVENTARIO: 'ajustar_inventario',
+  // Inventario de SuperZenda: la mercancía que llega de un proveedor (con lo que costó), lo que
+  // se le paga después, lo que se pierde (vencido, dañado) y lo que corrige un conteo.
+  CREAR_COMPRA: 'crear_compra',
+  PAGAR_PROVEEDOR: 'pagar_proveedor',
+  REGISTRAR_MERMA: 'registrar_merma',
+  CONTAR_INVENTARIO: 'contar_inventario',
   CREAR_USUARIO: 'crear_usuario',
   EDITAR_USUARIO: 'editar_usuario',
   RESTABLECER_CONTRASENA: 'restablecer_contrasena',

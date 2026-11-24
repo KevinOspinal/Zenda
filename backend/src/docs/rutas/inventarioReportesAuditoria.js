@@ -52,7 +52,14 @@ Los que están en **negativo aparecen primero**: se vendieron sin existencias re
 y conviene corregirlos con una compra o un ajuste.`,
       respuestas: {
         200: respuesta('Stock por producto.', [
-          { id: ID.gaseosa, nombre: 'Gaseosa personal 400 ml', stock: '47', activo: true },
+          {
+            id: ID.gaseosa,
+            nombre: 'Gaseosa personal 400 ml',
+            stock: '47',
+            activo: true,
+            unidad: 'unidad',
+            stockMinimo: '12',
+          },
         ]),
       },
     }),
@@ -72,7 +79,12 @@ la suma de sus movimientos.**
 |---|---|---|
 | \`compra\` | Positiva | Registrada por el administrador o el dueño |
 | \`ajuste\` | Positiva o negativa | Corrección manual (con motivo) o devolución por anulación de una venta |
-| \`venta\` | Negativa | Automática al cobrar un pedido (trae \`pedidoId\`) |`,
+| \`venta\` | Negativa | Automática al cobrar un pedido (trae \`pedidoId\`) |
+| \`merma\` · \`conteo\` | Negativa · la diferencia | SuperZenda: lo que se pierde y lo que corrige un conteo |
+
+Cada movimiento trae el \`saldo\` que dejó y quién lo hizo (\`usuarioId\`); los de antes de
+SuperZenda no los tienen. **Sin costos:** el kardex con el costo de cada movimiento es
+\`GET /inventario/{productoId}/kardex\`, solo para la gerencia.`,
       parametros: parametros('path', esquemaParamsProducto, {
         productoId: { descripcion: 'Id del producto.', ejemplo: ID.gaseosa },
       }),
@@ -83,8 +95,13 @@ la suma de sus movimientos.**
             tenantId: ID.negocio,
             productoId: ID.gaseosa,
             pedidoId: ID.pedido,
+            compraId: null,
             tipo: 'venta',
             cantidad: '-1',
+            saldo: '47',
+            usuarioId: ID.cajero,
+            motivo: null,
+            causaMerma: null,
             fecha: '2026-10-26T22:40:11.000Z',
           },
           {
@@ -92,8 +109,13 @@ la suma de sus movimientos.**
             tenantId: ID.negocio,
             productoId: ID.gaseosa,
             pedidoId: null,
+            compraId: null,
             tipo: 'compra',
             cantidad: '48',
+            saldo: '48',
+            usuarioId: ID.dueno,
+            motivo: null,
+            causaMerma: null,
             fecha: '2026-10-26T12:00:00.000Z',
           },
         ]),

@@ -583,6 +583,7 @@ export function dividirPedido(sesion, pedidoId, { items }) {
             cantidad,
             precioUnitario: item.precioUnitario,
             tasaImpuesto: item.tasaImpuesto,
+            costoUnitario: item.costoUnitario,
             estadoCocina: item.estadoCocina,
             notas: item.notas,
             // Las unidades que pasan llevan las mismas opciones, con el mismo precio.
@@ -706,7 +707,12 @@ async function cobrarEnTransaccion(tx, sesion, pedidoId, { pagos, propina = '0',
   // 8. Descontar del inventario los productos que lo controlan. Se descuenta aunque el plan no
   //    traiga inventario (así está al día si se vuelve a encender), pero sin él no se avisa del
   //    stock bajo: el negocio no tiene dónde verlo ni reponerlo.
-  const descuento = await descontarInventarioPorVenta(tx, sesion.tenantId, pedidoId);
+  const descuento = await descontarInventarioPorVenta(
+    tx,
+    sesion.tenantId,
+    pedidoId,
+    sesion.usuarioId,
+  );
   const advertencias =
     descuento.length > 0 && (await tieneModulo(tx, sesion.tenantId, 'inventario')) ? descuento : [];
 
@@ -873,7 +879,7 @@ export function anularPedido(sesion, pedidoId, { motivo }) {
 
     // 4. Si estaba cobrado, devolver al inventario lo que se descontó.
     if (pedido.estado === 'pagado') {
-      await devolverInventarioPorAnulacion(tx, sesion.tenantId, pedidoId);
+      await devolverInventarioPorAnulacion(tx, sesion.tenantId, pedidoId, sesion.usuarioId);
     }
 
     // 5. Auditoría.
@@ -1226,7 +1232,8 @@ async function agregarItems(tx, tenantId, pedidoId, items) {
       idsOpciones,
     );
 
-    // 3. Copiar precio, impuesto y opciones: si mañana cambia el menú, esta venta no se altera.
+    // 3. Copiar precio, impuesto, costo y opciones: si mañana cambia el menú, esta venta no se
+    //    altera. El costo es el del momento, para el margen.
     const precioUnitario = aDecimal(producto.precio).plus(
       sumar(elegidas.map(({ opcion }) => opcion.precioExtra)),
     );
@@ -1240,6 +1247,7 @@ async function agregarItems(tx, tenantId, pedidoId, items) {
         claveIdempotencia,
         precioUnitario,
         tasaImpuesto: obtenerTasaImpuesto(negocio.regimenImpuesto, producto.tipoImpuesto),
+        costoUnitario: producto.costo,
         opciones: {
           create: elegidas.map(({ grupo, opcion }, orden) => ({
             tenantId,
@@ -1283,12 +1291,14 @@ async function agregarItemsDeLaVenta(tx, tenantId, pedidoId, items) {
       precio: true,
       tipoImpuesto: true,
       unidad: true,
+      costo: true,
     },
   });
   const porId = new Map(productos.map((producto) => [producto.id, producto]));
 
-  // 2. Revisar cada línea y copiar el precio y el impuesto del momento. Cada línea lleva su
-  //    hora con un milisegundo de diferencia: así el recibo sale en el orden en que se escaneó.
+  // 2. Revisar cada línea y copiar el precio, el impuesto y el costo del momento. Cada línea
+  //    lleva su hora con un milisegundo de diferencia: así el recibo sale en el orden en que se
+  //    escaneó.
   const inicio = Date.now();
   const filas = items.map(({ productoId, cantidad }, indice) => {
     const producto = porId.get(productoId);
@@ -1310,6 +1320,7 @@ async function agregarItemsDeLaVenta(tx, tenantId, pedidoId, items) {
       cantidad,
       precioUnitario: producto.precio,
       tasaImpuesto: obtenerTasaImpuesto(regimenImpuesto, producto.tipoImpuesto),
+      costoUnitario: producto.costo,
       creadoEn: new Date(inicio + indice),
     };
   });

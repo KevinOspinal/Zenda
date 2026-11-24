@@ -29,6 +29,13 @@ export const ID = Object.freeze({
   caja: 'e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b',
   supervisor: '7d5a4e3c-9f6b-4cad-9e8a-3b4c5d6e7f8a',
   movimiento: 'f2a3b4c5-d6e7-4f8a-9b0c-1d2e3f4a5b6c',
+  // SuperZenda: proveedores, compras e inventario.
+  proveedor: '4a5b6c7d-8e9f-4a0b-9c1d-2e3f4a5b6c7d',
+  compra: '5b6c7d8e-9fa0-4b1c-8d2e-3f4a5b6c7d8e',
+  itemCompra: '0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f',
+  pagoProveedor: '7d8e9fa0-b1c2-4d3e-8f4a-5b6c7d8e9fa0',
+  claveCompra: '8e9fa0b1-c2d3-4e4f-9a5b-6c7d8e9fa0b1',
+  arroz: '9fa0b1c2-d3e4-4f5a-8b6c-7d8e9fa0b1c2',
 });
 
 /** Un token de ejemplo (recortado). Usa el que te entrega POST /auth/login. */

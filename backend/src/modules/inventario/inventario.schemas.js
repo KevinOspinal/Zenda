@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { aDecimal } from '../../lib/dinero.js';
 import { esquemaId } from '../../lib/esquemas.js';
+import { esquemaCantidad } from '../pedidos/pedidos.schemas.js';
 
 /** Cantidad con signo y máximo 3 decimales, entregada como texto para convertirla a Decimal. */
 const esquemaCantidadConSigno = z
@@ -35,5 +36,59 @@ export const esquemaRegistrarMovimiento = z.discriminatedUnion('tipo', [
   }),
 ]);
 
-/** GET /inventario/:productoId/movimientos */
+/** GET /inventario/:productoId/movimientos y /kardex */
 export const esquemaParamsProducto = z.object({ productoId: esquemaId });
+
+const fecha = z.iso.date('use el formato AAAA-MM-DD');
+
+/** GET /inventario/:productoId/kardex?desde=AAAA-MM-DD&hasta=AAAA-MM-DD (días de Colombia). */
+export const esquemaFiltrosKardex = z
+  .object({ desde: fecha.optional(), hasta: fecha.optional() })
+  .refine(({ desde, hasta }) => !desde || !hasta || desde <= hasta, {
+    message: '"desde" no puede ser posterior a "hasta"',
+    path: ['desde'],
+  });
+
+/** Por qué se pierde la mercancía en una merma (SuperZenda). */
+export const CAUSAS_MERMA = /** @type {const} */ (['vencido', 'danado', 'consumo_interno', 'otro']);
+
+/** Nota opcional de una merma o un conteo. */
+const esquemaNota = z.string().trim().min(1, 'es obligatorio').max(300, 'máximo 300 caracteres');
+
+/** POST /inventario/mermas: lo que se pierde de un producto (sale del inventario). */
+export const esquemaRegistrarMerma = z
+  .object({
+    productoId: esquemaId,
+    // Cuánto se pierde, positivo: 3 unidades, 0.750 kg.
+    cantidad: esquemaCantidad,
+    causa: z.enum(CAUSAS_MERMA, 'causa inválida'),
+    nota: esquemaNota.optional(),
+  })
+  // "Otro" no dice nada: hay que explicarlo.
+  .refine((merma) => merma.causa !== 'otro' || merma.nota !== undefined, {
+    message: 'explique qué pasó',
+    path: ['nota'],
+  });
+
+/** Productos que puede traer un conteo de una vez (una góndola o una bodega). */
+export const MAXIMO_PRODUCTOS_POR_CONTEO = 500;
+
+/** Cantidad contada: cero o más, con máximo 3 decimales. */
+const esquemaContado = z
+  .union([z.string().trim(), z.number()])
+  .transform(String)
+  .pipe(z.string().regex(/^\d{1,9}(\.\d{1,3})?$/, 'debe ser cero o más, con máximo 3 decimales'));
+
+/** POST /inventario/conteos: lo que se contó de cada producto; las diferencias se ajustan. */
+export const esquemaRegistrarConteo = z.object({
+  items: z
+    .array(z.object({ productoId: esquemaId, contado: esquemaContado }))
+    .min(1, 'el conteo no tiene productos')
+    .max(MAXIMO_PRODUCTOS_POR_CONTEO, `máximo ${MAXIMO_PRODUCTOS_POR_CONTEO} productos por conteo`)
+    .refine(
+      (items) => new Set(items.map((item) => item.productoId)).size === items.length,
+      'un producto aparece dos veces: deje una sola cantidad',
+    ),
+  // Por ejemplo, "Góndola de aseo" o "Conteo de fin de mes".
+  nota: esquemaNota.optional(),
+});

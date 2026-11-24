@@ -15,6 +15,7 @@ import { documentacionConsolaPlanes } from './rutas/consolaPlanes.js';
 import { documentacionDomiciliarios } from './rutas/domiciliarios.js';
 import { documentacionInventarioReportesAuditoria } from './rutas/inventarioReportesAuditoria.js';
 import { documentacionMenu } from './rutas/menu.js';
+import { documentacionMercancia } from './rutas/mercancia.js';
 import { documentacionMesasYClientes } from './rutas/mesasYClientes.js';
 import { documentacionNegocios } from './rutas/negocios.js';
 import { documentacionOpciones } from './rutas/opciones.js';
@@ -350,10 +351,24 @@ export const documentoOpenApi = {
       description: 'Quienes llevan los domicilios. La caja los asigna al despachar cada pedido.',
     },
     {
-      name: 'Inventario',
-      description: 'Stock de los productos que lo controlan, compras y ajustes.',
+      name: 'Proveedores',
+      description: 'SuperZenda: a quién se le compra la mercancía, su plazo y lo que se le debe.',
     },
-    { name: 'Reportes', description: 'Ventas del periodo, por producto y por método de pago.' },
+    {
+      name: 'Compras',
+      description:
+        'SuperZenda: la mercancía que llega con su costo (sube existencias y costos) y las cuentas por pagar.',
+    },
+    {
+      name: 'Inventario',
+      description:
+        'Stock de los productos que lo controlan, compras y ajustes, el kardex, y en SuperZenda las mermas y los conteos.',
+    },
+    {
+      name: 'Reportes',
+      description:
+        'Ventas del periodo, por producto y por método de pago, y en SuperZenda el margen de ganancia.',
+    },
     {
       name: 'Auditoría',
       description: 'Registro de acciones sensibles. Lo ven el dueño y el administrador de Zenda.',
@@ -393,6 +408,7 @@ export const documentoOpenApi = {
     ...documentacionCajaRapida,
     ...documentacionDomiciliarios,
     ...documentacionInventarioReportesAuditoria,
+    ...documentacionMercancia,
     ...documentacionConsola,
     ...documentacionConsolaPlanes,
     ...documentacionConsolaHistorial,

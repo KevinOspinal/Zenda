@@ -1,12 +1,15 @@
 // @ts-check
 // Rutas de los reportes de ventas. Solo las ven el administrador de Zenda, el dueño y el
-// administrador, y solo si el plan del negocio trae el tablero del dueño.
+// administrador, y solo si el plan del negocio trae el tablero del dueño. El margen es de
+// SuperZenda (sale del costo de las compras).
 //
 // Módulo pequeño: los controladores son de una línea y van junto a las rutas.
 import { Router } from 'express';
 import { autenticar, obtenerSesion, permitirRoles } from '../../middlewares/auth.js';
 import { exigirModulo } from '../../middlewares/modulos.js';
+import { exigirNicho } from '../../middlewares/nichos.js';
 import { validar } from '../../middlewares/validar.js';
+import { obtenerMargen } from './margen.service.js';
 import { esquemaRangoReporte } from './reportes.schemas.js';
 import * as servicio from './reportes.service.js';
 
@@ -38,4 +41,9 @@ rutasReportes.get('/por-metodo-pago', validarRango, async (_req, res) => {
 // GET /reportes/por-opcion
 rutasReportes.get('/por-opcion', validarRango, async (_req, res) => {
   res.json(await servicio.obtenerVentasPorOpcion(obtenerSesion(res), res.locals.entrada.query));
+});
+
+// GET /reportes/margen
+rutasReportes.get('/margen', exigirNicho('supermercado'), validarRango, async (_req, res) => {
+  res.json(await obtenerMargen(obtenerSesion(res), res.locals.entrada.query));
 });

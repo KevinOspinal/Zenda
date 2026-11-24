@@ -9,6 +9,7 @@ import { rutasAutorizaciones } from './modules/autorizaciones/autorizaciones.rou
 import { rutasCaja } from './modules/caja/caja.routes.js';
 import { rutasCajas } from './modules/cajas/cajas.routes.js';
 import { rutasClientes } from './modules/clientes/clientes.routes.js';
+import { rutasCompras } from './modules/compras/compras.routes.js';
 import { rutasAuthConsola } from './modules/consola/auth.routes.js';
 import { rutasHistorialConsola } from './modules/consola/historial.routes.js';
 import { rutasNegociosConsola } from './modules/consola/negocios.routes.js';
@@ -21,6 +22,7 @@ import { rutasNegocios } from './modules/negocios/negocios.routes.js';
 import { rutasGruposOpciones } from './modules/opciones/opciones.routes.js';
 import { rutasPedidos } from './modules/pedidos/pedidos.routes.js';
 import { rutasPlanes } from './modules/planes/planes.routes.js';
+import { rutasProveedores } from './modules/proveedores/proveedores.routes.js';
 import { rutasRecibos } from './modules/recibos/recibos.routes.js';
 import { rutasReportes } from './modules/reportes/reportes.routes.js';
 import { rutasUsuarios } from './modules/usuarios/usuarios.routes.js';
@@ -46,6 +48,8 @@ export const MODULOS = Object.freeze([
   ['/autorizaciones', rutasAutorizaciones],
   ['/domiciliarios', rutasDomiciliarios],
   ['/inventario', rutasInventario],
+  ['/proveedores', rutasProveedores],
+  ['/compras', rutasCompras],
   ['/reportes', rutasReportes],
   ['/auditoria', rutasAuditoria],
   // Consola de Zenda: su propia sesión (ver src/middlewares/consola.js).

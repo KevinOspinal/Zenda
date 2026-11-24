@@ -588,6 +588,11 @@ async function aplicarPlan(tx, sesion, plan, categorias) {
       productoId: producto.id,
       tipo: /** @type {const} */ ('compra'),
       cantidad: /** @type {string} */ (producto.stock),
+      // El kardex empieza con estas existencias, al costo que trae el archivo.
+      saldo: /** @type {string} */ (producto.stock),
+      costoUnitario: producto.costo,
+      usuarioId: sesion.usuarioId,
+      motivo: 'Existencias iniciales (importación)',
     })),
     (lote) => tx.movimientoInventario.createMany({ data: lote }),
   );

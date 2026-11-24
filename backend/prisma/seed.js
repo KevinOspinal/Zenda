@@ -6,7 +6,7 @@
 //   dos domiciliarios (uno con acceso a Zenda).
 // - "Cafetería El Trigal": negocio pequeño que sirve para comprobar el aislamiento entre negocios.
 // - "Supermercado El Ahorro": un supermercado de SuperZenda (ver src/config/nichos.js), sin
-//   mesas ni cocina, con productos de mercado, tres cajas y dos cajeras.
+//   mesas ni cocina, con productos de mercado, tres cajas, dos cajeras y sus proveedores.
 //
 // Uso: npm run db:seed   (necesita SEED_CONTRASENA en el .env)
 //
@@ -35,6 +35,8 @@ import { menuLaIndustria } from './datos/menuLaIndustria.js';
  * @property {{ nombre: string, email: string, rol: Rol }[]} usuarios
  * @property {{ nombre: string, zona: string, capacidad: number }[]} mesas
  * @property {string[]} [cajas] Cajas físicas de un supermercado, en orden (SuperZenda).
+ * @property {{ nombre: string, nit?: string, contacto?: string, telefono?: string,
+ *   plazoDias?: number, notas?: string }[]} [proveedores] A quién le compra (SuperZenda).
  * @property {{ nombre: string, telefono: string, email?: string }[]} [domiciliarios] Con
  *   `email`, el domiciliario tiene acceso a Zenda (usuario con rol domiciliario).
  * @property {CategoriaMenu[]} menu
@@ -126,6 +128,32 @@ const EL_AHORRO = {
   mesas: [],
   // Su plan (Super) permite hasta 4: queda una libre para mostrar cómo se agrega.
   cajas: ['Caja 1', 'Caja 2', 'Caja 3'],
+  // Datos ficticios: uno de contado y dos que dan crédito.
+  proveedores: [
+    {
+      nombre: 'Distribuidora La Montaña',
+      nit: '900000101-1',
+      contacto: 'Jorge Arango',
+      telefono: '+57 300 000 0101',
+      plazoDias: 30,
+      notas: 'Granos y abarrotes. Visita los martes.',
+    },
+    {
+      nombre: 'Lácteos del Valle',
+      nit: '900000102-2',
+      contacto: 'Marcela Ruiz',
+      telefono: '+57 300 000 0102',
+      plazoDias: 15,
+      notas: 'Lácteos y huevos. Entrega lunes, miércoles y viernes.',
+    },
+    {
+      nombre: 'Frutas y Verduras Don Pacho',
+      contacto: 'Francisco Gil',
+      telefono: '+57 300 000 0103',
+      plazoDias: 0,
+      notas: 'De contado, todos los días.',
+    },
+  ],
   menu: menuElAhorro,
 };
 
@@ -190,13 +218,16 @@ async function crearNegocio(datos, passwordHash) {
       },
     });
 
-    // 3. Usuarios, mesas, cajas y clientes.
+    // 3. Usuarios, mesas, cajas, proveedores y clientes.
     await tx.usuario.createMany({
       data: datos.usuarios.map((usuario) => ({ ...usuario, tenantId, passwordHash })),
     });
     await tx.mesa.createMany({ data: datos.mesas.map((mesa) => ({ ...mesa, tenantId })) });
     await tx.caja.createMany({
       data: (datos.cajas ?? []).map((nombre, orden) => ({ tenantId, nombre, orden })),
+    });
+    await tx.proveedor.createMany({
+      data: (datos.proveedores ?? []).map((proveedor) => ({ ...proveedor, tenantId })),
     });
     for (const { email, ...domiciliario } of datos.domiciliarios ?? []) {
       // Con correo, primero su usuario (rol domiciliario) y luego el domiciliario vinculado.
@@ -270,7 +301,15 @@ async function crearMenu(tx, tenantId, menu, tipoImpuesto) {
       // con la suma de sus movimientos.
       if (producto.controlaStock && producto.stock) {
         await tx.movimientoInventario.create({
-          data: { tenantId, productoId: creado.id, tipo: 'compra', cantidad: producto.stock },
+          data: {
+            tenantId,
+            productoId: creado.id,
+            tipo: 'compra',
+            cantidad: producto.stock,
+            saldo: producto.stock,
+            costoUnitario: producto.costo,
+            motivo: 'Existencias iniciales',
+          },
         });
       }
     }
