@@ -85,7 +85,9 @@ const textoDelCambio = computed(() => {
           :inputmode="unidad.aGranel ? 'decimal' : 'numeric'"
           size="lg"
           class="w-full"
-          :placeholder="unidad.aGranel ? '0,000' : '1'"
+          :color="linea.cantidad ? 'primary' : 'warning'"
+          :highlight="!linea.cantidad"
+          :placeholder="unidad.aGranel ? `¿Cuántos ${unidad.corta}?` : '¿Cuántos?'"
           :aria-label="`Cantidad de ${linea.nombre}`"
           :ui="{ base: 'cifra text-right' }"
           @update:model-value="(valor) => emit('cambiar', { cantidad: String(valor) })"
@@ -114,12 +116,17 @@ const textoDelCambio = computed(() => {
         {{ subtotal ? formatearPesos(subtotal) : '—' }}
       </p>
       <p class="cifra text-xs">
-        <span v-if="textoDelCambio" :class="cambio === 'sube' ? 'text-warning' : 'text-muted'">
+        <span
+          v-if="textoDelCambio"
+          class="md:block"
+          :class="cambio === 'sube' ? 'text-warning' : 'text-muted'"
+        >
           {{ textoDelCambio }}
         </span>
-        <span v-if="textoDelCambio && ganancia" class="text-muted"> · </span>
+        <span v-if="textoDelCambio && ganancia" class="text-muted md:hidden"> · </span>
         <span
           v-if="ganancia"
+          class="md:block"
           :class="ganancia.ganancia.isNegative() ? 'font-semibold text-error' : 'text-muted'"
         >
           {{ ganancia.ganancia.isNegative() ? 'Pierde' : 'Gana' }}

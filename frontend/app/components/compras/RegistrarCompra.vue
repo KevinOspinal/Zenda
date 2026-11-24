@@ -156,7 +156,7 @@ function empezarDeNuevo() {
 
     <!-- La compra: proveedor, cómo se paga y el total. -->
     <aside
-      class="space-y-5 rounded-xl bg-default p-5 ring-1 ring-default lg:sticky lg:top-22"
+      class="space-y-5 rounded-xl bg-default p-5 ring-1 ring-default lg:sticky lg:top-22 lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto"
       aria-label="Datos de la compra"
     >
       <DatosDeLaCompra v-model:borrador="borrador" />

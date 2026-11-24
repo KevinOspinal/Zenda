@@ -37,7 +37,9 @@ const problema = computed(() => (props.linea.contado ? problemaDeContado(props.l
         :inputmode="unidad.aGranel ? 'decimal' : 'numeric'"
         size="lg"
         class="w-full"
-        :placeholder="unidad.aGranel ? '0,000' : '0'"
+        :color="linea.contado ? 'primary' : 'warning'"
+        :highlight="!linea.contado"
+        placeholder="¿Cuántos?"
         :ui="{ base: 'cifra text-right', trailing: 'pointer-events-none' }"
         @update:model-value="(valor) => emit('cambiar', String(valor))"
       >

@@ -105,7 +105,7 @@ function elegirForma(forma) {
           />
           <span class="min-w-0">
             <span class="block font-semibold text-highlighted">{{ forma.etiqueta }}</span>
-            <span class="block truncate text-xs text-muted">{{ forma.ayuda }}</span>
+            <span class="block text-xs leading-snug text-muted">{{ forma.ayuda }}</span>
           </span>
         </button>
       </div>
