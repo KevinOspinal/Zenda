@@ -22,7 +22,7 @@ const METODOS_PAGO = /** @type {const} */ ([
   'tarjeta',
   'transferencia',
   'otro',
-  'fiado',
+  'puntos',
 ]);
 
 /** Tipos y orígenes de pedido, en el orden en que se muestran. */
@@ -255,11 +255,11 @@ export function obtenerVentasPorMetodoPago(sesion, rango) {
       GROUP BY 1`;
 
     const totalGeneral = sumar(filas.map((fila) => fila.total));
-    // El fiado es de SuperZenda: un restaurante no lo ve.
+    // Pagar con puntos es de SuperZenda: un restaurante no lo ve.
     const metodos =
       (await tipoDelNegocio(tx, tenantId)) === 'supermercado'
         ? METODOS_PAGO
-        : METODOS_PAGO.filter((metodo) => metodo !== 'fiado');
+        : METODOS_PAGO.filter((metodo) => metodo !== 'puntos');
 
     return {
       rango,

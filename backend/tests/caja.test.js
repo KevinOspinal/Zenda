@@ -122,7 +122,7 @@ describe('caja: ciclo completo de un turno', () => {
         tarjeta: '11500.00',
         transferencia: '0.00',
         otro: '0.00',
-        fiado: '0.00',
+        puntos: '0.00',
       },
       totalCobrado: '31500.00',
       totalVendido: '31500.00',
@@ -130,9 +130,6 @@ describe('caja: ciclo completo de un turno', () => {
       // Los restaurantes no tienen retiros ni egresos (son de SuperZenda).
       retiros: '0.00',
       egresos: '0.00',
-      // Ni abonos al fiado.
-      abonos: '0.00',
-      abonosEnEfectivo: '0.00',
       aperturasDelCajon: 0,
       // Base de $100.000 + $20.000 cobrados en efectivo.
       efectivoEsperado: '120000.00',

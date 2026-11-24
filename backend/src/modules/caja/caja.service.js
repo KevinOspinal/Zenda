@@ -45,7 +45,7 @@ const METODOS_PAGO = /** @type {const} */ ([
   'tarjeta',
   'transferencia',
   'otro',
-  'fiado',
+  'puntos',
 ]);
 
 /** Lo que se muestra de cada retiro, egreso o apertura del cajón. */
@@ -72,16 +72,15 @@ const ESTADOS_PEDIDO_ABIERTO = /** @type {const} */ (['abierto', 'enviado_a_coci
 /**
  * @typedef {object} ResumenTurno
  * @property {Record<MetodoPago, string>} ventasPorMetodo Total cobrado con cada método de pago, propinas incluidas.
- * @property {string} totalCobrado Lo que entró del turno (ventas + propinas), sin lo fiado.
- * @property {string} totalVendido Lo vendido por el negocio (también lo fiado), sin las propinas.
- * @property {string} abonos Lo que abonaron los clientes al fiado en esta caja (SuperZenda).
- * @property {string} abonosEnEfectivo La parte de los abonos en efectivo: está en el cajón.
+ * @property {string} totalCobrado Lo que entró del turno (ventas + propinas), sin lo pagado con
+ *   puntos.
+ * @property {string} totalVendido Lo vendido por el negocio (también con puntos), sin propinas.
  * @property {string} propinas Propinas del turno, para repartir entre los trabajadores.
  * @property {string} retiros Efectivo que se sacó del cajón para guardarlo (SuperZenda).
  * @property {string} egresos Efectivo con el que se pagó algo (SuperZenda).
  * @property {number} aperturasDelCajon Veces que se abrió el cajón sin vender (SuperZenda).
- * @property {string} efectivoEsperado Monto inicial + pagos y abonos en efectivo − retiros −
- *   egresos: lo que debería haber en caja.
+ * @property {string} efectivoEsperado Monto inicial + pagos en efectivo − retiros − egresos: lo
+ *   que debería haber en caja.
  * @property {{ pagados: number, abiertos: number, anulados: number }} pedidos Cantidad de pedidos por estado.
  */
 
@@ -397,30 +396,14 @@ async function calcularResumen(tx, turno) {
   const retiros = aDecimal(delTipo('retiro')?._sum.monto ?? 0);
   const egresos = aDecimal(delTipo('egreso')?._sum.monto ?? 0);
 
-  // 5. Abonos al fiado recibidos en esta caja (SuperZenda): el efectivo está en el cajón.
-  const abonosPorMetodo = await tx.movimientoFiado.groupBy({
-    by: ['metodo'],
-    where: { turnoId: turno.id, tipo: 'abono' },
-    _sum: { monto: true },
-  });
-  // Los abonos se guardan en negativo (bajan lo que debe el cliente).
-  const abonos = abonosPorMetodo.reduce(
-    (total, grupo) => total.minus(grupo._sum.monto ?? 0),
-    new Decimal(0),
-  );
-  const abonosEnEfectivo = aDecimal(
-    abonosPorMetodo.find((grupo) => grupo.metodo === 'efectivo')?._sum.monto ?? 0,
-  ).negated();
-
-  // 6. Totales. Lo fiado se vendió pero no entró plata. Las propinas en efectivo también están
+  // 5. Totales. Lo pagado con puntos se vendió pero no entró plata. Las propinas en efectivo están
   //    en el cajón; lo retirado y lo pagado con el efectivo ya no.
   const totalVendido = Object.values(porMetodo)
     .reduce((total, monto) => total.plus(monto))
     .minus(propinas);
-  const totalCobrado = totalVendido.plus(propinas).minus(porMetodo.fiado);
+  const totalCobrado = totalVendido.plus(propinas).minus(porMetodo.puntos);
   const efectivoEsperado = aDecimal(turno.montoInicial)
     .plus(porMetodo.efectivo)
-    .plus(abonosEnEfectivo)
     .minus(retiros)
     .minus(egresos);
 
@@ -433,8 +416,6 @@ async function calcularResumen(tx, turno) {
     propinas: propinas.toFixed(2),
     retiros: retiros.toFixed(2),
     egresos: egresos.toFixed(2),
-    abonos: abonos.toFixed(2),
-    abonosEnEfectivo: abonosEnEfectivo.toFixed(2),
     aperturasDelCajon: delTipo('apertura_cajon')?._count._all ?? 0,
     efectivoEsperado: efectivoEsperado.toFixed(2),
     pedidos: {

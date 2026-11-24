@@ -175,8 +175,8 @@ enum MetodoPago {
   tarjeta
   transferencia
   otro
-  // SuperZenda: la venta queda en la cuenta del cliente (movimientos_fiado). No entra plata.
-  fiado
+  // SuperZenda: con los puntos del cliente (movimientos_puntos). No entra plata.
+  puntos
 
   @@map("metodo_pago")
 }
@@ -366,6 +366,10 @@ model Tenant {
   // Etiquetas de la balanza (SuperZenda): códigos EAN-13 que empiezan por 2, con el PLU del
   // producto y el peso en gramos. Cuántos dígitos usa el PLU depende de la balanza (4 a 6).
   balanzaDigitosPlu Int             @default(5) @map("balanza_digitos_plu") @db.SmallInt
+  // Puntos por compra (SuperZenda): cada cuántos pesos pagados se gana 1 punto, y cuánto vale
+  // un punto al pagar con él. Sin los dos, el programa de puntos está apagado.
+  pesosPorPunto     Decimal?        @map("pesos_por_punto") @db.Decimal(14, 2)
+  valorDelPunto     Decimal?        @map("valor_del_punto") @db.Decimal(14, 2)
   creadoEn          DateTime        @default(now()) @map("creado_en") @db.Timestamptz(6)
 
   planDeZenda           Plan                    @relation(fields: [plan], references: [clave], onUpdate: Cascade, onDelete: Restrict)
@@ -384,7 +388,7 @@ model Tenant {
   compras               Compra[]
   itemsCompra           ItemCompra[]
   pagosProveedor        PagoProveedor[]
-  movimientosFiado      MovimientoFiado[]
+  movimientosPuntos     MovimientoPuntos[]
   pedidos               Pedido[]
   itemsPedido           ItemPedido[]
   pagos                 Pago[]
@@ -433,7 +437,7 @@ model Usuario {
   movimientosInventario  MovimientoInventario[] @relation("MovimientoInventarioHechoPor")
   comprasRegistradas     Compra[]               @relation("CompraRegistradaPor")
   pagosProveedor         PagoProveedor[]        @relation("PagoProveedorRegistradoPor")
-  movimientosFiado       MovimientoFiado[]      @relation("MovimientoFiadoHechoPor")
+  movimientosPuntos      MovimientoPuntos[]     @relation("MovimientoPuntosHechoPor")
   pedidosAtendidos       Pedido[]
   auditoria              Auditoria[]
   // Solo los usuarios con rol domiciliario: el domiciliario al que corresponde su acceso.
@@ -663,14 +667,12 @@ model Cliente {
   nombre          String
   email           String?
   telefono        String?              @db.VarChar(20)
-  // Fiado (SuperZenda): hasta cuánto se le puede fiar. Null = no se le fía.
-  cupoFiado       Decimal?             @map("cupo_fiado") @db.Decimal(14, 2)
-  // Lo que debe hoy: la suma de sus movimientos de fiado.
-  saldoFiado      Decimal              @default(0) @map("saldo_fiado") @db.Decimal(14, 2)
+  // Puntos por compra (SuperZenda): los que tiene hoy (la suma de sus movimientos de puntos).
+  puntos          Int                  @default(0)
 
-  tenant           Tenant            @relation(fields: [tenantId], references: [id])
-  pedidos          Pedido[]
-  movimientosFiado MovimientoFiado[]
+  tenant            Tenant             @relation(fields: [tenantId], references: [id])
+  pedidos           Pedido[]
+  movimientosPuntos MovimientoPuntos[]
 
   @@unique([tenantId, tipoDocumento, numeroDocumento])
   @@map("clientes")
@@ -693,13 +695,12 @@ model TurnoCaja {
   // Efectivo contado al cerrar (arqueo).
   montoContado Decimal?  @map("monto_contado") @db.Decimal(14, 2)
 
-  tenant      Tenant            @relation(fields: [tenantId], references: [id])
-  caja        Caja?             @relation(fields: [cajaId], references: [id], onDelete: Restrict)
-  abiertoPor  Usuario           @relation("TurnoAbiertoPor", fields: [abiertoPorId], references: [id])
-  cerradoPor  Usuario?          @relation("TurnoCerradoPor", fields: [cerradoPorId], references: [id])
+  tenant      Tenant           @relation(fields: [tenantId], references: [id])
+  caja        Caja?            @relation(fields: [cajaId], references: [id], onDelete: Restrict)
+  abiertoPor  Usuario          @relation("TurnoAbiertoPor", fields: [abiertoPorId], references: [id])
+  cerradoPor  Usuario?         @relation("TurnoCerradoPor", fields: [cerradoPorId], references: [id])
   pedidos     Pedido[]
   movimientos MovimientoCaja[]
-  abonos      MovimientoFiado[]
 
   // Los índices únicos parciales (un turno abierto por caja, por persona y, en los
   // restaurantes, por negocio) están en la migración varias_cajas: Prisma no los expresa.
@@ -921,7 +922,7 @@ model Pedido {
   documentosFiscales DocumentoFiscal[]
   entrega            EntregaDomicilio?
   recibo             ReciboVenta?
-  movimientosFiado   MovimientoFiado[]
+  movimientosPuntos  MovimientoPuntos[]
 
   @@unique([tenantId, uuidOffline])
   @@index([tenantId, abiertoEn])
@@ -1188,46 +1189,41 @@ model ReciboVenta {
   @@map("recibos_venta")
 }
 
-// ───────────────────────────── Fiado (SuperZenda) ─────────────────────────────
+// ──────────────────────── Puntos por compra (SuperZenda) ────────────────────────
 
-enum TipoMovimientoFiado {
-  // Una venta pagada (toda o en parte) con fiado: sube lo que debe.
-  venta
-  // Un pago del cliente en la caja: baja lo que debe.
-  abono
-  // Se anuló una venta fiada: baja lo que debe.
+enum TipoMovimientoPuntos {
+  // Los que ganó con una compra (según lo que pagó, sin lo pagado con puntos).
+  ganados
+  // Los que usó para pagar una compra.
+  usados
+  // Se anuló la venta: se le devuelven los usados y se le quitan los ganados.
   anulacion
 
-  @@map("tipo_movimiento_fiado")
+  @@map("tipo_movimiento_puntos")
 }
 
-/// La cuenta de fiado de un cliente: cada venta fiada, abono y anulación, con lo que quedó
-/// debiendo (saldo). El saldo vigente está también en clientes.saldo_fiado.
-model MovimientoFiado {
-  id        String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId  String              @map("tenant_id") @db.Uuid
-  clienteId String              @map("cliente_id") @db.Uuid
-  tipo      TipoMovimientoFiado
-  // Positivo si sube lo que debe (venta); negativo si baja (abono, anulación).
-  monto     Decimal             @db.Decimal(14, 2)
-  // Lo que quedó debiendo después de este movimiento.
-  saldo     Decimal             @db.Decimal(14, 2)
-  // La venta fiada o anulada.
-  pedidoId  String?             @map("pedido_id") @db.Uuid
-  // Abono: cómo pagó y en qué turno de caja (el efectivo entra a ese cajón).
-  metodo    MetodoPago?
-  turnoId   String?             @map("turno_id") @db.Uuid
-  nota      String?             @db.VarChar(200)
-  usuarioId String              @map("usuario_id") @db.Uuid
-  creadoEn  DateTime            @default(now()) @map("creado_en") @db.Timestamptz(6)
+/// El historial de puntos de un cliente: cada compra que le dio puntos, cada pago con puntos y
+/// cada anulación, con los puntos que le quedaron (saldo). El saldo vigente está también en
+/// clientes.puntos.
+model MovimientoPuntos {
+  id        String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String               @map("tenant_id") @db.Uuid
+  clienteId String               @map("cliente_id") @db.Uuid
+  tipo      TipoMovimientoPuntos
+  // Positivo si suma (ganados, devueltos); negativo si resta (usados, quitados).
+  puntos    Int
+  // Los puntos que le quedaron después de este movimiento.
+  saldo     Int
+  pedidoId  String?              @map("pedido_id") @db.Uuid
+  usuarioId String               @map("usuario_id") @db.Uuid
+  creadoEn  DateTime             @default(now()) @map("creado_en") @db.Timestamptz(6)
 
-  tenant  Tenant     @relation(fields: [tenantId], references: [id])
-  cliente Cliente    @relation(fields: [clienteId], references: [id])
-  pedido  Pedido?    @relation(fields: [pedidoId], references: [id])
-  turno   TurnoCaja? @relation(fields: [turnoId], references: [id])
-  usuario Usuario    @relation("MovimientoFiadoHechoPor", fields: [usuarioId], references: [id])
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  cliente Cliente @relation(fields: [clienteId], references: [id])
+  pedido  Pedido? @relation(fields: [pedidoId], references: [id])
+  usuario Usuario @relation("MovimientoPuntosHechoPor", fields: [usuarioId], references: [id])
 
   @@index([tenantId, clienteId, creadoEn])
-  @@index([turnoId])
-  @@map("movimientos_fiado")
+  @@index([pedidoId])
+  @@map("movimientos_puntos")
 }

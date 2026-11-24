@@ -31,6 +31,8 @@ export const DATOS_NEGOCIO = /** @type {const} */ ({
   llaveBreB: true,
   qrBreB: true,
   balanzaDigitosPlu: true,
+  pesosPorPunto: true,
+  valorDelPunto: true,
   ...CAMPOS_SUSCRIPCION,
 });
 
@@ -152,7 +154,7 @@ const CAMBIOS_AUDITADOS = /** @type {const} */ ([
  * @param {{ propinaSugerida?: string, valorDomicilio?: string,
  *   regimenImpuesto?: RegimenImpuesto, direccion?: string | null, telefono?: string | null,
  *   pieRecibo?: string | null, llaveBreB?: string | null, qrBreB?: string | null,
- *   balanzaDigitosPlu?: number }} datos
+ *   balanzaDigitosPlu?: number, pesosPorPunto?: string | null, valorDelPunto?: string | null }} datos
  */
 export function actualizarNegocioActual(sesion, datos) {
   return conNegocio(sesion.tenantId, async (tx) => {
@@ -176,6 +178,16 @@ export function actualizarNegocioActual(sesion, datos) {
       aDecimal(datos.propinaSugerida ?? 0).greaterThan(0)
     ) {
       throw new AppError(422, 'PROPINA_NO_APLICA', 'En SuperZenda no se sugiere propina');
+    }
+    if (
+      anterior.tipoNegocio === 'restaurante' &&
+      (datos.pesosPorPunto !== undefined || datos.valorDelPunto !== undefined)
+    ) {
+      throw new AppError(
+        422,
+        'PUNTOS_NO_APLICA',
+        'Los puntos por compra son de SuperZenda: un restaurante no los usa',
+      );
     }
     if (anterior.tipoNegocio === 'restaurante' && datos.balanzaDigitosPlu !== undefined) {
       throw new AppError(

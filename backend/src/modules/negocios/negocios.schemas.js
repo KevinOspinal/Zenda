@@ -126,6 +126,14 @@ export const esquemaConfiguracionNegocio = alMenosUnCampo(
         .int('debe ser un número entero')
         .min(4, 'mínimo 4 dígitos')
         .max(6, 'máximo 6 dígitos'),
+      // SuperZenda, puntos por compra: cada cuántos pesos pagados se gana 1 punto y cuánto vale
+      // un punto al pagar con él. null apaga esa parte del programa.
+      pesosPorPunto: esquemaMonto
+        .refine((valor) => aDecimal(valor).greaterThan(0), 'debe ser mayor que cero')
+        .nullable(),
+      valorDelPunto: esquemaMonto
+        .refine((valor) => aDecimal(valor).greaterThan(0), 'debe ser mayor que cero')
+        .nullable(),
     })
     .partial(),
 );

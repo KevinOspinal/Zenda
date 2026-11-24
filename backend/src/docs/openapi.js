@@ -15,7 +15,7 @@ import { documentacionConsolaPlanes } from './rutas/consolaPlanes.js';
 import { documentacionDomiciliarios } from './rutas/domiciliarios.js';
 import { documentacionInventarioReportesAuditoria } from './rutas/inventarioReportesAuditoria.js';
 import { documentacionMenu } from './rutas/menu.js';
-import { documentacionFiado } from './rutas/fiado.js';
+import { documentacionPuntos } from './rutas/puntos.js';
 import { documentacionMercancia } from './rutas/mercancia.js';
 import { documentacionMesasYClientes } from './rutas/mesasYClientes.js';
 import { documentacionNegocios } from './rutas/negocios.js';
@@ -356,9 +356,9 @@ export const documentoOpenApi = {
       description: 'SuperZenda: a quién se le compra la mercancía, su plazo y lo que se le debe.',
     },
     {
-      name: 'Fiado',
+      name: 'Puntos',
       description:
-        'SuperZenda: cupo de cada cliente, ventas fiadas, abonos en la caja y estado de cuenta.',
+        'SuperZenda: puntos por compra. Se ganan al cobrar a nombre de un cliente y se usan para pagar.',
     },
     {
       name: 'Compras',
@@ -415,7 +415,7 @@ export const documentoOpenApi = {
     ...documentacionDomiciliarios,
     ...documentacionInventarioReportesAuditoria,
     ...documentacionMercancia,
-    ...documentacionFiado,
+    ...documentacionPuntos,
     ...documentacionConsola,
     ...documentacionConsolaPlanes,
     ...documentacionConsolaHistorial,

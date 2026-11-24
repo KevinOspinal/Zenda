@@ -46,9 +46,6 @@ export const ACCIONES = Object.freeze({
   PAGAR_PROVEEDOR: 'pagar_proveedor',
   REGISTRAR_MERMA: 'registrar_merma',
   CONTAR_INVENTARIO: 'contar_inventario',
-  // Fiado de SuperZenda: lo que abona un cliente en la caja y hasta cuánto se le fía.
-  RECIBIR_ABONO: 'recibir_abono',
-  CAMBIAR_CUPO_FIADO: 'cambiar_cupo_fiado',
   CREAR_USUARIO: 'crear_usuario',
   EDITAR_USUARIO: 'editar_usuario',
   RESTABLECER_CONTRASENA: 'restablecer_contrasena',

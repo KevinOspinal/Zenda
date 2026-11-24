@@ -43,7 +43,7 @@ import {
   gruposParaPedir,
   revisarOpcionesElegidas,
 } from '../opciones/opcionesDeProductos.js';
-import { cargarVentaFiada, devolverVentaFiada } from '../fiado/fiado.service.js';
+import { puntosDeLaVenta, revertirPuntosDeLaVenta } from '../puntos/puntos.service.js';
 import { calcularLinea, calcularTotalesPedido, obtenerTasaImpuesto } from './calculoImpuestos.js';
 import { calcularPropinaSugerida } from './propina.js';
 import { emitirReciboSiNoFactura } from './recibos.js';
@@ -54,7 +54,7 @@ import { emitirReciboSiNoFactura } from './recibos.js';
  * @typedef {{ productoId: string, cantidad: string, notas?: string, opciones?: string[],
  *   claveIdempotencia?: string }} DatosItem
  */
-/** @typedef {'efectivo' | 'tarjeta' | 'transferencia' | 'otro' | 'fiado'} MetodoPago */
+/** @typedef {'efectivo' | 'tarjeta' | 'transferencia' | 'otro' | 'puntos'} MetodoPago */
 /** @typedef {{ metodo: MetodoPago, monto: string, referencia?: string, recibido?: string }} DatosPago */
 /** @typedef {'pendiente' | 'preparando' | 'listo' | 'entregado'} EstadoCocina */
 /** @typedef {'mesa' | 'mostrador' | 'domicilio'} TipoPedido */
@@ -678,11 +678,9 @@ async function cobrarEnTransaccion(tx, sesion, pedidoId, { pagos, propina = '0',
     if (!cliente) throw new AppError(404, 'CLIENTE_NO_ENCONTRADO', 'El cliente no existe');
   }
 
-  // 5b. Lo que se paga con fiado queda en la cuenta del cliente (SuperZenda, con cupo).
-  const fiado = sumar(pagos.filter((pago) => pago.metodo === 'fiado').map((pago) => pago.monto));
-  if (fiado.greaterThan(0)) {
-    await cargarVentaFiada(tx, sesion, { clienteId, pedidoId, monto: fiado });
-  }
+  // 5b. Puntos por compra (SuperZenda): se descuentan los usados para pagar y se suman los
+  //     que gana con esta venta.
+  const puntos = await puntosDeLaVenta(tx, sesion, { tipo, clienteId, pedidoId, pagos });
 
   // 6. Marcar como pagado. La condición de estado evita cobrar dos veces si llegan
   //    dos peticiones juntas.
@@ -744,6 +742,7 @@ async function cobrarEnTransaccion(tx, sesion, pedidoId, { pagos, propina = '0',
     pedido: await cargarPedido(tx, pedidoId, sesion),
     cambio: cambio.toFixed(2),
     advertencias,
+    puntos,
   };
 }
 
@@ -884,11 +883,11 @@ export function anularPedido(sesion, pedidoId, { motivo }) {
     // 3. Actualizar la mesa: el pedido anulado ya no la ocupa (ni sus platos, si se cobró).
     if (pedido.mesaId) await actualizarEstadoMesa(tx, pedido.mesaId);
 
-    // 4. Si estaba cobrado, devolver al inventario lo que se descontó y, si se fió, descontarlo
-    //    de lo que debe el cliente.
+    // 4. Si estaba cobrado, devolver al inventario lo que se descontó y deshacer los puntos de
+    //    la venta (se devuelven los usados y se quitan los ganados).
     if (pedido.estado === 'pagado') {
       await devolverInventarioPorAnulacion(tx, sesion.tenantId, pedidoId, sesion.usuarioId);
-      await devolverVentaFiada(tx, sesion, pedidoId);
+      await revertirPuntosDeLaVenta(tx, sesion, pedidoId);
     }
 
     // 5. Auditoría.

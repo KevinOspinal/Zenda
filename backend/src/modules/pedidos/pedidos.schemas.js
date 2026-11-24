@@ -23,13 +23,13 @@ export const ORIGENES_PEDIDO = /** @type {const} */ (['local', 'whatsapp', 'tele
  */
 export const FORMAS_PAGO_DOMICILIO = /** @type {const} */ (['anticipado', 'contra_entrega']);
 
-/** Con qué se paga una cuenta. Fiado solo en SuperZenda, con el cliente (ver fiado.service.js). */
+/** Con qué se paga una cuenta. Puntos solo en SuperZenda, con el cliente (ver puntos.service.js). */
 const METODOS_PAGO = /** @type {const} */ ([
   'efectivo',
   'tarjeta',
   'transferencia',
   'otro',
-  'fiado',
+  'puntos',
 ]);
 
 /**

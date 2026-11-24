@@ -44,6 +44,8 @@ import { menuLaIndustria } from './datos/menuLaIndustria.js';
  * @property {string} [plan] Por defecto, el de los negocios nuevos (Restaurante).
  * @property {RegimenImpuesto} [regimenImpuesto] Por defecto, responsable del INC.
  * @property {string} [propinaSugerida] Por defecto, 10 %.
+ * @property {{ pesosPorPunto: string, valorDelPunto: string }} [puntos] SuperZenda: las reglas
+ *   del programa de puntos por compra. Sin ellas, está apagado.
  */
 
 /** @type {DatosNegocio} */
@@ -117,6 +119,8 @@ const EL_AHORRO = {
   plan: 'super',
   regimenImpuesto: 'no_responsable',
   propinaSugerida: '0',
+  // 1 punto por cada $1.000 pagados; cada punto vale $10 al pagar con puntos.
+  puntos: { pesosPorPunto: '1000', valorDelPunto: '10' },
   usuarios: [
     { nombre: 'Soporte Zenda', email: 'zenda@elahorro.test', rol: 'administrador_zenda' },
     { nombre: 'Gloria Restrepo', email: 'dueno@elahorro.test', rol: 'dueno' },
@@ -155,21 +159,21 @@ const EL_AHORRO = {
     },
   ],
   menu: menuElAhorro,
-  // Vecinos a los que se les fía (S5), con su cupo.
+  // Clientes frecuentes con puntos acumulados (puntos por compra).
   clientes: [
     {
       tipoDocumento: /** @type {const} */ ('cc'),
       numeroDocumento: '43555123',
       nombre: 'Rosa Elena Pérez',
       telefono: '3104567890',
-      cupoFiado: '300000',
+      puntos: 1250,
     },
     {
       tipoDocumento: /** @type {const} */ ('cc'),
       numeroDocumento: '71222333',
       nombre: 'Don Hernán Restrepo',
       telefono: '3157778899',
-      cupoFiado: '150000',
+      puntos: 320,
     },
   ],
 };
@@ -232,6 +236,7 @@ async function crearNegocio(datos, passwordHash) {
         plan: datos.plan,
         regimenImpuesto: datos.regimenImpuesto,
         propinaSugerida: datos.propinaSugerida,
+        ...datos.puntos,
       },
     });
 
