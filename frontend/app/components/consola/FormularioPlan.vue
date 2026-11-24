@@ -59,23 +59,42 @@ const esquema = z
     precioAnual: z.string().refine(esMontoValido, 'Escribe el precio en pesos'),
     ilimitados: z.boolean(),
     maxUsuarios: z.union([z.string(), z.number()]),
+    cajasIlimitadas: z.boolean(),
+    maxCajas: z.union([z.string(), z.number()]),
   })
-  .superRefine(({ ilimitados, maxUsuarios }, contexto) => {
-    if (ilimitados) return;
-    const numero = Number(String(maxUsuarios).trim());
-    if (
-      String(maxUsuarios).trim() === '' ||
-      !Number.isInteger(numero) ||
-      numero < 1 ||
-      numero > 1000
-    ) {
+  .superRefine(({ ilimitados, maxUsuarios, cajasIlimitadas, maxCajas }, contexto) => {
+    if (!ilimitados && !esEnteroEntre(maxUsuarios, 1, 1000)) {
       contexto.addIssue({
         code: 'custom',
         path: ['maxUsuarios'],
         message: 'Escribe un número entero de 1 a 1000, o enciende "Usuarios ilimitados"',
       });
     }
+    // Solo SuperZenda: cuántas cajas activas puede tener el negocio (como en el API, 1 a 100).
+    if (
+      datos.tipoNegocio === 'supermercado' &&
+      !cajasIlimitadas &&
+      !esEnteroEntre(maxCajas, 1, 100)
+    ) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['maxCajas'],
+        message: 'Escribe un número entero de 1 a 100, o enciende "Cajas ilimitadas"',
+      });
+    }
   });
+
+/**
+ * Indica si lo escrito en un campo numérico es un entero entre dos valores.
+ * @param {string | number} valor
+ * @param {number} minimo
+ * @param {number} maximo
+ */
+function esEnteroEntre(valor, minimo, maximo) {
+  const texto = String(valor).trim();
+  const numero = Number(texto);
+  return texto !== '' && Number.isInteger(numero) && numero >= minimo && numero <= maximo;
+}
 
 // ── La clave se sugiere con el nombre (solo al crear y mientras no se escriba otra) ──
 const claveEscrita = ref(false);
@@ -267,6 +286,31 @@ async function guardar() {
           size="lg"
           class="w-full sm:w-48"
           placeholder="10"
+        />
+      </UFormField>
+    </fieldset>
+
+    <!-- SuperZenda: cuántas cajas activas puede tener el supermercado. -->
+    <fieldset v-if="datos.tipoNegocio === 'supermercado'" class="space-y-3">
+      <legend class="mb-2 text-sm font-medium text-highlighted">Cajas</legend>
+      <div class="rounded-lg p-3 ring-1 ring-default">
+        <USwitch
+          v-model="datos.cajasIlimitadas"
+          size="lg"
+          label="Cajas ilimitadas"
+          description="Cuentan las cajas activas: las desactivadas no."
+        />
+      </div>
+      <UFormField v-if="!datos.cajasIlimitadas" label="Límite de cajas" name="maxCajas">
+        <UInput
+          v-model="datos.maxCajas"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="100"
+          size="lg"
+          class="w-full sm:w-48"
+          placeholder="4"
         />
       </UFormField>
     </fieldset>

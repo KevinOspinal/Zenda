@@ -275,11 +275,21 @@ describe('formulario de un plan', () => {
     await formulario.find('input[name="precioMensual"]').setValue('90.000');
     await formulario.find('input[name="precioAnual"]').setValue('900.000');
     await formulario.find('input[name="maxUsuarios"]').setValue('4');
+    // Un plan de SuperZenda dice cuántas cajas: sin el límite, no se guarda.
+    expect(formulario.text()).toContain('Cajas ilimitadas');
+    await formulario.find('form').trigger('submit');
+    await vi.waitFor(() =>
+      expect(formulario.text()).toContain('Escribe un número entero de 1 a 100'),
+    );
+    expect(llamadasA('POST', '/plataforma/planes')).toHaveLength(0);
+
+    await formulario.find('input[name="maxCajas"]').setValue('2');
     await formulario.find('form').trigger('submit');
 
     await vi.waitFor(() => expect(formulario.emitted('guardado')).toHaveLength(1));
     expect(llamadasA('POST', '/plataforma/planes')[0][1].body).toMatchObject({
       clave: 'super_mini',
+      maxCajas: 2,
       tipoNegocio: 'supermercado',
     });
   });

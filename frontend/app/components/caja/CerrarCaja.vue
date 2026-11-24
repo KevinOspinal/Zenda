@@ -3,6 +3,8 @@
   el total), se compara en vivo con lo que debería haber y se cierra el turno. Si quedan
   pedidos sin cobrar, no se puede cerrar (regla del backend). Al terminar muestra el
   resultado: cuadra, sobra o falta.
+  En SuperZenda se cierra la caja de este equipo: dice cuál y de dónde sale lo que debería
+  haber (base + efectivo cobrado − retiros − egresos). No hay propinas.
 -->
 <script setup>
 const props = defineProps({
@@ -14,7 +16,11 @@ const abierto = defineModel('abierto', { type: Boolean, default: false });
 const emit = defineEmits({ cerrada: () => true });
 
 const caja = useCajaStore();
+const sesion = useSesionStore();
 const pantallaGrande = useMediaQuery('(min-width: 1024px)');
+const deSupermercado = computed(() => sesion.tipoNegocio === 'supermercado');
+/** "Cerrar la caja" o, en SuperZenda, "Cerrar Caja 2". */
+const nombreDeLaCaja = computed(() => caja.cajaDelEquipo?.nombre ?? 'la caja');
 
 const modo = ref(/** @type {'contar' | 'escribir'} */ ('contar'));
 const conteo = ref(/** @type {Record<number, number>} */ ({}));
@@ -70,12 +76,36 @@ async function cerrar() {
 const resultado = computed(() =>
   cierre.value ? aparienciaDeArqueo(cierre.value.arqueo.diferencia) : null,
 );
+
+/** De dónde sale lo que debería haber en el cajón de un supermercado. */
+const deDondeSale = computed(() => {
+  if (!deSupermercado.value || !props.turno || !resumen.value) return '';
+  const partes = [
+    `Base ${formatearPesos(props.turno.montoInicial)}`,
+    `+ ${formatearPesos(resumen.value.ventasPorMetodo.efectivo)} en efectivo`,
+  ];
+  if (aDecimal(resumen.value.retiros ?? 0).greaterThan(0)) {
+    partes.push(`− ${formatearPesos(resumen.value.retiros ?? 0)} de retiros`);
+  }
+  if (aDecimal(resumen.value.egresos ?? 0).greaterThan(0)) {
+    partes.push(`− ${formatearPesos(resumen.value.egresos ?? 0)} de egresos`);
+  }
+  return partes.join(' ');
+});
 </script>
 
 <template>
   <UModal
     v-model:open="abierto"
-    :title="cierre ? 'Caja cerrada' : 'Cerrar la caja'"
+    :title="
+      deSupermercado
+        ? cierre
+          ? `${nombreDeLaCaja} cerrada`
+          : `Cerrar ${nombreDeLaCaja}`
+        : cierre
+          ? 'Caja cerrada'
+          : 'Cerrar la caja'
+    "
     :fullscreen="!pantallaGrande"
     :dismissible="!cerrando"
     :ui="{ content: 'lg:max-w-3xl' }"
@@ -119,7 +149,15 @@ const resultado = computed(() =>
             <p class="text-sm text-muted">Vendido</p>
             <p class="cifra font-bold">{{ formatearPesos(cierre.resumen.totalVendido) }}</p>
           </div>
-          <div class="rounded-xl bg-elevated/60 p-3">
+          <div v-if="deSupermercado" class="rounded-xl bg-elevated/60 p-3">
+            <p class="text-sm text-muted">Retiros y egresos</p>
+            <p class="cifra font-bold">
+              {{
+                formatearPesos(sumar([cierre.resumen.retiros ?? 0, cierre.resumen.egresos ?? 0]))
+              }}
+            </p>
+          </div>
+          <div v-else class="rounded-xl bg-elevated/60 p-3">
             <p class="text-sm text-muted">Propinas</p>
             <p class="cifra font-bold">{{ formatearPesos(cierre.resumen.propinas) }}</p>
           </div>
@@ -184,6 +222,9 @@ const resultado = computed(() =>
           <div class="flex items-center sm:justify-end">
             <ChipEstado v-if="arqueo" :apariencia="arqueo" tamano="lg" variante="soft" />
           </div>
+          <p v-if="deDondeSale" class="cifra text-sm text-muted sm:col-span-3">
+            {{ deDondeSale }}
+          </p>
         </div>
 
         <ul class="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
@@ -227,7 +268,7 @@ const resultado = computed(() =>
             v-if="pendientes === 0"
             size="lg"
             icon="i-lucide-lock"
-            label="Cerrar caja"
+            :label="deSupermercado ? `Cerrar ${nombreDeLaCaja}` : 'Cerrar caja'"
             :loading="cerrando"
             :disabled="!contado"
             @click="cerrar"

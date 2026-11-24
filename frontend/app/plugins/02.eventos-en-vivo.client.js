@@ -19,6 +19,7 @@ export default defineNuxtPlugin(() => {
   const mesas = useMesasStore();
   const pedidos = usePedidosStore();
   const caja = useCajaStore();
+  const cajas = useCajasStore();
   const domicilios = useDomiciliosStore();
   const negocio = useNegocioStore();
   const entregas = useEntregasStore();
@@ -185,8 +186,14 @@ export default defineNuxtPlugin(() => {
   const E = EVENTOS_EN_VIVO;
 
   socket.on(E.MESA_ESTADO, (datos) => mesas.alCambiarEstado(datos));
-  socket.on(E.CAJA_ABIERTA, () => caja.alAbrirse());
-  socket.on(E.CAJA_CERRADA, () => caja.alCerrarse());
+  socket.on(E.CAJA_ABIERTA, (datos) => {
+    caja.alAbrirse(datos);
+    cajas.alCambiarTurnos();
+  });
+  socket.on(E.CAJA_CERRADA, (datos) => {
+    caja.alCerrarse(datos);
+    cajas.alCambiarTurnos();
+  });
   socket.on(E.NEGOCIO_PLAN, alCambiarPlan);
 
   socket.on(E.PEDIDO_CREADO, alCambiarPedido);

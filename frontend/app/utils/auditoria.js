@@ -37,6 +37,11 @@ export const NOMBRES_DETALLE = Object.freeze({
   // La caja rápida (SuperZenda): quién autorizó y si el PIN se creó por primera vez.
   autorizadoPor: 'Autorizó',
   primeraVez: 'Primera vez',
+  // Varias cajas (SuperZenda): de qué caja y el efectivo que salió.
+  caja: 'Caja',
+  monto: 'Valor',
+  retiros: 'Retiros',
+  egresos: 'Egresos',
 });
 
 /** Los datos que son dinero: se muestran en pesos ("$ 9.800" y no "9800.00"). */
@@ -47,6 +52,9 @@ const CLAVES_EN_PESOS = new Set([
   'diferencia',
   'precioAnterior',
   'precioNuevo',
+  'monto',
+  'retiros',
+  'egresos',
 ]);
 
 /**

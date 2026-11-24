@@ -2,6 +2,8 @@
   Resumen del turno abierto en tarjetas: lo vendido (en cuántas ventas y el promedio), el
   efectivo que debería haber en el cajón (y de dónde sale), lo que falta por cobrar y las
   propinas. Se actualiza en vivo.
+  En SuperZenda no hay cuentas abiertas ni propinas: en su lugar van los retiros y los egresos,
+  y el efectivo del cajón descuenta lo que salió.
   El promedio y lo que falta por cobrar son ayuda visual: se calculan aquí con Decimal.
 -->
 <script setup>
@@ -13,9 +15,12 @@ const props = defineProps({
   },
   /** Efectivo con el que se abrió el turno. */
   montoInicial: { type: String, required: true },
-  /** Pedidos abiertos de la caja: de aquí sale cuánto falta por cobrar. */
-  porCobrar: { type: /** @type {import('vue').PropType<any[]>} */ (Array), required: true },
+  /** Pedidos abiertos de la caja: de aquí sale cuánto falta por cobrar (no en SuperZenda). */
+  porCobrar: { type: /** @type {import('vue').PropType<any[]>} */ (Array), default: () => [] },
 });
+
+const sesion = useSesionStore();
+const deSupermercado = computed(() => sesion.tipoNegocio === 'supermercado');
 
 const ventas = computed(() => props.resumen.pedidos.pagados);
 const promedio = computed(() =>
@@ -26,17 +31,45 @@ const promedio = computed(() =>
 const totalPorCobrar = computed(() => sumar(props.porCobrar.map((pedido) => pedido.total)));
 const cuentasAbiertas = computed(() => props.porCobrar.length);
 
-const tarjetas = computed(() => [
+const vendido = computed(() => ({
+  titulo: 'Vendido en el turno',
+  valor: props.resumen.totalVendido,
+  icono: 'i-lucide-trending-up',
+  detalle:
+    promedio.value === null
+      ? 'Aún no hay ventas'
+      : `${ventas.value} ${ventas.value === 1 ? 'venta' : 'ventas'} · promedio ${formatearPesos(promedio.value)}`,
+  pendiente: false,
+}));
+
+const tarjetasDelSupermercado = computed(() => [
+  vendido.value,
   {
-    titulo: 'Vendido en el turno',
-    valor: props.resumen.totalVendido,
-    icono: 'i-lucide-trending-up',
-    detalle:
-      promedio.value === null
-        ? 'Aún no hay ventas'
-        : `${ventas.value} ${ventas.value === 1 ? 'venta' : 'ventas'} · promedio ${formatearPesos(promedio.value)}`,
+    titulo: 'Efectivo en el cajón',
+    valor: props.resumen.efectivoEsperado,
+    icono: 'i-lucide-banknote',
+    // Las cifras de cada parte están en las otras tarjetas y en el cierre.
+    detalle: 'Base + efectivo cobrado − lo sacado',
     pendiente: false,
   },
+  {
+    titulo: 'Retiros',
+    valor: props.resumen.retiros ?? '0',
+    icono: TIPOS_MOVIMIENTO_CAJA.retiro.icono,
+    detalle: 'Guardado fuera del cajón',
+    pendiente: false,
+  },
+  {
+    titulo: 'Egresos',
+    valor: props.resumen.egresos ?? '0',
+    icono: TIPOS_MOVIMIENTO_CAJA.egreso.icono,
+    detalle: 'Pagado con el efectivo de la caja',
+    pendiente: false,
+  },
+]);
+
+const tarjetasDelRestaurante = computed(() => [
+  vendido.value,
   {
     titulo: 'Efectivo en el cajón',
     valor: props.resumen.efectivoEsperado,
@@ -63,6 +96,10 @@ const tarjetas = computed(() => [
     pendiente: false,
   },
 ]);
+
+const tarjetas = computed(() =>
+  deSupermercado.value ? tarjetasDelSupermercado.value : tarjetasDelRestaurante.value,
+);
 </script>
 
 <template>

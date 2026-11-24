@@ -64,6 +64,8 @@ describe('formulario del plan', () => {
       precioAnual: '1200000',
       ilimitados: false,
       maxUsuarios: 10,
+      cajasIlimitadas: false,
+      maxCajas: '',
       modulos: ['domicilios', 'avisos_mesero', 'inventario'],
       tipoNegocio: 'restaurante',
     });

@@ -193,6 +193,7 @@ export function tienePlanPersonalizado({ ajustes }) {
     ajustes.modulosAgregados.length > 0 ||
     ajustes.modulosQuitados.length > 0 ||
     ajustes.maxUsuarios !== null ||
+    (ajustes.maxCajas ?? null) !== null ||
     ajustes.precioAcordado !== null
   );
 }

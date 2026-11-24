@@ -73,6 +73,13 @@ const modulos = computed(() =>
         <UIcon name="i-lucide-users" class="size-4 text-muted" />
         {{ usuariosDelPlan(plan.maxUsuarios) }}
       </p>
+      <p
+        v-if="plan.tipoNegocio === 'supermercado'"
+        class="flex items-center gap-1.5 text-sm font-medium text-highlighted"
+      >
+        <UIcon name="i-lucide-calculator" class="size-4 text-muted" />
+        {{ cajasDelPlan(plan.maxCajas ?? null) }}
+      </p>
       <ul class="space-y-1.5 text-sm" :aria-label="`Módulos de ${plan.nombre}`">
         <li
           v-for="modulo in modulos"

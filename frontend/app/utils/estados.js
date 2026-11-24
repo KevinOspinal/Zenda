@@ -181,6 +181,18 @@ export const ACCIONES_AUDITORIA = Object.freeze({
   cancelar_venta: { etiqueta: 'Venta cancelada en la caja', color: 'error', icono: 'i-lucide-x' },
   cambiar_pin: { etiqueta: 'PIN de autorización', color: 'info', icono: 'i-lucide-key-round' },
   cerrar_caja: { etiqueta: 'Cierre de caja', color: 'info', icono: 'i-lucide-lock' },
+  // SuperZenda: el efectivo que sale del cajón y abrirlo sin vender.
+  retiro_de_caja: { etiqueta: 'Retiro de efectivo', color: 'warning', icono: 'i-lucide-vault' },
+  egreso_de_caja: {
+    etiqueta: 'Egreso de caja',
+    color: 'warning',
+    icono: 'i-lucide-banknote-arrow-up',
+  },
+  abrir_cajon: {
+    etiqueta: 'Cajón abierto sin vender',
+    color: 'warning',
+    icono: 'i-lucide-package-open',
+  },
   ajustar_inventario: {
     etiqueta: 'Ajuste de inventario',
     color: 'warning',

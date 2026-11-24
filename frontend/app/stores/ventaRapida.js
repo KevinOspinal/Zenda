@@ -346,16 +346,18 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
    * @param {{ pagos: ReturnType<typeof pagosParaApi>, clienteId?: string }} datos
    * @param {{ alReintentar?: (reintento: number) => void }} [ajustes]
    * @returns {Promise<{ pedido: any, cambio: string, advertencias: any[], repetida: boolean }>}
-   * @throws {ErrorApi} TOTAL_CAMBIO ya con los precios puestos al día; CAJA_CERRADA; etc.
+   * @throws {ErrorApi} TOTAL_CAMBIO ya con los precios puestos al día; CAJA_CERRADA;
+   *   CAJA_DE_OTRA_PERSONA; etc.
    */
   async function cobrar({ pagos, clienteId }, { alReintentar } = {}) {
-    const cuerpo = {
+    // La venta va al turno de la caja de este equipo.
+    const cuerpo = caja.conLaCaja({
       uuidOffline: uuidVenta.value,
       items: itemsParaApi(lineas.value),
       totalEsperado: montoComoTexto(total.value),
       pagos,
       ...(clienteId ? { clienteId } : {}),
-    };
+    });
     preciosQueCambiaron.value = [];
     try {
       const respuesta = await useApi().post('/ventas', cuerpo, { reintentar: true, alReintentar });
@@ -370,6 +372,8 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
         preciosQueCambiaron.value = await actualizarLosPrecios();
       }
       if (error instanceof ErrorApi && error.codigo === 'CAJA_CERRADA') caja.alCerrarse();
+      // Otra persona abrió esta caja: la caja lo dice y deja elegir otra.
+      if (error instanceof ErrorApi && error.codigo === 'CAJA_DE_OTRA_PERSONA') caja.cargarTurno();
       throw error;
     }
   }

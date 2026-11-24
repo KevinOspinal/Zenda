@@ -20,6 +20,8 @@ import { cambiosDeModulos, listaDeModulos, ordenarModulos } from './modulos.js';
  * @property {string} precioAnual
  * @property {boolean} ilimitados
  * @property {string | number} maxUsuarios
+ * @property {boolean} cajasIlimitadas Solo SuperZenda.
+ * @property {string | number} maxCajas Solo SuperZenda: cuántas cajas activas puede tener.
  * @property {string[]} modulos
  * @property {import('./nichos.js').TipoNegocio} tipoNegocio Se elige al crearlo; no cambia.
  */
@@ -27,7 +29,8 @@ import { cambiosDeModulos, listaDeModulos, ordenarModulos } from './modulos.js';
 /**
  * Lo que se envía al editar un plan: solo lo que cambió.
  * @typedef {{ nombre?: string, descripcion?: string | null, precioMensual?: string,
- *   precioAnual?: string, maxUsuarios?: number | null, modulos?: string[] }} CambiosDelPlan
+ *   precioAnual?: string, maxUsuarios?: number | null, maxCajas?: number | null,
+ *   modulos?: string[] }} CambiosDelPlan
  */
 
 /** Por costumbre, el precio anual vale 10 meses (se sugiere; no se obliga). */
@@ -39,6 +42,7 @@ const LO_QUE_VEN_LOS_NEGOCIOS = /** @type {const} */ ([
   'precioMensual',
   'precioAnual',
   'maxUsuarios',
+  'maxCajas',
   'modulos',
 ]);
 
@@ -65,6 +69,16 @@ export function claveDesdeNombre(nombre) {
  */
 export function usuariosDelPlan(maxUsuarios) {
   return maxUsuarios === null ? 'Usuarios ilimitados' : `Hasta ${maxUsuarios} usuarios`;
+}
+
+/**
+ * Lo que dice un plan de SuperZenda de sus cajas: "Hasta 4 cajas", "1 caja" o "Cajas
+ * ilimitadas".
+ * @param {number | null} maxCajas
+ */
+export function cajasDelPlan(maxCajas) {
+  if (maxCajas === null) return 'Cajas ilimitadas';
+  return maxCajas === 1 ? '1 caja' : `Hasta ${maxCajas} cajas`;
 }
 
 /**
@@ -104,6 +118,8 @@ export function datosDelFormularioDePlan(plan, tipoNegocio = 'restaurante') {
       precioAnual: '',
       ilimitados: false,
       maxUsuarios: '',
+      cajasIlimitadas: false,
+      maxCajas: '',
       modulos: [],
       tipoNegocio,
     };
@@ -116,6 +132,8 @@ export function datosDelFormularioDePlan(plan, tipoNegocio = 'restaurante') {
     precioAnual: montoComoTexto(plan.precioAnual),
     ilimitados: plan.maxUsuarios === null,
     maxUsuarios: plan.maxUsuarios ?? '',
+    cajasIlimitadas: plan.maxCajas === null && plan.tipoNegocio === 'supermercado',
+    maxCajas: plan.maxCajas ?? '',
     modulos: [...plan.modulos],
     tipoNegocio: plan.tipoNegocio ?? 'restaurante',
   };
@@ -127,6 +145,14 @@ export function datosDelFormularioDePlan(plan, tipoNegocio = 'restaurante') {
  */
 function limiteDelFormulario({ ilimitados, maxUsuarios }) {
   return ilimitados ? null : Number(String(maxUsuarios).trim());
+}
+
+/**
+ * El límite de cajas del formulario como lo pide el API: null si son ilimitadas.
+ * @param {Pick<DatosDelPlan, 'cajasIlimitadas' | 'maxCajas'>} datos
+ */
+function limiteDeCajasDelFormulario({ cajasIlimitadas, maxCajas }) {
+  return cajasIlimitadas ? null : Number(String(maxCajas).trim());
 }
 
 /**
@@ -142,6 +168,10 @@ export function planNuevo(datos) {
     precioMensual: datos.precioMensual,
     precioAnual: datos.precioAnual,
     maxUsuarios: limiteDelFormulario(datos),
+    // Solo un plan de SuperZenda tiene límite de cajas (el API lo exige).
+    ...(datos.tipoNegocio === 'supermercado'
+      ? { maxCajas: limiteDeCajasDelFormulario(datos) }
+      : {}),
     modulos: ordenarModulos(datos.modulos),
     tipoNegocio: datos.tipoNegocio,
   };
@@ -173,6 +203,11 @@ export function cambiosDelPlan(plan, datos) {
 
   const maxUsuarios = limiteDelFormulario(datos);
   if (maxUsuarios !== plan.maxUsuarios) cambios.maxUsuarios = maxUsuarios;
+
+  if (plan.tipoNegocio === 'supermercado') {
+    const maxCajas = limiteDeCajasDelFormulario(datos);
+    if (maxCajas !== (plan.maxCajas ?? null)) cambios.maxCajas = maxCajas;
+  }
 
   const modulos = ordenarModulos(datos.modulos);
   if (modulos.join() !== ordenarModulos(plan.modulos).join()) cambios.modulos = modulos;
@@ -221,6 +256,11 @@ export function resumenDeCambiosDelPlan(plan, cambios) {
   if (cambios.maxUsuarios !== undefined) {
     frases.push(
       `${usuariosDelPlan(plan.maxUsuarios)} → ${usuariosDelPlan(cambios.maxUsuarios).toLowerCase()}`,
+    );
+  }
+  if (cambios.maxCajas !== undefined) {
+    frases.push(
+      `${cajasDelPlan(plan.maxCajas ?? null)} → ${cajasDelPlan(cambios.maxCajas).toLowerCase()}`,
     );
   }
   if (cambios.modulos) {

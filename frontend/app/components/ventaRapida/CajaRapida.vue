@@ -6,6 +6,8 @@
   campo vacío, ↑ ↓ eligen la línea, + y − cambian su cantidad y Suprimir la quita.
   Quitar o bajar una cantidad y cancelar la venta los autoriza un supervisor con su PIN si quien
   vende es un cajero (AutorizarEnCaja). Sin caja abierta no se vende: se abre aquí mismo.
+  Todo es de la caja de este equipo (CajaDelEquipo): su nombre se ve arriba del total, con el
+  menú de efectivo (retiro, egreso y abrir el cajón).
 -->
 <script setup>
 const ventaRapida = useVentaRapidaStore();
@@ -21,6 +23,21 @@ const productoAPesar = ref(/** @type {any} */ (null));
 const viendoEnEspera = ref(false);
 const cobrando = ref(false);
 const autorizando = ref(false);
+const moviendo = ref(false);
+const tipoMovimiento = ref(
+  /** @type {import('~/utils/movimientosDeCaja.js').TipoMovimientoCaja} */ ('retiro'),
+);
+/** Menú de efectivo: retiro, egreso y abrir el cajón. */
+const accionesDeEfectivo = computed(() =>
+  /** @type {const} */ (['retiro', 'egreso', 'apertura_cajon']).map((tipo) => ({
+    label: TIPOS_MOVIMIENTO_CAJA[tipo].titulo,
+    icon: TIPOS_MOVIMIENTO_CAJA[tipo].icono,
+    onSelect: () => {
+      tipoMovimiento.value = tipo;
+      moviendo.value = true;
+    },
+  })),
+);
 /** Lo que se va a autorizar y qué se hace cuando se autorice. */
 const pendiente = ref(
   /** @type {{ accion: 'quitar_producto' | 'cancelar_venta', productos: { productoId: string,
@@ -34,17 +51,22 @@ const pendiente = ref(
 
 const algunaVentanaAbierta = computed(
   () =>
-    buscando.value || pesando.value || viendoEnEspera.value || cobrando.value || autorizando.value,
+    buscando.value ||
+    pesando.value ||
+    viendoEnEspera.value ||
+    cobrando.value ||
+    autorizando.value ||
+    moviendo.value,
 );
 // Al cerrar cualquier ventana, el foco vuelve al campo de escaneo.
 watch(algunaVentanaAbierta, (abierta) => {
   if (!abierta) campo.value?.enfocar();
 });
 
+// El turno de la caja lo carga CajaDelEquipo.
 onMounted(() => {
   ventaRapida.prepararParaElNegocio();
   ventaRapida.cargarTeclasRapidas();
-  caja.cargarTurno();
 });
 
 // ───────────────────────────── Agregar ─────────────────────────────
@@ -187,72 +209,85 @@ defineShortcuts({
 </script>
 
 <template>
-  <div
-    v-if="caja.estadoTurno === 'cargando' || caja.estadoTurno === 'sin_cargar'"
-    class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]"
-  >
-    <USkeleton class="h-96 rounded-xl" />
-    <USkeleton class="h-96 rounded-xl" />
-  </div>
-  <UEmpty
-    v-else-if="caja.estadoTurno === 'error'"
-    icon="i-lucide-wifi-off"
-    title="No pudimos cargar la caja"
-    :description="caja.errorTurno"
-    :actions="[{ label: 'Reintentar', icon: 'i-lucide-rotate-cw', onClick: caja.cargarTurno }]"
-  />
-  <AbrirCaja v-else-if="!caja.turno" />
+  <CajaDelEquipo>
+    <template #cargando>
+      <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <USkeleton class="h-96 rounded-xl" />
+        <USkeleton class="h-96 rounded-xl" />
+      </div>
+    </template>
 
-  <div
-    v-else
-    class="grid gap-4 lg:h-[calc(100dvh-8.5rem)] lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]"
-  >
-    <!-- Escanear y la venta. -->
-    <div class="flex min-h-0 flex-col gap-2">
-      <CampoDeEscaneo
-        ref="campo"
-        :cantidad-pendiente="ventaRapida.cantidadPendiente"
-        :aviso="aviso"
-        @escaneado="escanear"
-        @mover="ventaRapida.moverEleccion"
-        @sumar="sumar(ventaRapida.lineaElegidaId)"
-        @restar="restar(ventaRapida.lineaElegidaId)"
-        @quitar="quitar(ventaRapida.lineaElegidaId)"
-      />
-      <UAlert
-        v-if="ventaRapida.cobroEnDuda"
-        color="warning"
-        variant="subtle"
-        icon="i-lucide-wifi-off"
-        title="No sabemos si el último cobro llegó"
-        description="No le cobres otra vez al cliente. Confirma el cobro de nuevo y lo revisamos primero."
-        :actions="[{ label: 'Revisar el cobro', onClick: () => (cobrando = true) }]"
-        role="alert"
-      />
-      <LineasDeLaVenta
-        :lineas="ventaRapida.lineas"
-        :elegida-id="ventaRapida.lineaElegidaId"
-        :bloqueada="ventaRapida.cobroEnDuda"
-        class="max-h-[60vh] flex-1 lg:max-h-none"
-        @elegir="(id) => (ventaRapida.lineaElegidaId = id)"
-        @sumar="sumar"
-        @restar="restar"
-        @quitar="quitar"
-      />
-    </div>
+    <div
+      class="grid gap-4 lg:h-[calc(100dvh-8.5rem)] lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_26rem]"
+    >
+      <!-- Escanear y la venta. -->
+      <div class="flex min-h-0 flex-col gap-2">
+        <CampoDeEscaneo
+          ref="campo"
+          :cantidad-pendiente="ventaRapida.cantidadPendiente"
+          :aviso="aviso"
+          @escaneado="escanear"
+          @mover="ventaRapida.moverEleccion"
+          @sumar="sumar(ventaRapida.lineaElegidaId)"
+          @restar="restar(ventaRapida.lineaElegidaId)"
+          @quitar="quitar(ventaRapida.lineaElegidaId)"
+        />
+        <UAlert
+          v-if="ventaRapida.cobroEnDuda"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-wifi-off"
+          title="No sabemos si el último cobro llegó"
+          description="No le cobres otra vez al cliente. Confirma el cobro de nuevo y lo revisamos primero."
+          :actions="[{ label: 'Revisar el cobro', onClick: () => (cobrando = true) }]"
+          role="alert"
+        />
+        <LineasDeLaVenta
+          :lineas="ventaRapida.lineas"
+          :elegida-id="ventaRapida.lineaElegidaId"
+          :bloqueada="ventaRapida.cobroEnDuda"
+          class="max-h-[60vh] flex-1 lg:max-h-none"
+          @elegir="(id) => (ventaRapida.lineaElegidaId = id)"
+          @sumar="sumar"
+          @restar="restar"
+          @quitar="quitar"
+        />
+      </div>
 
-    <!-- Total, acciones y teclas rápidas. -->
-    <div class="flex min-h-0 flex-col gap-4">
-      <PanelDelTotal
-        :bloqueada="ventaRapida.cobroEnDuda"
-        @cobrar="cobrando = true"
-        @buscar="buscando = true"
-        @en-espera="viendoEnEspera = true"
-        @cancelar="cancelarVenta"
-      />
-      <TeclasRapidas class="min-h-0 overflow-y-auto" @elegir="elegir" />
+      <!-- La caja, el total, las acciones y las teclas rápidas. -->
+      <div class="flex min-h-0 flex-col gap-4">
+        <div class="flex items-center justify-between gap-2">
+          <p class="flex min-w-0 items-center gap-2 text-sm">
+            <UIcon name="i-lucide-calculator" class="size-4 shrink-0 text-primary" />
+            <span class="truncate font-semibold text-highlighted">
+              {{ caja.cajaDelEquipo?.nombre }}
+            </span>
+            <span v-if="caja.turno?.abiertoPor" class="truncate text-muted">
+              · {{ caja.turno.abiertoPor.nombre }}
+            </span>
+          </p>
+          <UDropdownMenu :items="accionesDeEfectivo" :content="{ align: 'end' }">
+            <UButton
+              color="neutral"
+              variant="outline"
+              icon="i-lucide-banknote"
+              trailing-icon="i-lucide-chevron-down"
+              label="Efectivo"
+              :disabled="ventaRapida.cobroEnDuda"
+            />
+          </UDropdownMenu>
+        </div>
+        <PanelDelTotal
+          :bloqueada="ventaRapida.cobroEnDuda"
+          @cobrar="cobrando = true"
+          @buscar="buscando = true"
+          @en-espera="viendoEnEspera = true"
+          @cancelar="cancelarVenta"
+        />
+        <TeclasRapidas class="min-h-0 overflow-y-auto" @elegir="elegir" />
+      </div>
     </div>
-  </div>
+  </CajaDelEquipo>
 
   <BuscarProducto v-model:abierto="buscando" @elegir="elegir" />
   <IngresarPeso v-model:abierto="pesando" :producto="productoAPesar" @pesado="alPesar" />
@@ -265,4 +300,5 @@ defineShortcuts({
     @autorizado="alAutorizar"
   />
   <CobroRapido v-model:abierto="cobrando" />
+  <MovimientoDeCaja v-model:abierto="moviendo" :tipo="tipoMovimiento" />
 </template>

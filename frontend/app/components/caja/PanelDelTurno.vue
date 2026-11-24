@@ -2,6 +2,8 @@
   Cómo va el turno, para cuando no hay un pedido elegido: lo cobrado con cada método de pago
   (barra apilada con los colores de los reportes y su leyenda), cuántos pedidos se cobraron y
   se anularon, y los atajos de teclado de la caja.
+  En SuperZenda no hay propinas, domicilios ni pedidos que elegir: se habla de ventas y los
+  atajos son los de su caja.
 -->
 <script setup>
 const props = defineProps({
@@ -22,6 +24,9 @@ const ORDEN_METODOS = /** @type {MetodoPago[]} */ ([
   'otro',
 ]);
 
+const sesion = useSesionStore();
+const deSupermercado = computed(() => sesion.tipoNegocio === 'supermercado');
+
 const total = computed(() => aDecimal(props.resumen.totalCobrado));
 const metodos = computed(() =>
   ORDEN_METODOS.map((metodo) => {
@@ -37,11 +42,30 @@ const metodos = computed(() =>
 const conCobros = computed(() => metodos.value.filter((m) => m.monto.greaterThan(0)));
 
 const atajos = computed(() => [
-  { tecla: 'N', accion: 'Venta de mostrador' },
-  { tecla: 'D', accion: 'Nuevo domicilio' },
-  { tecla: 'C', accion: 'Cobrar el pedido elegido' },
+  ...(deSupermercado.value
+    ? [{ tecla: 'N', accion: 'Vender' }]
+    : [
+        { tecla: 'N', accion: 'Venta de mostrador' },
+        { tecla: 'D', accion: 'Nuevo domicilio' },
+        { tecla: 'C', accion: 'Cobrar el pedido elegido' },
+      ]),
   ...(props.conRecibos ? [{ tecla: 'R', accion: 'Últimos recibos' }] : []),
 ]);
+const nombreDeLaVenta = computed(() =>
+  deSupermercado.value
+    ? {
+        una: 'Venta cobrada',
+        varias: 'Ventas cobradas',
+        anulada: 'Venta anulada',
+        anuladas: 'Ventas anuladas',
+      }
+    : {
+        una: 'Pedido cobrado',
+        varias: 'Pedidos cobrados',
+        anulada: 'Pedido anulado',
+        anuladas: 'Pedidos anulados',
+      },
+);
 </script>
 
 <template>
@@ -49,7 +73,13 @@ const atajos = computed(() => [
     <header class="flex flex-wrap items-baseline justify-between gap-2">
       <div>
         <h2 class="text-lg font-semibold text-highlighted">Cómo va el turno</h2>
-        <p class="text-sm text-muted">Lo cobrado con cada método, propinas incluidas.</p>
+        <p class="text-sm text-muted">
+          {{
+            deSupermercado
+              ? 'Lo cobrado con cada método.'
+              : 'Lo cobrado con cada método, propinas incluidas.'
+          }}
+        </p>
       </div>
       <span class="cifra text-lg font-bold text-highlighted">{{ formatearPesos(total) }}</span>
     </header>
@@ -107,13 +137,13 @@ const atajos = computed(() => [
       <div class="rounded-lg bg-elevated p-3">
         <p class="cifra text-xl font-bold text-highlighted">{{ resumen.pedidos.pagados }}</p>
         <p class="text-sm text-muted">
-          {{ resumen.pedidos.pagados === 1 ? 'Pedido cobrado' : 'Pedidos cobrados' }}
+          {{ resumen.pedidos.pagados === 1 ? nombreDeLaVenta.una : nombreDeLaVenta.varias }}
         </p>
       </div>
       <div class="rounded-lg bg-elevated p-3">
         <p class="cifra text-xl font-bold text-highlighted">{{ resumen.pedidos.anulados }}</p>
         <p class="text-sm text-muted">
-          {{ resumen.pedidos.anulados === 1 ? 'Pedido anulado' : 'Pedidos anulados' }}
+          {{ resumen.pedidos.anulados === 1 ? nombreDeLaVenta.anulada : nombreDeLaVenta.anuladas }}
         </p>
       </div>
     </div>

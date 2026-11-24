@@ -12,6 +12,8 @@
  * @property {string} precioMensual
  * @property {string} precioAnual
  * @property {number | null} maxUsuarios Null = ilimitados.
+ * @property {number | null} [maxCajas] SuperZenda: cajas activas que permite (null =
+ *   ilimitadas). Un plan de restaurante no tiene.
  * @property {string[]} modulos
  * @property {import('~/utils/nichos.js').TipoNegocio} [tipoNegocio] De qué tipo de negocio es.
  */

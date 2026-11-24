@@ -1,6 +1,6 @@
 <!--
   Personalizar el plan del negocio (solo el administrador de Zenda): encender o apagar módulos,
-  darle un límite de usuarios propio y un precio acordado. Cada interruptor dice si el módulo
+  darle un límite de usuarios (y en SuperZenda, de cajas) propio y un precio acordado. Cada interruptor dice si el módulo
   viene en su plan o si es un ajuste de este negocio (agregado o quitado). Se guarda como
   diferencia con el plan: si después Zenda cambia lo que trae el plan, al negocio le llega sin
   perder sus ajustes. Solo se envía lo que cambió y queda en la auditoría.
@@ -30,9 +30,17 @@ const activos = computed(() => /** @type {string[]} */ (props.negocio.modulos ??
 const delPlan = computed(() => modulosDelPlan(activos.value, suscripcion.value.ajustes));
 const plan = computed(() => catalogo.planes.find((p) => p.clave === suscripcion.value.plan));
 
+const deSupermercado = computed(() => props.negocio.tipoNegocio === 'supermercado');
+
 const datos = reactive({
   modulos: [...activos.value],
   maxUsuarios: /** @type {string | number} */ (suscripcion.value.ajustes.maxUsuarios ?? ''),
+  // Solo SuperZenda: un restaurante no tiene cajas que limitar (sin el campo, no se cambia).
+  maxCajas: /** @type {string | number | undefined} */ (
+    props.negocio.tipoNegocio === 'supermercado'
+      ? (suscripcion.value.ajustes.maxCajas ?? '')
+      : undefined
+  ),
   precioAcordado: suscripcion.value.ajustes.precioAcordado
     ? montoComoTexto(suscripcion.value.ajustes.precioAcordado)
     : '',
@@ -46,6 +54,15 @@ const esquema = z.object({
     const numero = Number(texto);
     return Number.isInteger(numero) && numero >= 1 && numero <= 1000;
   }, 'Escribe un número entero de 1 a 1000, o déjalo vacío'),
+  maxCajas: z
+    .union([z.string(), z.number()])
+    .optional()
+    .refine((valor) => {
+      const texto = String(valor ?? '').trim();
+      if (texto === '') return true;
+      const numero = Number(texto);
+      return Number.isInteger(numero) && numero >= 1 && numero <= 100;
+    }, 'Escribe un número entero de 1 a 100, o déjalo vacío'),
   precioAcordado: z
     .string()
     .refine(
@@ -92,6 +109,12 @@ const limiteDelPlan = computed(() => {
   return plan.value.maxUsuarios === null
     ? 'El del plan: ilimitados'
     : `El del plan: ${plan.value.maxUsuarios}`;
+});
+const cajasDelPlanElegido = computed(() => {
+  if (!plan.value) return 'El del plan';
+  return (plan.value.maxCajas ?? null) === null
+    ? 'El del plan: ilimitadas'
+    : `El del plan: ${plan.value.maxCajas}`;
 });
 const precioDelPlan = computed(() => {
   if (!plan.value) return 'el del plan';
@@ -161,6 +184,23 @@ async function guardar() {
           min="1"
           max="1000"
           :placeholder="limiteDelPlan"
+          size="lg"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        v-if="deSupermercado"
+        label="Límite de cajas"
+        name="maxCajas"
+        help="Cajas activas. Vacío: el del plan."
+      >
+        <UInput
+          v-model="datos.maxCajas"
+          type="number"
+          inputmode="numeric"
+          min="1"
+          max="100"
+          :placeholder="cajasDelPlanElegido"
           size="lg"
           class="w-full"
         />

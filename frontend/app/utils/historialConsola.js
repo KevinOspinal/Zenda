@@ -9,7 +9,7 @@ import { formatearPesos } from './dinero.js';
 import { ACCIONES_AUDITORIA } from './estados.js';
 import { diaEnColombia } from './fechas.js';
 import { cambiosDeModulos, listaDeModulos } from './modulos.js';
-import { usuariosDelPlan } from './planesConsola.js';
+import { cajasDelPlan, usuariosDelPlan } from './planesConsola.js';
 import { formatearFechaDelPlan } from './suscripcion.js';
 
 /**
@@ -196,6 +196,7 @@ const CAMPOS_DEL_PLAN = Object.freeze({
   precioMensual: 'Precio mensual',
   precioAnual: 'Precio anual',
   maxUsuarios: 'Usuarios',
+  maxCajas: 'Cajas',
   modulos: 'Módulos',
   orden: 'Orden',
   archivado: 'Estado',
@@ -211,6 +212,7 @@ function valorDelPlan(campo, valor) {
     return formatearPesos(/** @type {string} */ (valor));
   }
   if (campo === 'maxUsuarios') return usuariosDelPlan(/** @type {number | null} */ (valor));
+  if (campo === 'maxCajas') return cajasDelPlan(/** @type {number | null} */ (valor ?? null));
   if (campo === 'modulos') {
     const modulos = /** @type {string[]} */ (valor);
     return modulos.length ? listaDeModulos(modulos) : 'Solo lo básico';
@@ -226,9 +228,14 @@ function valorDelPlan(campo, valor) {
  * @returns {LineaDelRegistro[]}
  */
 function lineasDelPlanCreado(plan) {
-  return /** @type {const} */ (['precioMensual', 'precioAnual', 'maxUsuarios', 'modulos'])
-    .filter((campo) => campo in plan)
-    .map((campo) => ({ nombre: CAMPOS_DEL_PLAN[campo], valor: valorDelPlan(campo, plan[campo]) }));
+  return (
+    /** @type {const} */ (['precioMensual', 'precioAnual', 'maxUsuarios', 'maxCajas', 'modulos'])
+      // Las cajas son solo de SuperZenda: un plan de restaurante las guarda en null.
+      .filter(
+        (campo) => campo in plan && !(campo === 'maxCajas' && plan.tipoNegocio !== 'supermercado'),
+      )
+      .map((campo) => ({ nombre: CAMPOS_DEL_PLAN[campo], valor: valorDelPlan(campo, plan[campo]) }))
+  );
 }
 
 /**

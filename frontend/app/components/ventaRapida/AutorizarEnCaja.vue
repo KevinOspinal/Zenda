@@ -3,7 +3,7 @@
   - Si quien vende es supervisor, administrador o dueño, solo confirma: lo autoriza él mismo.
   - Si es un cajero, quien autoriza se elige y escribe su PIN en esta misma caja.
   En los dos casos queda en la auditoría (POST /autorizaciones). Con 5 PIN equivocados seguidos,
-  ese PIN se bloquea unos minutos.
+  ese PIN se bloquea unos minutos. Quién autoriza y su PIN: QuienAutoriza.
 -->
 <script setup>
 const props = defineProps({
@@ -31,11 +31,6 @@ const sesion = useSesionStore();
 const ventaRapida = useVentaRapidaStore();
 
 const autorizaElMismo = computed(() => puede(sesion.rol, 'autorizarEnCaja'));
-const quienes = ref(
-  /** @type {{ id: string, nombre: string, rol: import('~/utils/roles.js').Rol }[]} */ ([]),
-);
-/** sin_cargar · cargando · listo · error */
-const estadoQuienes = ref('sin_cargar');
 const supervisorId = ref('');
 const pin = ref('');
 const enviando = ref(false);
@@ -52,22 +47,7 @@ watch(abierto, (estaAbierto) => {
   if (!estaAbierto) return;
   pin.value = '';
   error.value = '';
-  if (!autorizaElMismo.value) cargarQuienes();
 });
-
-async function cargarQuienes() {
-  estadoQuienes.value = 'cargando';
-  try {
-    quienes.value = await useApi().get('/autorizaciones/quienes-autorizan');
-    // Si hay uno solo (el supervisor del turno), ya queda elegido.
-    if (!quienes.value.some((persona) => persona.id === supervisorId.value)) {
-      supervisorId.value = quienes.value.length === 1 ? (quienes.value[0]?.id ?? '') : '';
-    }
-    estadoQuienes.value = 'listo';
-  } catch {
-    estadoQuienes.value = 'error';
-  }
-}
 
 const puedeEnviar = computed(
   () => autorizaElMismo.value || (Boolean(supervisorId.value) && pin.value.length >= 4),
@@ -104,41 +84,13 @@ async function autorizar() {
 
         <p v-if="autorizaElMismo" class="text-sm text-muted">Queda en la auditoría a tu nombre.</p>
 
-        <template v-else>
-          <div v-if="estadoQuienes === 'cargando'" class="space-y-2">
-            <USkeleton class="h-12 rounded-xl" />
-            <USkeleton class="h-40 rounded-xl" />
-          </div>
-          <UAlert
-            v-else-if="estadoQuienes === 'error'"
-            color="warning"
-            variant="subtle"
-            icon="i-lucide-wifi-off"
-            title="No pudimos traer quién autoriza"
-            :actions="[{ label: 'Reintentar', icon: 'i-lucide-rotate-cw', onClick: cargarQuienes }]"
-          />
-          <UEmpty
-            v-else-if="!quienes.length"
-            icon="i-lucide-key-round"
-            title="Nadie puede autorizar todavía"
-            description="El supervisor, el administrador o el dueño debe crear su PIN en Perfil."
-          />
-          <template v-else>
-            <URadioGroup
-              v-model="supervisorId"
-              legend="Quién autoriza"
-              variant="card"
-              :items="
-                quienes.map((persona) => ({
-                  value: persona.id,
-                  label: persona.nombre,
-                  description: ROLES[persona.rol]?.etiqueta,
-                }))
-              "
-            />
-            <TecladoPin v-model="pin" :deshabilitado="enviando" @listo="autorizar" />
-          </template>
-        </template>
+        <QuienAutoriza
+          v-else
+          v-model:supervisor-id="supervisorId"
+          v-model:pin="pin"
+          :deshabilitado="enviando"
+          @listo="autorizar"
+        />
 
         <UAlert
           v-if="error"

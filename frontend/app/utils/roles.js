@@ -96,6 +96,7 @@ export const PERMISOS = Object.freeze({
   anularPedidos: AUTORIZAN,
   autorizarEnCaja: AUTORIZAN, // quitar productos o cancelar una venta sin pedir el PIN
   manejarCaja: CAJA, // abrir, ver y cerrar el turno
+  gestionarCajas: GERENCIA, // SuperZenda: crear, renombrar y desactivar las cajas
   verHistorialDeCaja: GERENCIA,
   gestionarClientes: CAJA,
   gestionarMenu: GERENCIA,

@@ -21,12 +21,13 @@
  * @typedef {{ id: string, nombre: string, nit: string, ciudad?: string | null,
  *   regimenImpuesto?: string, tipoNegocio?: import('~/utils/nichos.js').TipoNegocio,
  *   suscripcion?: import('~/utils/suscripcion.js').Suscripcion, modulos?: string[],
- *   maxUsuarios?: number | null }} Negocio
+ *   maxUsuarios?: number | null, maxCajas?: number | null }} Negocio
+ * `maxCajas`: cuántas cajas activas puede tener un supermercado (SuperZenda); null = ilimitadas.
  */
 /**
  * El plan del negocio como llega en el evento negocio:plan (lo mismo de GET /auth/yo).
  * @typedef {{ suscripcion: import('~/utils/suscripcion.js').Suscripcion, modulos: string[],
- *   maxUsuarios: number | null }} PlanDelNegocio
+ *   maxUsuarios: number | null, maxCajas?: number | null }} PlanDelNegocio
  */
 /**
  * Respuesta del login, del refresh, del registro y del cambio de contraseña.
@@ -133,9 +134,9 @@ export const useSesionStore = defineStore('sesion', () => {
    * navegación, las pantallas y los avisos se ajustan sin volver a ingresar.
    * @param {PlanDelNegocio} plan
    */
-  function actualizarPlan({ suscripcion, modulos: activos, maxUsuarios }) {
+  function actualizarPlan({ suscripcion, modulos: activos, maxUsuarios, maxCajas = null }) {
     if (!negocio.value) return;
-    negocio.value = { ...negocio.value, suscripcion, modulos: activos, maxUsuarios };
+    negocio.value = { ...negocio.value, suscripcion, modulos: activos, maxUsuarios, maxCajas };
   }
 
   /**

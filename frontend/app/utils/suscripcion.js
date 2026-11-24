@@ -15,6 +15,7 @@ import { marcaDelNicho } from './nichos.js';
  * @property {string[]} modulosAgregados
  * @property {string[]} modulosQuitados
  * @property {number | null} maxUsuarios Null = el del plan.
+ * @property {number | null} [maxCajas] SuperZenda: cajas activas propias. Null = el del plan.
  * @property {string | null} precioAcordado Null = el del plan.
  */
 
@@ -275,6 +276,7 @@ export function enlaceWhatsAppZenda(negocio, motivo, modulo = '') {
  * @property {string[]} [modulosAgregados]
  * @property {string[]} [modulosQuitados]
  * @property {number | null} [maxUsuarios]
+ * @property {number | null} [maxCajas]
  * @property {string | null} [precioAcordado]
  */
 
@@ -300,6 +302,7 @@ function ajustesEnPalabras(datos) {
   if (datos.maxUsuarios) {
     partes.push(datos.maxUsuarios === 1 ? '1 usuario' : `${datos.maxUsuarios} usuarios`);
   }
+  if (datos.maxCajas) partes.push(datos.maxCajas === 1 ? '1 caja' : `${datos.maxCajas} cajas`);
   if (datos.precioAcordado) partes.push(formatearPesos(datos.precioAcordado));
   return partes.join(', ');
 }
@@ -327,7 +330,13 @@ export function resumenDeSuscripcion(datos, hoy = diaEnColombia()) {
  * @typedef {object} PlanPersonalizado
  * @property {string[]} modulos
  * @property {string | number | null} maxUsuarios
+ * @property {string | number | null} [maxCajas] Solo SuperZenda (sin él, no se cambia).
  * @property {string} precioAcordado Como lo entrega CampoDinero ("85000").
+ */
+
+/**
+ * @typedef {{ modulos?: string[], maxUsuarios?: number | null, maxCajas?: number | null,
+ *   precioAcordado?: string | null }} CambiosDelPlanPersonalizado
  */
 
 /**
@@ -336,10 +345,10 @@ export function resumenDeSuscripcion(datos, hoy = diaEnColombia()) {
  * @param {{ modulos: string[], ajustes: AjustesDelPlan }} actual Los módulos activos y los
  *   ajustes que tiene el negocio.
  * @param {PlanPersonalizado} datos
- * @returns {{ modulos?: string[], maxUsuarios?: number | null, precioAcordado?: string | null }}
+ * @returns {CambiosDelPlanPersonalizado}
  */
 export function cambiosDelPlanPersonalizado(actual, datos) {
-  /** @type {{ modulos?: string[], maxUsuarios?: number | null, precioAcordado?: string | null }} */
+  /** @type {CambiosDelPlanPersonalizado} */
   const cambios = {};
 
   // 1. Módulos: los interruptores, en el orden de siempre.
@@ -351,7 +360,14 @@ export function cambiosDelPlanPersonalizado(actual, datos) {
   const maxUsuarios = textoLimite === '' ? null : Number(textoLimite);
   if (maxUsuarios !== actual.ajustes.maxUsuarios) cambios.maxUsuarios = maxUsuarios;
 
-  // 3. Precio acordado (se compara como dinero: "85000" es igual a "85000.00").
+  // 3. Límite de cajas (solo SuperZenda: un restaurante no lo trae en el formulario).
+  if (datos.maxCajas !== undefined) {
+    const textoCajas = String(datos.maxCajas ?? '').trim();
+    const maxCajas = textoCajas === '' ? null : Number(textoCajas);
+    if (maxCajas !== (actual.ajustes.maxCajas ?? null)) cambios.maxCajas = maxCajas;
+  }
+
+  // 4. Precio acordado (se compara como dinero: "85000" es igual a "85000.00").
   const precio = datos.precioAcordado === '' ? null : datos.precioAcordado;
   const antes = actual.ajustes.precioAcordado;
   const igual =

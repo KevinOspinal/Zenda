@@ -9,12 +9,15 @@
 // elegido en este dispositivo (80 o 58 mm) y el largo de lo que se imprime (ver hojaDelRecibo).
 // Sin esto, el navegador usaría una hoja carta con el recibo en una esquina.
 //
-// Hay dos documentos: el recibo de venta (ver useImpresionDeRecibo) y la precuenta (ver
-// useImpresionDePrecuenta). Solo uno se imprime a la vez.
+// Hay tres documentos: el recibo de venta (ver useImpresionDeRecibo), la precuenta (ver
+// useImpresionDePrecuenta) y el comprobante de un retiro, egreso o apertura del cajón de
+// SuperZenda (ver MovimientoDeCaja). Solo uno se imprime a la vez.
 
 /**
  * @typedef {{ tipo: 'recibo', pedido: any, copia: boolean, negocio: any }
- *   | { tipo: 'precuenta', pedido: any, negocio: any, fecha: string }} DocumentoParaImprimir
+ *   | { tipo: 'precuenta', pedido: any, negocio: any, fecha: string }
+ *   | { tipo: 'movimiento', movimiento: import('~/stores/caja.js').MovimientoDeCaja,
+ *       caja: string, negocio: { nombre: string, nit: string } }} DocumentoParaImprimir
  * `negocio`: los datos del negocio (GET /negocios/actual), para el bloque de Bre-B; en el
  * recibo puede ser null si no se pudieron traer. `fecha` de la precuenta: cuándo se imprimió.
  */

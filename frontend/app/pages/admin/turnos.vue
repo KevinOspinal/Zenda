@@ -1,11 +1,15 @@
 <!--
   Historial de turnos de caja: cuándo se abrió y cerró cada uno, quién, con qué base y cuánto
   se contó. Al tocar uno se ve su resumen y el resultado del arqueo.
+  En SuperZenda cada turno es de una caja (Caja 1, Caja 2...) y su detalle trae los retiros y
+  egresos en lugar de las propinas.
 -->
 <script setup>
 definePageMeta({ seccion: 'turnos' });
 
 const pantallaGrande = useMediaQuery('(min-width: 1024px)');
+const sesion = useSesionStore();
+const deSupermercado = computed(() => sesion.tipoNegocio === 'supermercado');
 
 const turnos = ref(/** @type {any[]} */ ([]));
 const cargando = ref(true);
@@ -72,9 +76,10 @@ async function verTurno(turno) {
             />
           </span>
           <span class="min-w-0 flex-1">
-            <span class="block font-semibold text-highlighted">{{
-              fechaRelativa(turno.abiertoEn)
-            }}</span>
+            <span class="block font-semibold text-highlighted">
+              <template v-if="turno.caja">{{ turno.caja.nombre }} · </template
+              >{{ fechaRelativa(turno.abiertoEn) }}
+            </span>
             <span class="block text-sm text-muted">
               Abrió {{ turno.abiertoPor?.nombre }}
               <template v-if="turno.cerradoEn"
@@ -100,7 +105,7 @@ async function verTurno(turno) {
     <USlideover
       v-model:open="detalleAbierto"
       :side="pantallaGrande ? 'right' : 'bottom'"
-      title="Turno de caja"
+      :title="detalle?.caja ? `Turno de ${detalle.caja.nombre}` : 'Turno de caja'"
     >
       <template #body>
         <div v-if="cargandoDetalle" class="space-y-2">
@@ -130,7 +135,17 @@ async function verTurno(turno) {
               <dt class="text-sm text-muted">Vendido</dt>
               <dd class="font-bold">{{ formatearPesos(detalle.resumen.totalVendido) }}</dd>
             </div>
-            <div class="rounded-xl bg-elevated/60 p-3">
+            <template v-if="deSupermercado">
+              <div class="rounded-xl bg-elevated/60 p-3">
+                <dt class="text-sm text-muted">Retiros</dt>
+                <dd class="font-bold">{{ formatearPesos(detalle.resumen.retiros ?? 0) }}</dd>
+              </div>
+              <div class="rounded-xl bg-elevated/60 p-3">
+                <dt class="text-sm text-muted">Egresos</dt>
+                <dd class="font-bold">{{ formatearPesos(detalle.resumen.egresos ?? 0) }}</dd>
+              </div>
+            </template>
+            <div v-else class="rounded-xl bg-elevated/60 p-3">
               <dt class="text-sm text-muted">Propinas</dt>
               <dd class="font-bold">{{ formatearPesos(detalle.resumen.propinas) }}</dd>
             </div>
@@ -143,7 +158,7 @@ async function verTurno(turno) {
               <dd class="font-bold">{{ formatearPesos(detalle.arqueo.montoContado) }}</dd>
             </div>
             <div class="rounded-xl bg-elevated/60 p-3">
-              <dt class="text-sm text-muted">Pedidos</dt>
+              <dt class="text-sm text-muted">{{ deSupermercado ? 'Ventas' : 'Pedidos' }}</dt>
               <dd class="font-bold">
                 {{ detalle.resumen.pedidos.pagados }} pagados ·
                 {{ detalle.resumen.pedidos.anulados }} anulados
@@ -164,6 +179,11 @@ async function verTurno(turno) {
               <span class="cifra font-semibold">{{ formatearPesos(monto) }}</span>
             </li>
           </ul>
+          <MovimientosDelTurno
+            v-if="deSupermercado"
+            :movimientos="detalle.movimientos ?? []"
+            class="border-t border-default pt-5"
+          />
         </div>
       </template>
     </USlideover>

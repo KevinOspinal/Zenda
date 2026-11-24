@@ -1,9 +1,13 @@
 <!--
   Bienvenida de la caja cerrada: se escribe el efectivo inicial (la base para dar cambio)
   con montos rápidos, y se abre el turno. Sin caja abierta no se pueden tomar pedidos.
+  En SuperZenda dice qué caja es este equipo y deja cambiarla. Si la persona ya tiene otra
+  caja abierta (solo puede tener una), la lleva a esa.
 -->
 <script setup>
 const caja = useCajaStore();
+const cajas = useCajasStore();
+const sesion = useSesionStore();
 const toast = useToast();
 
 const MONTOS_RAPIDOS = Object.freeze(['50000', '100000', '200000']);
@@ -28,9 +32,17 @@ async function abrir() {
       color: 'error',
     });
     if (error instanceof ErrorApi && error.codigo === 'TURNO_YA_ABIERTO') caja.cargarTurno();
+    if (error instanceof ErrorApi && error.codigo === 'YA_TIENES_UNA_CAJA_ABIERTA') irALaSuya();
   } finally {
     abriendo.value = false;
   }
+}
+
+/** La persona ya tiene otra caja abierta: este equipo pasa a ser esa. */
+async function irALaSuya() {
+  await cajas.cargar();
+  const laSuya = cajas.lista.find((una) => una.turno?.abiertoPor.id === sesion.usuario?.id);
+  if (laSuya) caja.elegirCaja(laSuya);
 }
 </script>
 
@@ -41,7 +53,9 @@ async function abrir() {
         <UIcon name="i-lucide-calculator" class="size-9 text-primary" />
       </div>
       <div class="space-y-1">
-        <h2 class="text-2xl font-bold text-highlighted">Abre la caja para empezar a vender</h2>
+        <h2 class="text-2xl font-bold text-highlighted">
+          Abre {{ caja.cajaDelEquipo?.nombre ?? 'la caja' }} para empezar a vender
+        </h2>
         <p class="text-muted">Escribe el efectivo con el que empiezas, para dar cambio.</p>
       </div>
 
@@ -69,6 +83,15 @@ async function abrir() {
         label="Abrir caja"
         :loading="abriendo"
         :disabled="!valido"
+      />
+      <UButton
+        v-if="caja.cajaDelEquipo"
+        color="neutral"
+        variant="ghost"
+        icon="i-lucide-arrow-left-right"
+        :label="`Este equipo no es ${caja.cajaDelEquipo.nombre}`"
+        :disabled="abriendo"
+        @click="caja.cambiarDeCaja"
       />
     </form>
   </div>

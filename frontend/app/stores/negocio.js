@@ -42,8 +42,10 @@ export const useNegocioStore = defineStore('negocio', () => {
    * ponen al día sin volver a pedirlos.
    * @param {import('~/stores/sesion.js').PlanDelNegocio} plan
    */
-  function alCambiarPlan({ suscripcion, modulos, maxUsuarios }) {
-    if (datos.value) datos.value = { ...datos.value, suscripcion, modulos, maxUsuarios };
+  function alCambiarPlan({ suscripcion, modulos, maxUsuarios, maxCajas = null }) {
+    if (datos.value) {
+      datos.value = { ...datos.value, suscripcion, modulos, maxUsuarios, maxCajas };
+    }
   }
 
   // Otra sesión u otro negocio: estos datos ya no sirven.

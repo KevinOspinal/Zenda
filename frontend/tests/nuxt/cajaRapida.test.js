@@ -9,6 +9,7 @@ import { useNuxtApp } from '#imports';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AutorizarEnCaja from '~/components/ventaRapida/AutorizarEnCaja.vue';
+import { useCajaStore } from '~/stores/caja.js';
 import { useSesionStore } from '~/stores/sesion.js';
 import { useVentaRapidaStore } from '~/stores/ventaRapida.js';
 import { errorDeRed, errorDelApi, simularBackend } from './ayudantes.js';
@@ -240,6 +241,8 @@ describe('cobrar de una vez', () => {
         repetida: false,
       }),
     });
+    // La venta es de la caja de este equipo.
+    useCajaStore().elegirCaja({ id: 'c2', nombre: 'Caja 2' });
     const venta = useVentaRapidaStore();
     venta.agregarProducto(LECHE, { cantidad: '2', pesado: false });
     venta.agregarProducto(TOMATE, { cantidad: '1.25', pesado: true });
@@ -250,6 +253,7 @@ describe('cobrar de una vez', () => {
     });
 
     expect(cuerpoDe('POST /ventas')).toEqual({
+      cajaId: 'c2',
       uuidOffline: uuid,
       items: [
         { productoId: 'leche', cantidad: '2' },
