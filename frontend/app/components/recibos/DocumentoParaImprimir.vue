@@ -25,6 +25,7 @@ const preferencias = usePreferenciasStore();
         :pedido="documento.pedido"
         :ancho="preferencias.anchoRecibo"
         :copia="documento.copia"
+        :negocio="documento.negocio"
       />
       <PrecuentaDelPedido
         v-else-if="documento.tipo === 'precuenta'"

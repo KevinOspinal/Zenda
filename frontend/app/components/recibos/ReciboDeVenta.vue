@@ -2,7 +2,8 @@
   Recibo de venta como sale en una impresora térmica, en el rollo de 80 mm de los
   supermercados o en el de 58 mm (ver estiloDelPapel), o en PDF: los datos del negocio con que
   se emitió, el número y la fecha, quién atendió, los productos, el total, cómo se pagó con su
-  cambio, y las leyendas. Siempre negro sobre blanco: es papel, no depende del tema.
+  cambio, cómo pagar por Bre-B (el QR del negocio y su llave, si lo tiene configurado) y las
+  leyendas. Siempre negro sobre blanco: es papel, no depende del tema.
   ⚠️ Pendiente de validar con un contador: el contenido y las leyendas.
 -->
 <script setup>
@@ -13,6 +14,11 @@ const props = defineProps({
   ancho: { type: String, default: '80' },
   /** Es una reimpresión: sale marcada como COPIA. */
   copia: { type: Boolean, default: false },
+  /**
+   * Negocio como lo entrega GET /negocios/actual, para el bloque de Bre-B (su QR y su llave).
+   * Sin él, o sin Bre-B configurado, el recibo sale sin ese bloque.
+   */
+  negocio: { type: /** @type {import('vue').PropType<any>} */ (Object), default: null },
 });
 
 const encabezado = computed(() => props.pedido.recibo?.encabezado ?? {});
@@ -108,6 +114,8 @@ const cliente = computed(() => props.pedido.cliente ?? null);
         </template>
       </div>
     </section>
+
+    <BreBEnPapel v-if="tieneCobroBreB(negocio)" :negocio="negocio" :ancho="ancho" />
 
     <footer class="space-y-1 border-t border-dashed border-black pt-2 text-center">
       <p>Este recibo no es una factura electrónica.</p>

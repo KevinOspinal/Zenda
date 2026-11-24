@@ -1,7 +1,7 @@
 // @ts-check
-// Pruebas de los negocios sin factura electrónica con un backend simulado: el recibo de venta,
-// imprimirlo al cobrar, reimprimirlo desde los últimos recibos, cambiar cómo factura el negocio
-// y los datos del recibo.
+// Pruebas de los negocios sin factura electrónica con un backend simulado: el recibo de venta
+// (con cómo pagar por Bre-B), imprimirlo al cobrar, reimprimirlo desde los últimos recibos,
+// cambiar cómo factura el negocio y los datos del recibo.
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DatosDelRecibo from '~/components/admin/DatosDelRecibo.vue';
@@ -58,6 +58,19 @@ const PEDIDO_COBRADO = {
   mesero: { nombre: 'Camilo Torres', rol: 'cajero' },
   cliente: null,
   recibo: { numero: 7, emitidoEn: '2026-10-28T19:45:00.000Z', encabezado: ENCABEZADO },
+};
+
+/** Contenido de un QR de pago (formato EMVCo, el que usan los QR de los bancos). */
+const QR_DEL_BANCO =
+  '00020101021126360014CO.COM.BREB.LLA0112@laesquina5204581253031705802CO5910La Esquina6004Cali6304AB12';
+
+/** El negocio como lo entrega GET /negocios/actual, con cobro por Bre-B. */
+const NEGOCIO_CON_BRE_B = {
+  id: 'n1',
+  nombre: 'La Esquina',
+  regimenImpuesto: 'no_responsable',
+  llaveBreB: '@laesquina',
+  qrBreB: QR_DEL_BANCO,
 };
 
 /** El mismo recibo como lo lista GET /recibos. */
@@ -122,6 +135,39 @@ describe('recibo de venta', () => {
     expect(texto).toContain('¡Gracias por tu compra!');
   });
 
+  it('lleva el QR de Bre-B del negocio y, debajo, cómo pagar con su llave', async () => {
+    const recibo = await mountSuspended(ReciboDeVenta, {
+      props: { pedido: PEDIDO_COBRADO, negocio: NEGOCIO_CON_BRE_B },
+    });
+
+    const bloque = recibo.find('[data-bloque="bre-b"]');
+    expect(bloque.exists()).toBe(true);
+    const qr = bloque.find('svg[aria-label="QR para pagar con Bre-B"]');
+    expect(qr.exists()).toBe(true);
+    expect(bloque.text()).toContain('PAGA CON BRE-B');
+    expect(bloque.text()).toContain('Llave: @laesquina');
+    // El QR va primero y el texto debajo.
+    const titulo = bloque.findAll('p').find((parrafo) => parrafo.text() === 'PAGA CON BRE-B');
+    expect(
+      qr.element.compareDocumentPosition(/** @type {Node} */ (titulo?.element)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('sin Bre-B configurado (o sin los datos del negocio), sale sin ese bloque', async () => {
+    const sinBreB = await mountSuspended(ReciboDeVenta, {
+      props: {
+        pedido: PEDIDO_COBRADO,
+        negocio: { ...NEGOCIO_CON_BRE_B, llaveBreB: null, qrBreB: null },
+      },
+    });
+    const sinNegocio = await mountSuspended(ReciboDeVenta, { props: { pedido: PEDIDO_COBRADO } });
+
+    expect(sinBreB.find('[data-bloque="bre-b"]').exists()).toBe(false);
+    expect(sinNegocio.find('[data-bloque="bre-b"]').exists()).toBe(false);
+    expect(sinNegocio.text()).toContain('RECIBO DE VENTA No. 000007');
+  });
+
   it('al cobrar, deja imprimir el recibo sin salir de la caja', async () => {
     sesionDeNegocio('no_responsable').usuario = {
       id: 'c1',
@@ -139,6 +185,7 @@ describe('recibo de venta', () => {
         cambio: '0.00',
         advertencias: [],
       }),
+      'GET /negocios/actual': () => NEGOCIO_CON_BRE_B,
     });
     await mountSuspended(ModalCobro, { props: { pedidoId: 'p1', abierto: true } });
     await vi.waitFor(() => expect(botonConTexto('Confirmar cobro')?.disabled).toBe(false));
@@ -148,8 +195,12 @@ describe('recibo de venta', () => {
     botonConTexto('Imprimir recibo No. 000007')?.click();
 
     await vi.waitFor(() => expect(imprimir).toHaveBeenCalledTimes(1));
-    // El que sale al cobrar es el original.
+    // El que sale al cobrar es el original, con el Bre-B del negocio.
     expect(useImpresionDeRecibo().copia.value).toBe(false);
+    expect(useImpresion().documento.value).toMatchObject({
+      tipo: 'recibo',
+      negocio: { llaveBreB: '@laesquina' },
+    });
   });
 
   it('una reimpresión sale marcada como copia', async () => {
@@ -185,6 +236,24 @@ describe('últimos recibos', () => {
     const { pedido, copia } = useImpresionDeRecibo();
     expect(pedido.value.recibo.numero).toBe(7);
     expect(copia.value).toBe(true);
+  });
+
+  it('si no se pueden traer los datos del negocio, el recibo igual se imprime', async () => {
+    sesionDeNegocio('no_responsable');
+    const imprimir = vi.fn();
+    window.print = imprimir;
+    // GET /negocios/actual no responde: el backend simulado lo rechaza.
+    simularBackend(fetchFalso, {
+      'GET /recibos': () => [RECIBO_EN_LISTA],
+      'GET /pedidos/p1': () => PEDIDO_COBRADO,
+    });
+    await mountSuspended(UltimosRecibos, { props: { abierto: true } });
+    await vi.waitFor(() => expect(document.body.textContent).toContain('No. 000007'));
+
+    botonConTexto('Reimprimir')?.click();
+
+    await vi.waitFor(() => expect(imprimir).toHaveBeenCalledTimes(1));
+    expect(useImpresion().documento.value).toMatchObject({ tipo: 'recibo', copia: true });
   });
 
   it('busca un recibo viejo por su número', async () => {

@@ -21,7 +21,7 @@ const emit = defineEmits({
   decidido: () => true,
 });
 
-const { imprimir } = useImpresionDeRecibo();
+const { preparando: preparandoRecibo, imprimir } = useImpresionDeRecibo();
 const { decidiendo, decidir } = useDecisionDeCocina();
 
 const pedido = computed(() => props.resultado.pedido);
@@ -59,6 +59,7 @@ async function elegir(decision) {
       variant="outline"
       icon="i-lucide-printer"
       :label="`Imprimir recibo No. ${numeroDeRecibo(pedido.recibo.numero)}`"
+      :loading="preparandoRecibo"
       @click="imprimir(pedido)"
     />
 

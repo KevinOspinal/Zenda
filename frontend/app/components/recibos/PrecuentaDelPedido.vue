@@ -2,8 +2,8 @@
   Precuenta de un pedido abierto, como sale en una impresora térmica (rollo de 80 o 58 mm, ver
   estiloDelPapel) o en PDF: la cuenta que se lleva a la mesa antes de cobrar. Lleva los datos
   del negocio, quién atendió, los productos, el total, la propina sugerida (voluntaria, Ley 1935
-  de 2018) y cómo pagar por Bre-B, con el QR del banco y la llave. Siempre negro sobre blanco: es
-  papel, no depende del tema.
+  de 2018) y cómo pagar por Bre-B: el QR del banco y, debajo, la llave (BreBEnPapel). Siempre
+  negro sobre blanco: es papel, no depende del tema.
   No es un recibo ni una factura: así lo dice al final, para que nadie la presente como pago.
   ⚠️ Pendiente de validar con un contador: el contenido y las leyendas.
 -->
@@ -117,24 +117,7 @@ const conBreB = computed(() => tieneCobroBreB(props.negocio));
       </template>
     </section>
 
-    <section
-      v-if="conBreB"
-      class="space-y-1 border-t border-dashed border-black pt-2 text-center"
-      data-bloque="bre-b"
-    >
-      <p class="font-bold">PAGA CON BRE-B</p>
-      <CodigoQr
-        v-if="negocio.qrBreB"
-        :contenido="negocio.qrBreB"
-        etiqueta="QR para pagar con Bre-B"
-        class="mx-auto"
-        :class="ancho === '58' ? 'w-[30mm]' : 'w-[36mm]'"
-      />
-      <p v-if="negocio.llaveBreB">
-        Llave: <span class="font-bold">{{ negocio.llaveBreB }}</span>
-      </p>
-      <p>Desde la app de tu banco. Muestra el comprobante al pagar.</p>
-    </section>
+    <BreBEnPapel v-if="conBreB" :negocio="negocio" :ancho="ancho" />
 
     <footer class="border-t border-dashed border-black pt-2 text-center font-bold">
       <p>Este documento no es una factura ni un recibo de pago.</p>

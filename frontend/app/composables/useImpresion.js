@@ -13,9 +13,10 @@
 // useImpresionDePrecuenta). Solo uno se imprime a la vez.
 
 /**
- * @typedef {{ tipo: 'recibo', pedido: any, copia: boolean }
+ * @typedef {{ tipo: 'recibo', pedido: any, copia: boolean, negocio: any }
  *   | { tipo: 'precuenta', pedido: any, negocio: any, fecha: string }} DocumentoParaImprimir
- * `fecha` de la precuenta: cuándo se imprimió.
+ * `negocio`: los datos del negocio (GET /negocios/actual), para el bloque de Bre-B; en el
+ * recibo puede ser null si no se pudieron traer. `fecha` de la precuenta: cuándo se imprimió.
  */
 
 /** Id de la regla con el tamaño de la hoja (una sola, se actualiza en cada impresión). */
