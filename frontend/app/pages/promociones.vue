@@ -128,13 +128,24 @@ function avisarError(fallo) {
         <h1 class="text-2xl font-bold text-highlighted">Promociones</h1>
         <p class="text-muted">La caja las aplica sola al escanear. Si hay varias, gana la mejor.</p>
       </div>
-      <UButton
-        v-if="gestiona"
-        size="lg"
-        icon="i-lucide-plus"
-        label="Nueva promoción"
-        @click="abrirFormulario()"
-      />
+      <div class="flex flex-wrap gap-2">
+        <!-- Las etiquetas de góndola de las promociones de hoy, listas para imprimir. -->
+        <UButton
+          size="lg"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-tags"
+          label="Imprimir etiquetas"
+          to="/etiquetas?con=promociones"
+        />
+        <UButton
+          v-if="gestiona"
+          size="lg"
+          icon="i-lucide-plus"
+          label="Nueva promoción"
+          @click="abrirFormulario()"
+        />
+      </div>
     </div>
 
     <div v-if="estado === 'cargando'" class="space-y-3" aria-busy="true">

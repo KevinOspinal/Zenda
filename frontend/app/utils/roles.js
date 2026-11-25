@@ -222,6 +222,17 @@ export const SECCIONES = Object.freeze([
     nicho: 'supermercado',
   },
   {
+    id: 'etiquetas',
+    etiqueta: 'Etiquetas',
+    icono: 'i-lucide-tags',
+    ruta: '/etiquetas',
+    // Etiquetas de góndola con el precio y la promoción: las imprimen el supervisor y la
+    // gerencia. Vienen con el módulo de promociones (planes Super y Super Pro).
+    roles: AUTORIZAN,
+    modulo: 'promociones',
+    nicho: 'supermercado',
+  },
+  {
     id: 'menu',
     etiqueta: 'Menú',
     icono: 'i-lucide-book-open-text',

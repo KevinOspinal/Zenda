@@ -9,15 +9,18 @@
 // elegido en este dispositivo (80 o 58 mm) y el largo de lo que se imprime (ver hojaDelRecibo).
 // Sin esto, el navegador usaría una hoja carta con el recibo en una esquina.
 //
-// Hay tres documentos: el recibo de venta (ver useImpresionDeRecibo), la precuenta (ver
-// useImpresionDePrecuenta) y el comprobante de un retiro, egreso o apertura del cajón de
-// SuperZenda (ver MovimientoDeCaja). Solo uno se imprime a la vez.
+// Hay cuatro documentos: el recibo de venta (ver useImpresionDeRecibo), la precuenta (ver
+// useImpresionDePrecuenta), el comprobante de un retiro, egreso o apertura del cajón de
+// SuperZenda (ver MovimientoDeCaja) y las etiquetas de góndola (pages/etiquetas.vue). Solo uno
+// se imprime a la vez. Las etiquetas no van en el rollo: salen en hojas carta.
 
 /**
  * @typedef {{ tipo: 'recibo', pedido: any, copia: boolean, negocio: any }
  *   | { tipo: 'precuenta', pedido: any, negocio: any, fecha: string }
  *   | { tipo: 'movimiento', movimiento: import('~/stores/caja.js').MovimientoDeCaja,
- *       caja: string, negocio: { nombre: string, nit: string } }} DocumentoParaImprimir
+ *       caja: string, negocio: { nombre: string, nit: string } }
+ *   | { tipo: 'etiquetas', etiquetas: import('~/utils/etiquetas.js').DatosDeEtiqueta[],
+ *       conCodigo: boolean }} DocumentoParaImprimir
  * `negocio`: los datos del negocio (GET /negocios/actual), para el bloque de Bre-B; en el
  * recibo puede ser null si no se pudieron traer. `fecha` de la precuenta: cuándo se imprimió.
  */
@@ -42,6 +45,11 @@ export function useImpresion() {
       regla = document.createElement('style');
       regla.id = ID_DEL_TAMANO_DE_HOJA;
       document.head.append(regla);
+    }
+    // Las etiquetas van en hojas carta con margen; lo demás, en el rollo a su medida.
+    if (documento.value?.tipo === 'etiquetas') {
+      regla.textContent = '@media print { @page { size: letter; margin: 10mm 12mm; } }';
+      return;
     }
     const alto = zona.getBoundingClientRect().height;
     regla.textContent = `@media print { ${hojaDelRecibo(preferencias.anchoRecibo, alto)} }`;
