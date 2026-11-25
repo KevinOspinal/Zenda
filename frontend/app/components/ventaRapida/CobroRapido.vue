@@ -6,7 +6,8 @@
     cuántos gana con esta compra; «Pagar con sus puntos» usa los que alcancen y deja el resto en
     efectivo. Si no le alcanzan, no se puede confirmar. El API lo vuelve a revisar al cobrar.
   - Sin internet (o si el cobro se queda sin respuesta), la venta se guarda en el equipo y se
-    envía sola al volver la señal (S7): se ve el cambio y "Venta guardada". Sin internet no se
+    envía sola al volver la señal (S7): se ve el cambio, "Venta guardada" y su comprobante
+    provisional para imprimir (sale solo si el equipo imprime al cobrar). Sin internet no se
     elige cliente ni se paga con puntos: eso necesita el API.
   - Si un precio cambió mientras se vendía, no se cobra otro valor sin avisar: se muestran los
     precios nuevos y el total nuevo, y se confirma de nuevo.
@@ -26,7 +27,11 @@ const ventaRapida = useVentaRapidaStore();
 const cajaSinConexion = useCajaSinConexionStore();
 const preferencias = usePreferenciasStore();
 const toast = useToast();
-const { imprimir } = useImpresionDeRecibo();
+const { imprimir, preparando: preparandoRecibo } = useImpresionDeRecibo();
+/** Un negocio que factura no entrega recibo: tampoco comprobante provisional. */
+const conComprobante = computed(() => !facturaElectronica(sesion.negocio?.regimenImpuesto));
+/** El comprobante de la venta guardada ya salió una vez: los demás son copias. */
+const comprobanteImpreso = ref(false);
 const pantallaGrande = useMediaQuery('(min-width: 1024px)');
 const botonSiguiente = useTemplateRef('botonSiguiente');
 
@@ -61,7 +66,7 @@ const cobrando = ref(false);
 const error = ref('');
 const resultado = ref(
   /** @type {{ pedido: any, cambio: string, advertencias: any[], repetida: boolean,
-   *   sinConexion?: boolean,
+   *   sinConexion?: boolean, venta?: import('~/offline/ventas.js').VentaSinEnviar,
    *   puntos?: { ganados: number, usados: number, saldo: number } | null } | null} */ (null),
 );
 
@@ -128,10 +133,24 @@ async function confirmar() {
     if (preferencias.imprimirAlCobrar && respuesta.pedido?.recibo && !respuesta.repetida) {
       imprimir(respuesta.pedido).catch(() => {});
     }
+    comprobanteImpreso.value = false;
+    if (preferencias.imprimirAlCobrar && respuesta.venta) imprimirComprobante();
   } catch (fallo) {
     error.value = mensajeDelFallo(fallo);
   } finally {
     cobrando.value = false;
+  }
+}
+
+/** El comprobante provisional de la venta guardada sin internet. */
+async function imprimirComprobante() {
+  if (!resultado.value?.venta || !conComprobante.value) return;
+  try {
+    const { pedido, negocio } = await cajaSinConexion.comprobanteDe(resultado.value.venta);
+    await imprimir(pedido, { copia: comprobanteImpreso.value, negocio });
+    comprobanteImpreso.value = true;
+  } catch {
+    // Sin la impresora o los datos, la venta igual quedó guardada.
   }
 }
 
@@ -187,6 +206,16 @@ function avisarInventario(advertencias = []) {
           description="No hay internet: se envía sola cuando vuelva. No le cobres otra vez al cliente."
           class="text-left"
           role="status"
+        />
+        <UButton
+          v-if="conComprobante"
+          size="xl"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-printer"
+          label="Imprimir comprobante"
+          :loading="preparandoRecibo"
+          @click="imprimirComprobante"
         />
       </div>
       <div v-else-if="resultado">

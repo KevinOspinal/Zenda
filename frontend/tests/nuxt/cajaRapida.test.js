@@ -11,7 +11,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AutorizarEnCaja from '~/components/ventaRapida/AutorizarEnCaja.vue';
 import { baseLocal } from '~/offline/base.js';
-import { guardarCatalogo } from '~/offline/catalogo.js';
+import { guardarCatalogo, leerDato } from '~/offline/catalogo.js';
 import { useCajaStore } from '~/stores/caja.js';
 import { useCajaSinConexionStore } from '~/stores/cajaSinConexion.js';
 import { useSesionStore } from '~/stores/sesion.js';
@@ -350,6 +350,42 @@ describe('cobrar de una vez', () => {
     expect(enviadas[1]?.vendidaEn).toEqual(expect.any(String));
     expect(cajaSinConexion.ventas).toEqual([]);
     expect(cajaSinConexion.sinSenal).toBe(false);
+  });
+
+  it('sin señal, la caja usa el último turno que trajo en este equipo (solo de quien lo abrió)', async () => {
+    let conSenal = true;
+    simularBackend(fetchFalso, {
+      'GET /caja/actual': () => {
+        if (!conSenal) throw errorDeRed();
+        return { id: 't1', abiertoPor: { id: 'u1', nombre: 'Camilo' } };
+      },
+    });
+    useCajaStore().elegirCaja({ id: 'c1', nombre: 'Caja 1' });
+    await useCajaStore().cargarTurno();
+    await vi.waitFor(async () => expect(await leerDato(EL_AHORRO.id, 'turno:c1')).toBeTruthy());
+
+    // Se abre la app otra vez, sin señal.
+    conSenal = false;
+    setActivePinia(createPinia());
+    sesionEnElSupermercado('cajero');
+    const caja = useCajaStore();
+    await caja.cargarTurno();
+    expect(caja.estadoTurno).toBe('listo');
+    expect(caja.turno?.id).toBe('t1');
+
+    // Otra persona en el mismo equipo no usa ese turno.
+    setActivePinia(createPinia());
+    sesionEnElSupermercado('cajero');
+    useSesionStore().usuario = {
+      id: 'u2',
+      nombre: 'Ana',
+      email: 'ana@elahorro.test',
+      rol: 'cajero',
+    };
+    const otra = useCajaStore();
+    await otra.cargarTurno();
+    expect(otra.estadoTurno).toBe('error');
+    expect(otra.turno).toBeNull();
   });
 
   it('si el API no recibe una venta guardada, queda con el motivo y no se borra', async () => {

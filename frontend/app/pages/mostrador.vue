@@ -5,7 +5,8 @@
   - Supermercado (SuperZenda): la caja rápida, para escanear y cobrar desde el teclado.
 -->
 <script setup>
-definePageMeta({ seccion: 'mostrador' });
+// La caja rápida de un supermercado sigue vendiendo sin internet (ver SoloConInternet).
+definePageMeta({ seccion: 'mostrador', sinInternet: true });
 
 const sesion = useSesionStore();
 const pedidoId = ref('');

@@ -4,6 +4,8 @@
   se emitió, el número y la fecha, quién atendió, los productos, el total, cómo se pagó con su
   cambio, cómo pagar por Bre-B (el QR del negocio y su llave, si lo tiene configurado) y las
   leyendas. Siempre negro sobre blanco: es papel, no depende del tema.
+  Una venta hecha sin internet (S7) todavía no tiene número: sale como COMPROBANTE PROVISIONAL
+  con el código de la venta (`recibo.provisional`, ver utils/ventasSinConexion.js).
   ⚠️ Pendiente de validar con un contador: el contenido y las leyendas.
 -->
 <script setup>
@@ -51,12 +53,17 @@ const cliente = computed(() => props.pedido.cliente ?? null);
     </header>
 
     <section class="space-y-0.5 border-t border-dashed border-black pt-2">
-      <p class="text-center font-bold">
+      <template v-if="pedido.recibo.provisional">
+        <p class="text-center font-bold">COMPROBANTE PROVISIONAL</p>
+        <p class="text-center">Venta sin internet · {{ pedido.recibo.codigo }}</p>
+      </template>
+      <p v-else class="text-center font-bold">
         RECIBO DE VENTA No. {{ numeroDeRecibo(pedido.recibo.numero) }}
       </p>
       <p v-if="copia" class="text-center font-bold">*** COPIA ***</p>
       <p>Fecha: {{ formatearFechaYHora(pedido.recibo.emitidoEn) }}</p>
-      <p>
+      <!-- Una venta sin internet todavía no tiene número: la identifica su código. -->
+      <p v-if="!pedido.recibo.provisional">
         Pedido: {{ nombreDelPedido(pedido, tipoNegocio) }}
         <template v-if="tipo !== 'mesa'">({{ datosDelTipo(tipo, tipoNegocio).etiqueta }})</template>
       </p>
@@ -130,6 +137,10 @@ const cliente = computed(() => props.pedido.cliente ?? null);
     <BreBEnPapel v-if="tieneCobroBreB(negocio)" :negocio="negocio" :ancho="ancho" />
 
     <footer class="space-y-1 border-t border-dashed border-black pt-2 text-center">
+      <p v-if="pedido.recibo.provisional">
+        Venta hecha sin internet: queda registrada con su número de recibo cuando vuelva la
+        conexión.
+      </p>
       <p>Este recibo no es una factura electrónica.</p>
       <p v-if="encabezado.pieRecibo" class="font-bold">{{ encabezado.pieRecibo }}</p>
     </footer>

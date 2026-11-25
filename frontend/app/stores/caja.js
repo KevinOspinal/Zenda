@@ -9,6 +9,9 @@
 // lo recuerda, como la venta en curso. Todo lo de la caja (el turno, abrir, cerrar, vender, los
 // retiros y egresos) es de esa caja, y solo se atienden los avisos en vivo de ella. Un cajero
 // solo usa la caja que él abrió: si la abrió otra persona, se dice quién (deOtraPersona).
+// Sin internet (S7), la caja usa el último turno que trajo en este equipo, para seguir vendiendo
+// (incluso si la app se abrió sin señal).
+import { guardarDato, leerDato } from '~/offline/catalogo.js';
 
 /**
  * @typedef {object} ResumenTurno
@@ -142,14 +145,47 @@ export const useCajaStore = defineStore('caja', () => {
       deOtraPersona.value = '';
       estadoTurno.value = 'listo';
       errorTurno.value = '';
+      recordarTurno(turno.value);
     } catch (error) {
       if (error instanceof ErrorApi && sinTurnoPara(error)) {
         estadoTurno.value = 'listo';
+        recordarTurno(null);
         return;
       }
+      if (esFallaPasajera(error) && (await usarTurnoGuardado())) return;
       errorTurno.value = error instanceof Error ? error.message : MENSAJE_ERROR_GENERICO;
       if (estadoTurno.value !== 'listo') estadoTurno.value = 'error';
     }
+  }
+
+  // ── El turno guardado en el equipo, para vender sin internet (SuperZenda) ──
+
+  const claveDelTurno = () => `turno:${cajaId.value}`;
+
+  /**
+   * Guarda (o borra, con null) el turno abierto de la caja de este equipo y de quién es.
+   * @param {any} abiertoAhora
+   */
+  function recordarTurno(abiertoAhora) {
+    if (!cajaId.value || !sesion.negocio) return;
+    const valor = abiertoAhora ? { turno: abiertoAhora, usuarioId: sesion.usuario?.id } : null;
+    guardarDato(sesion.negocio.id, claveDelTurno(), valor).catch(() => {});
+  }
+
+  /**
+   * Sin señal: el último turno abierto que se trajo en este equipo, si es de la misma persona.
+   * @returns {Promise<boolean>} true si lo usó.
+   */
+  async function usarTurnoGuardado() {
+    if (!cajaId.value || !sesion.negocio) return false;
+    const guardado = await leerDato(sesion.negocio.id, claveDelTurno()).catch(() => null);
+    if (!guardado?.turno || guardado.usuarioId !== sesion.usuario?.id) return false;
+    turno.value = guardado.turno;
+    abierta.value = true;
+    deOtraPersona.value = '';
+    estadoTurno.value = 'listo';
+    errorTurno.value = '';
+    return true;
   }
 
   /**
@@ -212,6 +248,7 @@ export const useCajaStore = defineStore('caja', () => {
     const cerrado = await useApi().post('/caja/cerrar', conLaCaja({ montoContado }));
     abierta.value = false;
     turno.value = null;
+    recordarTurno(null);
     sonidos.cajaCerrada();
     return cerrado;
   }
@@ -246,6 +283,7 @@ export const useCajaStore = defineStore('caja', () => {
     abierta.value = false;
     turno.value = null;
     deOtraPersona.value = '';
+    recordarTurno(null);
   }
   /** Se cobró o se anuló un pedido: el resumen del turno cambió. */
   function alCambiarVentas() {

@@ -7,10 +7,19 @@
 //   sobreviva a recargar la página o cerrar la app.
 // - NIT, nombre y tipo del negocio: en localStorage, para no pedirlos en cada ingreso y para
 //   que el ingreso muestre la marca del negocio (Zenda o SuperZenda, ver utils/nichos.js).
+// - El perfil (usuario y negocio): en localStorage, para abrir la app sin internet (S7).
+//
+// Sin internet al abrir la app (solo en un supermercado, para seguir vendiendo en la caja): no
+// se puede comprobar la sesión con el servidor, así que se entra con el perfil guardado y la
+// sesión queda "sin confirmar" (sin token de acceso). Solo funciona en el equipo donde la
+// persona ya había entrado, y solo se abre la caja rápida (ver SinInternet.vue). Al volver la
+// señal se confirma: si el servidor ya no la acepta, se cierra como cualquier otra.
 //
 // Regla clave: un refresh token se usa UNA sola vez. Si dos renovaciones lo usaran a la vez,
 // el backend lo tomaría como robado y cerraría todas las sesiones del usuario. Por eso todas
 // las renovaciones simultáneas comparten una misma promesa.
+
+import { StorageSerializers } from '@vueuse/core';
 
 /** @typedef {import('~/utils/roles.js').Rol} Rol */
 /**
@@ -48,6 +57,8 @@ export const useSesionStore = defineStore('sesion', () => {
   const estado = ref(/** @type {'nueva' | 'activa' | 'cerrada'} */ ('nueva'));
   /** Por qué terminó la sesión sin que el usuario saliera, para avisarle en el ingreso. */
   const motivoCierre = ref('');
+  /** Se abrió sin internet con el perfil guardado: falta confirmarla con el servidor. */
+  const sinConfirmar = ref(false);
 
   const refreshToken = useLocalStorage('zenda:refresh-token', /** @type {string | null} */ (null));
   const nitRecordado = useLocalStorage('zenda:nit', '');
@@ -56,9 +67,17 @@ export const useSesionStore = defineStore('sesion', () => {
     'zenda:nicho',
     /** @type {import('~/utils/nichos.js').TipoNegocio} */ ('restaurante'),
   );
+  const perfilGuardado = useLocalStorage(
+    'zenda:perfil',
+    /** @type {{ usuario: Usuario, negocio: Negocio } | null} */ (null),
+    { serializer: StorageSerializers.object },
+  );
 
   const activa = computed(
-    () => estado.value === 'activa' && Boolean(tokenAcceso.value) && Boolean(usuario.value),
+    () =>
+      estado.value === 'activa' &&
+      (Boolean(tokenAcceso.value) || sinConfirmar.value) &&
+      Boolean(usuario.value),
   );
   const rol = computed(() => usuario.value?.rol ?? null);
   /** Módulos activos del plan del negocio (ver utils/modulos.js). */
@@ -127,6 +146,32 @@ export const useSesionStore = defineStore('sesion', () => {
     const perfil = await peticionAlApi('/auth/yo', { token: tokenAcceso.value });
     usuario.value = perfil.usuario;
     recordarNegocio(perfil.negocio);
+    guardarPerfil();
+  }
+
+  /** Guarda el perfil en el dispositivo, para abrir la app sin internet. */
+  function guardarPerfil() {
+    if (usuario.value && negocio.value) {
+      perfilGuardado.value = { usuario: usuario.value, negocio: negocio.value };
+    }
+  }
+
+  /**
+   * Sin internet al abrir: entra con el perfil guardado si es un supermercado (la caja rápida
+   * sigue vendiendo) y la persona ya había entrado en este equipo.
+   * @returns {boolean} true si entró.
+   */
+  function entrarSinInternet() {
+    const perfil = perfilGuardado.value;
+    if (!refreshToken.value || !perfil || perfil.negocio.tipoNegocio !== 'supermercado') {
+      return false;
+    }
+    usuario.value = perfil.usuario;
+    negocio.value = perfil.negocio;
+    sinConfirmar.value = !tokenAcceso.value;
+    estado.value = 'activa';
+    motivoCierre.value = '';
+    return true;
   }
 
   /**
@@ -137,6 +182,7 @@ export const useSesionStore = defineStore('sesion', () => {
   function actualizarPlan({ suscripcion, modulos: activos, maxUsuarios, maxCajas = null }) {
     if (!negocio.value) return;
     negocio.value = { ...negocio.value, suscripcion, modulos: activos, maxUsuarios, maxCajas };
+    guardarPerfil();
   }
 
   /**
@@ -150,6 +196,8 @@ export const useSesionStore = defineStore('sesion', () => {
     usuario.value = null;
     negocio.value = null;
     refreshToken.value = null;
+    perfilGuardado.value = null;
+    sinConfirmar.value = false;
     estado.value = 'cerrada';
     motivoCierre.value = motivo;
   }
@@ -208,6 +256,11 @@ export const useSesionStore = defineStore('sesion', () => {
             cuerpo: { refreshToken: refreshToken.value },
           }),
         );
+        // Se había abierto sin internet: ya está confirmada. El perfil se pone al día aparte.
+        if (sinConfirmar.value) {
+          sinConfirmar.value = false;
+          cargarPerfil().catch(() => {});
+        }
       } catch (error) {
         // El backend rechazó el refresh token (4xx, menos "demasiados intentos"): la sesión
         // terminó. Si fue porque la cuenta del negocio se suspendió, el ingreso lo dice. Sin
@@ -248,7 +301,9 @@ export const useSesionStore = defineStore('sesion', () => {
       motivoCierre.value = '';
       return true;
     } catch (error) {
-      // Sin conexión no se puede comprobar la sesión, pero se conserva para reintentar.
+      // Sin conexión no se puede comprobar la sesión: en un supermercado se entra con el perfil
+      // guardado; si no, se conserva para reintentar.
+      if (esFallaPasajera(error) && entrarSinInternet()) return true;
       estado.value = 'cerrada';
       if (error instanceof ErrorApi && error.codigo === 'SIN_CONEXION') {
         motivoCierre.value = MENSAJE_SIN_CONEXION;
@@ -288,6 +343,7 @@ export const useSesionStore = defineStore('sesion', () => {
     negocio,
     estado,
     motivoCierre,
+    sinConfirmar,
     nitRecordado,
     negocioRecordado,
     nichoRecordado,

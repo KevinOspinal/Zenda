@@ -452,11 +452,20 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
    * @param {ReturnType<typeof pagosParaApi>} pagos
    */
   async function guardarEnElEquipo(cuerpo, pagos) {
-    await cajaSinConexion.guardarVenta(cuerpo, lineas.value);
+    // Lo que descontó cada promoción, para el comprobante.
+    const descuentos = Object.fromEntries(
+      [...conPromociones.value.descuentos].map(([lineaId, parte]) => [
+        lineaId,
+        { descuento: montoComoTexto(parte.descuento), promocion: parte.promocion.nombre },
+      ]),
+    );
+    const venta = await cajaSinConexion.guardarVenta(cuerpo, lineas.value, descuentos);
     ventaNueva();
     sonidos.cobroRegistrado();
     return {
       pedido: null,
+      /** La venta guardada, para imprimir su comprobante. */
+      venta,
       cambio: cambioDeLosPagos(pagos),
       advertencias: [],
       repetida: false,

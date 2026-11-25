@@ -13,6 +13,8 @@ import { baseLocal, copiaParaGuardar, hayBaseLocal } from './base.js';
  * @property {import('../utils/ventaRapida.js').LineaDeVenta[]} lineas Como se vendió (para
  *   recalcular el total si un precio cambió).
  * @property {string} total El que se le cobró al cliente.
+ * @property {Record<string, { descuento: string, promocion: string }>} [descuentos] Lo que le
+ *   descontó una promoción a cada línea (por id de línea), para el comprobante.
  * @property {number} creadaEn
  * @property {'pendiente' | 'error'} estado
  * @property {{ codigo: string, mensaje: string } | null} error Por qué el API no la recibió.

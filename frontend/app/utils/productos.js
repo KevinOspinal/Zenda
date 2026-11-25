@@ -4,6 +4,7 @@
 // sin Vue ni el API, para probarlas fácil (tests/unit/productos.test.js).
 //
 // Las reglas son las del backend (src/modules/menu/menu.schemas.js); el que decide es el API.
+import { digitoDeControlEan13 } from './ean13.js';
 import { aDecimal, formatearCantidad } from './dinero.js';
 
 /**
@@ -169,19 +170,6 @@ export function describirCamposImportados(campos) {
   const nombres = campos.map((campo) => CAMPOS_IMPORTADOS[campo] ?? campo);
   if (nombres.length <= 1) return nombres.join('');
   return `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`;
-}
-
-/**
- * Dígito de control de un EAN-13 a partir de sus primeros 12 dígitos: los de posición par
- * (contando desde 1) pesan 3 y los impares 1. Es el mismo cálculo del backend.
- * @param {string} doceDigitos
- */
-export function digitoDeControlEan13(doceDigitos) {
-  const suma = [...doceDigitos].reduce(
-    (total, digito, indice) => total + Number(digito) * (indice % 2 === 0 ? 1 : 3),
-    0,
-  );
-  return (10 - (suma % 10)) % 10;
 }
 
 /**

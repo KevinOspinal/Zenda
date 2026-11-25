@@ -33,12 +33,13 @@ export function useImpresionDeRecibo() {
 
   /**
    * @param {any} pedidoConRecibo Pedido completo con su `recibo` (forma del API).
-   * @param {{ copia?: boolean }} [opciones] `copia: true` en las reimpresiones.
+   * @param {{ copia?: boolean, negocio?: any }} [opciones] `copia: true` en las reimpresiones.
+   *   `negocio`: los datos del negocio ya traídos; así no se piden (sin internet, por ejemplo).
    */
   async function imprimir(pedidoConRecibo, opciones = {}) {
     preparando.value = true;
     try {
-      const negocio = await datosDelNegocio();
+      const negocio = opciones.negocio === undefined ? await datosDelNegocio() : opciones.negocio;
       await imprimirDocumento({
         tipo: 'recibo',
         pedido: pedidoConRecibo,

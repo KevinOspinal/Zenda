@@ -8,7 +8,10 @@
 //   recibe (por ejemplo, un precio cambió), queda "con problema" para resolverla: nunca se borra
 //   sola.
 // - "Sin señal": cuando una petición falla por la conexión, la caja trabaja con lo del equipo y
-//   revisa cada 30 segundos si ya volvió (GET /health), sin hacer esperar a quien cobra.
+//   revisa cada 30 segundos si ya volvió (GET /health), sin hacer esperar a quien cobra. Si la
+//   app se abrió sin internet (la sesión está sin confirmar), empieza así.
+// - Comprobante: una venta guardada se puede imprimir como comprobante provisional, con los
+//   datos del negocio guardados junto con el catálogo.
 import { buscarEnCatalogo, guardarCatalogo, guardarDato, leerDato } from '~/offline/catalogo.js';
 import {
   actualizarVentaSinEnviar,
@@ -29,6 +32,7 @@ const DIGITOS_PLU_POR_DEFECTO = 5;
 export const useCajaSinConexionStore = defineStore('cajaSinConexion', () => {
   const sesion = useSesionStore();
   const conexion = useConexionStore();
+  const negocioStore = useNegocioStore();
 
   /** Falló una petición por la conexión y todavía no se sabe si volvió. */
   const sinSenal = ref(false);
@@ -63,8 +67,13 @@ export const useCajaSinConexionStore = defineStore('cajaSinConexion', () => {
     if (!negocio || actualizandoCatalogo.value) return;
     actualizandoCatalogo.value = true;
     try {
-      const productos = await useApi().get('/productos', { activo: true });
+      const [productos, datosDelNegocio] = await Promise.all([
+        useApi().get('/productos', { activo: true }),
+        // Para el comprobante de una venta guardada (dirección, teléfono, Bre-B).
+        negocioStore.cargar({ forzar: true }).catch(() => null),
+      ]);
       await guardarCatalogo(negocio, productos);
+      if (datosDelNegocio) await guardarDato(negocio, 'negocio', datosDelNegocio);
       catalogo.value = { productos: productos.length, actualizadoEn: Date.now() };
       await guardarDato(negocio, 'catalogo', catalogo.value);
       sinSenal.value = false;
@@ -110,20 +119,43 @@ export const useCajaSinConexionStore = defineStore('cajaSinConexion', () => {
    * Guarda una venta cobrada sin internet, con la hora en que se vendió.
    * @param {Record<string, any>} cuerpo El de POST /ventas.
    * @param {import('~/utils/ventaRapida.js').LineaDeVenta[]} lineas
+   * @param {VentaSinEnviar['descuentos']} [descuentos] Los de las promociones, por línea.
+   * @returns {Promise<VentaSinEnviar>}
    */
-  async function guardarVenta(cuerpo, lineas) {
-    await guardarVentaSinEnviar({
+  async function guardarVenta(cuerpo, lineas, descuentos = {}) {
+    /** @type {VentaSinEnviar} */
+    const venta = {
       uuidOffline: cuerpo.uuidOffline,
       tenantId: tenantId(),
       cuerpo: { ...cuerpo, vendidaEn: new Date().toISOString() },
       lineas,
       total: cuerpo.totalEsperado,
+      descuentos,
       creadaEn: Date.now(),
       estado: 'pendiente',
       error: null,
-    });
+    };
+    await guardarVentaSinEnviar(venta);
     sinSenal.value = true;
     await cargarVentas();
+    return venta;
+  }
+
+  /**
+   * El comprobante provisional de una venta guardada, listo para imprimir con ReciboDeVenta.
+   * Los datos del negocio: los de esta sesión, los guardados con el catálogo o, si no hay, los
+   * de la sesión (sin dirección ni teléfono).
+   * @param {VentaSinEnviar} venta
+   * @returns {Promise<{ pedido: ReturnType<typeof pedidoDeLaVentaGuardada>, negocio: any }>}
+   */
+  async function comprobanteDe(venta) {
+    const negocio =
+      negocioStore.datos ?? (await recordado('negocio')) ?? /** @type {any} */ (sesion.negocio);
+    const pedido = pedidoDeLaVentaGuardada(venta, {
+      encabezado: encabezadoDelRecibo(negocio ?? {}),
+      atendio: sesion.usuario?.nombre ?? null,
+    });
+    return { pedido, negocio };
   }
 
   /** Envía las pendientes, de la más vieja a la más nueva. Para en la primera falla de red. */
@@ -239,6 +271,8 @@ export const useCajaSinConexionStore = defineStore('cajaSinConexion', () => {
 
   /** Al entrar a la caja: carga lo guardado y empieza a revisar cada 30 segundos. */
   async function iniciar() {
+    // La app se abrió sin internet: se empieza con lo del equipo.
+    if (sesion.sinConfirmar) sinSenal.value = true;
     const guardado = await recordado('catalogo');
     if (guardado) catalogo.value = guardado;
     await cargarVentas();
@@ -262,6 +296,7 @@ export const useCajaSinConexionStore = defineStore('cajaSinConexion', () => {
     recordado,
     cargarVentas,
     guardarVenta,
+    comprobanteDe,
     enviarPendientes,
     reintentar,
     registrarConElTotalDeHoy,

@@ -3,11 +3,11 @@
 // ganancia sobre el costo, por agotarse y cómo se describe lo que cambia una importación.
 import { describe, expect, it } from 'vitest';
 import { nombreDelExcel } from '../../app/utils/archivos.js';
+import { digitoDeControlEan13 } from '../../app/utils/ean13.js';
 import {
   codigosDelTexto,
   datosDeUnidad,
   describirCamposImportados,
-  digitoDeControlEan13,
   ejemploDeEtiqueta,
   esCodigoValido,
   esPluValido,

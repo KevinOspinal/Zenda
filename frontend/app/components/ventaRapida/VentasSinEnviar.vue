@@ -7,6 +7,7 @@
   - Otro (la caja estaba cerrada, la sesión cambió): "Reintentar" cuando se resuelva.
   - "Descartar" (solo quienes pueden anular ventas): la venta no se registra nunca. Pide
     confirmación, porque el dinero ya está en la caja.
+  Cada una tiene "Comprobante": su comprobante provisional otra vez (sale como COPIA).
 -->
 <script setup>
 const abierto = defineModel('abierto', { type: Boolean, default: false });
@@ -15,7 +16,11 @@ const cajaSinConexion = useCajaSinConexionStore();
 const sesion = useSesionStore();
 const toast = useToast();
 
+const { imprimir } = useImpresionDeRecibo();
+
 const puedeDescartar = computed(() => puede(sesion.rol, 'anularPedidos'));
+/** Un negocio que factura no entrega recibo: tampoco comprobante provisional. */
+const conComprobante = computed(() => !facturaElectronica(sesion.negocio?.regimenImpuesto));
 const trabajando = ref('');
 const porDescartar = ref(/** @type {string | null} */ (null));
 
@@ -41,6 +46,17 @@ async function hacer(uuid, accion) {
   } finally {
     trabajando.value = '';
   }
+}
+
+/**
+ * El comprobante provisional otra vez: ya salió al cobrar, así que es una copia.
+ * @param {import('~/offline/ventas.js').VentaSinEnviar} venta
+ */
+function imprimirComprobante(venta) {
+  return hacer(venta.uuidOffline, async () => {
+    const { pedido, negocio } = await cajaSinConexion.comprobanteDe(venta);
+    await imprimir(pedido, { copia: true, negocio });
+  });
 }
 
 async function descartar() {
@@ -73,20 +89,32 @@ async function descartar() {
                 {{ articulosDeVenta(venta.lineas) }} artículos
               </p>
             </div>
-            <UBadge
-              v-if="venta.estado === 'error'"
-              color="error"
-              variant="subtle"
-              icon="i-lucide-circle-alert"
-              label="No entró"
-            />
-            <UBadge
-              v-else
-              color="neutral"
-              variant="subtle"
-              icon="i-lucide-clock"
-              label="Por enviar"
-            />
+            <div class="flex items-center gap-2">
+              <UBadge
+                v-if="venta.estado === 'error'"
+                color="error"
+                variant="subtle"
+                icon="i-lucide-circle-alert"
+                label="No entró"
+              />
+              <UBadge
+                v-else
+                color="neutral"
+                variant="subtle"
+                icon="i-lucide-clock"
+                label="Por enviar"
+              />
+              <UButton
+                v-if="conComprobante"
+                size="sm"
+                color="neutral"
+                variant="ghost"
+                icon="i-lucide-printer"
+                label="Comprobante"
+                :aria-label="`Imprimir el comprobante de la venta de las ${formatearHora(venta.cuerpo.vendidaEn)}`"
+                @click="imprimirComprobante(venta)"
+              />
+            </div>
           </div>
           <template v-if="venta.estado === 'error' && venta.error">
             <p class="text-sm text-error">{{ venta.error.mensaje }}</p>

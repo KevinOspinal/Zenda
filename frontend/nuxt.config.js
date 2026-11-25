@@ -9,7 +9,45 @@ export default defineNuxtConfig({
   // App con sesión, instalable y offline: no necesita renderizado en el servidor.
   ssr: false,
 
-  modules: ['@nuxt/ui', '@pinia/nuxt', '@vueuse/nuxt', '@nuxt/eslint'],
+  modules: ['@nuxt/ui', '@pinia/nuxt', '@vueuse/nuxt', '@nuxt/eslint', '@vite-pwa/nuxt'],
+
+  // La app instalable y que abre sin internet (SuperZenda, S7): el service worker guarda en el
+  // equipo los archivos de la app (no las respuestas del API: de eso se encarga app/offline/).
+  // Una versión nueva se descarga sola y se aplica en un momento seguro, sin preguntar (ver
+  // plugins/03.actualizacion.client.js). En desarrollo no hay service worker.
+  pwa: {
+    registerType: 'prompt',
+    manifest: {
+      name: 'Zenda',
+      short_name: 'Zenda',
+      description: 'Administración para restaurantes, cafeterías y supermercados',
+      lang: 'es-CO',
+      theme_color: '#432dd7',
+      background_color: '#ffffff',
+      display: 'standalone',
+      start_url: '/',
+      icons: [
+        { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    workbox: {
+      // Cualquier ruta abre la app (es una SPA): sin internet, la que quedó guardada.
+      navigateFallback: '/',
+      globPatterns: ['**/*.{js,css,html,svg,png,ico,woff,woff2,webmanifest}'],
+      // Los paquetes de íconos pesan más que el límite por defecto (2 MB).
+      maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+      cleanupOutdatedCaches: true,
+    },
+    client: {
+      // "Instalar en este dispositivo" en el perfil.
+      installPrompt: true,
+      // La app de una caja pasa el día abierta: cada hora revisa si hay versión nueva.
+      periodicSyncForUpdates: 3600,
+    },
+    devOptions: { enabled: false },
+  },
 
   // Tailwind, Nuxt UI y los ajustes propios del tema (ver app/assets/css/main.css).
   css: ['~/assets/css/main.css'],

@@ -263,6 +263,102 @@ describe('recuperar la sesión al abrir la app', () => {
   });
 });
 
+describe('abrir la app sin internet (S7)', () => {
+  const CAJERO = { ...USUARIO, rol: 'cajero' };
+  const SUPERMERCADO = { ...NEGOCIO, tipoNegocio: 'supermercado' };
+
+  /** El equipo donde la persona ya había entrado: su refresh token y su perfil. */
+  function equipoConPerfil(negocio = SUPERMERCADO) {
+    localStorage.setItem('zenda:refresh-token', 'n1.refresh-1');
+    localStorage.setItem('zenda:perfil', JSON.stringify({ usuario: CAJERO, negocio }));
+  }
+
+  it('al ingresar, el perfil queda guardado en el equipo', async () => {
+    simularBackend({
+      'POST /auth/login': () => sesionDelApi('1', CAJERO),
+      'GET /auth/yo': () => ({ usuario: CAJERO, negocio: SUPERMERCADO }),
+    });
+
+    await useSesionStore().ingresar({ nit: '900111222', email: CAJERO.email, password: 'x' });
+
+    expect(JSON.parse(localStorage.getItem('zenda:perfil') ?? 'null')).toEqual({
+      usuario: CAJERO,
+      negocio: SUPERMERCADO,
+    });
+  });
+
+  it('en un supermercado entra con el perfil guardado y lo confirma al volver la señal', async () => {
+    equipoConPerfil();
+    simularBackend({
+      'POST /auth/refresh': () => {
+        throw errorDeRed();
+      },
+    });
+    const sesion = useSesionStore();
+
+    expect(await sesion.restaurar()).toBe(true);
+    expect(sesion.activa).toBe(true);
+    expect(sesion.sinConfirmar).toBe(true);
+    expect(sesion.tokenAcceso).toBeNull();
+    expect(sesion.rol).toBe('cajero');
+    expect(sesion.tipoNegocio).toBe('supermercado');
+
+    // Volvió la señal: la primera petición confirma la sesión y va con el token nuevo.
+    const fetchFalso = simularBackend({
+      'POST /auth/refresh': () => sesionDelApi('2', CAJERO),
+      'GET /auth/yo': () => ({ usuario: CAJERO, negocio: SUPERMERCADO }),
+      'GET /productos': (opciones) => {
+        expect(opciones.headers.Authorization).toBe('Bearer acceso-2');
+        return [];
+      },
+    });
+    await useApi().get('/productos');
+
+    // Dos renovaciones: la que falló al abrir sin señal y la que la confirmó.
+    expect(llamadasA(fetchFalso, '/auth/refresh')).toHaveLength(2);
+    expect(sesion.sinConfirmar).toBe(false);
+    expect(sesion.activa).toBe(true);
+  });
+
+  it('si al volver la señal la sesión ya no sirve, la cierra y borra el perfil', async () => {
+    equipoConPerfil();
+    simularBackend({
+      'POST /auth/refresh': () => {
+        throw errorDeRed();
+      },
+    });
+    const sesion = useSesionStore();
+    await sesion.restaurar();
+    simularBackend({
+      'POST /auth/refresh': () => {
+        throw errorDelApi(401, 'REFRESH_INVALIDO');
+      },
+    });
+
+    await expect(useApi().get('/productos')).rejects.toMatchObject({
+      codigo: 'REFRESH_INVALIDO',
+    });
+
+    expect(sesion.activa).toBe(false);
+    expect(sesion.sinConfirmar).toBe(false);
+    expect(localStorage.getItem('zenda:perfil')).toBeNull();
+  });
+
+  it('en un restaurante no entra sin internet: espera a que vuelva la conexión', async () => {
+    equipoConPerfil({ ...NEGOCIO, tipoNegocio: 'restaurante' });
+    simularBackend({
+      'POST /auth/refresh': () => {
+        throw errorDeRed();
+      },
+    });
+    const sesion = useSesionStore();
+
+    expect(await sesion.restaurar()).toBe(false);
+    expect(sesion.activa).toBe(false);
+    expect(localStorage.getItem('zenda:refresh-token')).toBe('n1.refresh-1');
+  });
+});
+
 describe('mantener y cerrar la sesión', () => {
   it('renueva el token sola un minuto antes de que venza', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });

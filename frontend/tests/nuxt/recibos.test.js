@@ -11,6 +11,7 @@ import ModalCobro from '~/components/caja/ModalCobro.vue';
 import UltimosRecibos from '~/components/caja/UltimosRecibos.vue';
 import ReciboDeVenta from '~/components/recibos/ReciboDeVenta.vue';
 import { useSesionStore } from '~/stores/sesion.js';
+import { encabezadoDelRecibo, pedidoDeLaVentaGuardada } from '~/utils/ventasSinConexion.js';
 import { simularBackend } from './ayudantes.js';
 
 const { fetchFalso } = vi.hoisted(() => ({ fetchFalso: vi.fn() }));
@@ -211,6 +212,62 @@ describe('recibo de venta', () => {
 
     expect(original.text()).not.toContain('COPIA');
     expect(copia.text()).toContain('*** COPIA ***');
+  });
+});
+
+describe('comprobante de una venta hecha sin internet (S7)', () => {
+  it('sale como provisional, con el código de la venta y sin número de recibo', async () => {
+    const pedido = pedidoDeLaVentaGuardada(
+      {
+        uuidOffline: '3f9ac21b-0000-4000-8000-000000000001',
+        tenantId: 'n1',
+        cuerpo: {
+          vendidaEn: '2026-11-24T19:05:00.000Z',
+          pagos: [{ metodo: 'efectivo', monto: '12500', recibido: '20000' }],
+        },
+        lineas: [
+          {
+            id: 'l1',
+            productoId: 'p1',
+            nombre: 'Arroz Diana 500 g',
+            marca: null,
+            precio: '3500',
+            unidad: 'unidad',
+            cantidad: '2',
+            pesado: false,
+          },
+          {
+            id: 'l2',
+            productoId: 'p2',
+            nombre: 'Aceite 1 L',
+            marca: null,
+            precio: '6000',
+            unidad: 'unidad',
+            cantidad: '1',
+            pesado: false,
+          },
+        ],
+        descuentos: { l2: { descuento: '500', promocion: 'Aceite en oferta' } },
+        total: '12500',
+        creadaEn: 0,
+        estado: 'pendiente',
+        error: null,
+      },
+      { encabezado: encabezadoDelRecibo(ENCABEZADO), atendio: 'Camilo Torres' },
+    );
+
+    const recibo = await mountSuspended(ReciboDeVenta, { props: { pedido } });
+
+    const texto = recibo.text();
+    expect(texto).toContain('La Esquina');
+    expect(texto).toContain('COMPROBANTE PROVISIONAL');
+    expect(texto).toContain('Venta sin internet · 3F9A-C21B');
+    expect(texto).not.toContain('RECIBO DE VENTA No.');
+    expect(texto).toContain('Atendió: Camilo Torres');
+    expect(texto).toContain('Aceite en oferta');
+    expect(texto).toContain(pesos('12.500'));
+    expect(texto).toContain(pesos('7.500'));
+    expect(texto).toContain('queda registrada con su número de recibo');
   });
 });
 

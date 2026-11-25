@@ -116,6 +116,8 @@ export function useApiConsola() {
  * @property {string | null} tokenAcceso
  * @property {() => Promise<void>} renovar Renueva el token; varias llamadas a la vez comparten
  *   una sola renovación.
+ * @property {boolean} [sinConfirmar] La sesión se abrió sin internet y todavía no tiene token
+ *   (ver stores/sesion.js): la primera petición la confirma.
  */
 
 /**
@@ -132,6 +134,9 @@ function crearCliente(sesion) {
    * @returns {Promise<any>}
    */
   async function pedirConSesion(ruta, opciones) {
+    // Abierta sin internet: primero se confirma la sesión (si sigue sin señal, falla igual que
+    // la petición).
+    if (!sesion.tokenAcceso && sesion.sinConfirmar) await sesion.renovar();
     const tokenUsado = sesion.tokenAcceso;
     try {
       return await peticionAlApi(ruta, { ...opciones, token: tokenUsado });

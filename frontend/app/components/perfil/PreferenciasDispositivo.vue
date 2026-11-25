@@ -3,6 +3,8 @@
   sonidos al tocar, vibración y, si el negocio entrega recibo de venta, el ancho del papel de
   su impresora y, en la caja de un supermercado, si el recibo se imprime solo al cobrar.
   Se guardan en el dispositivo, no en la cuenta: cada equipo del negocio tiene las suyas.
+  Si el navegador lo permite, también "Instalar en este equipo": la app queda como un programa,
+  con su ícono, y abre aunque no haya internet (en un supermercado, para seguir vendiendo).
 -->
 <script setup>
 const modoDeColor = useColorMode();
@@ -20,6 +22,9 @@ const cajaRapida = computed(
   () =>
     imprimeRecibos.value && sesion.tipoNegocio === 'supermercado' && puede(sesion.rol, 'cobrar'),
 );
+
+/** Instalar la app (el plugin de la PWA no existe en desarrollo). */
+const pwa = useNuxtApp().$pwa;
 
 const TEMAS = Object.freeze([
   { valor: 'light', etiqueta: 'Claro', icono: 'i-lucide-sun' },
@@ -100,5 +105,18 @@ const TEMAS = Object.freeze([
       label="Imprimir el recibo al cobrar"
       description="En la caja, el recibo sale apenas se cobra. Para que salga sin el diálogo de impresión, mira la guía en Configuración."
     />
+
+    <div
+      v-if="pwa?.showInstallPrompt && !pwa.isPWAInstalled"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-elevated/60 p-4"
+    >
+      <div>
+        <p class="text-sm font-medium text-default">Instalar en este equipo</p>
+        <p class="text-sm text-muted">
+          Queda como un programa, con su ícono, y abre aunque se vaya el internet.
+        </p>
+      </div>
+      <UButton icon="i-lucide-download" label="Instalar" @click="pwa.install()" />
+    </div>
   </section>
 </template>
