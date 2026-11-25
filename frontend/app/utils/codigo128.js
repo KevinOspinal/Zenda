@@ -3,6 +3,7 @@
 // caja, sirve para cualquier código (EAN de 13 dígitos, PLU de la balanza o letras) y se dibuja
 // con barras en SVG, sin librerías.
 // - Solo dígitos y en cantidad par: juego C (dos dígitos por símbolo, el más corto).
+// - Solo dígitos, 5 o más y en cantidad impar: juego C y el último dígito en juego B.
 // - Lo demás: juego B (un carácter por símbolo).
 // Cada símbolo son 3 barras y 3 espacios con anchos de 1 a 4 módulos (11 módulos en total); la
 // parada tiene una barra más (13 módulos). Antes de la parada va el símbolo de control: la suma
@@ -123,6 +124,8 @@ export const PATRONES_CODE128 = Object.freeze(PATRONES);
 const INICIO_B = 104;
 const INICIO_C = 105;
 const PARADA = 106;
+/** En el juego C, el símbolo 100 cambia al juego B. */
+const CAMBIO_A_B = 100;
 
 /**
  * Los valores de Code 128 de un texto, con el inicio, el control y la parada.
@@ -133,11 +136,25 @@ export function valoresCode128(texto) {
   if (!texto || !/^[\x20-\x7e]+$/.test(texto)) {
     throw new RangeError('El código solo puede tener letras, números y signos comunes');
   }
-  const juegoC = /^\d+$/.test(texto) && texto.length % 2 === 0;
-  const datos = juegoC
-    ? (texto.match(/\d\d/g) ?? []).map(Number)
-    : [...texto].map((caracter) => caracter.charCodeAt(0) - 32);
-  const inicio = juegoC ? INICIO_C : INICIO_B;
+  const valorEnB = (/** @type {string} */ caracter) => caracter.charCodeAt(0) - 32;
+  const pares = (/** @type {string} */ digitos) => (digitos.match(/\d\d/g) ?? []).map(Number);
+  const soloDigitos = /^\d+$/.test(texto);
+  /** @type {number[]} */
+  let datos;
+  let inicio = INICIO_C;
+  if (soloDigitos && texto.length % 2 === 0) {
+    datos = pares(texto);
+  } else if (soloDigitos && texto.length >= 5) {
+    // Un EAN de 13 dígitos sin control válido: 6 pares, el cambio a B y el último dígito.
+    datos = [
+      ...pares(texto.slice(0, -1)),
+      CAMBIO_A_B,
+      valorEnB(/** @type {string} */ (texto.at(-1))),
+    ];
+  } else {
+    datos = [...texto].map(valorEnB);
+    inicio = INICIO_B;
+  }
   const suma = datos.reduce((total, valor, indice) => total + valor * (indice + 1), inicio);
   return [inicio, ...datos, suma % 103, PARADA];
 }

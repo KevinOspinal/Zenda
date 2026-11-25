@@ -46,9 +46,11 @@ export function useImpresion() {
       regla.id = ID_DEL_TAMANO_DE_HOJA;
       document.head.append(regla);
     }
-    // Las etiquetas van en hojas carta con margen; lo demás, en el rollo a su medida.
+    // Las etiquetas van en hojas carta; lo demás, en el rollo a su medida. Sin márgenes: cada
+    // hoja de etiquetas ya mide como el papel y trae los suyos (con márgenes, el navegador pone
+    // la fecha y la dirección de la página arriba y abajo).
     if (documento.value?.tipo === 'etiquetas') {
-      regla.textContent = '@media print { @page { size: letter; margin: 10mm 12mm; } }';
+      regla.textContent = '@media print { @page { size: letter; margin: 0; } }';
       return;
     }
     const alto = zona.getBoundingClientRect().height;

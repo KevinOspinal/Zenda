@@ -1,6 +1,7 @@
 <!--
   Un producto en la lista de Etiquetas: su nombre, el precio que dirá la etiqueta (con la
-  promoción de hoy, si tiene), cuántas copias y el botón para quitarlo.
+  promoción de hoy, si tiene), cuántas copias y el botón para quitarlo. Al tocar el nombre, la
+  vista previa muestra su etiqueta en grande.
 -->
 <script setup>
 defineProps({
@@ -10,10 +11,12 @@ defineProps({
     ),
     required: true,
   },
+  /** Si es la que se ve en grande en la vista previa. */
+  activa: { type: Boolean, default: false },
 });
 
 const copias = defineModel('copias', { type: Number, required: true });
-const emit = defineEmits({ quitar: () => true });
+const emit = defineEmits({ quitar: () => true, ver: () => true });
 
 /** @param {number} paso */
 function cambiar(paso) {
@@ -22,8 +25,17 @@ function cambiar(paso) {
 </script>
 
 <template>
-  <div class="flex items-center gap-3 px-4 py-3">
-    <div class="min-w-0 flex-1">
+  <div
+    class="flex items-center gap-3 border-l-4 px-4 py-3 transition-colors"
+    :class="activa ? 'border-primary bg-elevated/60' : 'border-transparent'"
+  >
+    <button
+      type="button"
+      class="min-w-0 flex-1 cursor-pointer text-left"
+      :aria-label="`Ver la etiqueta de ${datos.nombre}`"
+      :aria-current="activa"
+      @click="emit('ver')"
+    >
       <p class="truncate font-semibold text-highlighted">{{ datos.nombre }}</p>
       <p class="cifra flex flex-wrap items-center gap-x-2 text-sm text-muted">
         <span> {{ datos.precio }}{{ datos.porUnidad ? ` ${datos.porUnidad}` : '' }} </span>
@@ -36,7 +48,7 @@ function cambiar(paso) {
           :label="datos.promocion.texto"
         />
       </p>
-    </div>
+    </button>
     <div
       class="flex shrink-0 items-center gap-1"
       role="group"

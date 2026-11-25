@@ -24,10 +24,12 @@ describe('código de barras Code 128', () => {
     expect(valoresCode128('123')[0]).toBe(104);
   });
 
-  it('un EAN-13 mide 7 símbolos de 11 módulos y la parada', () => {
+  it('dígitos impares (5 o más): juego C y el último en B, más corto', () => {
+    // 105 + 77·1 + 1·2 + 23·3 + 45·4 + 67·5 + 89·6 + 100·7 + 16·8 = 2130; 2130 mod 103 = 70.
+    expect(valoresCode128('7701234567890')).toEqual([105, 77, 1, 23, 45, 67, 89, 100, 16, 70, 106]);
     const { barras, ancho } = barrasCode128('7701234567890');
-    // Juego B (13 dígitos, impar): inicio + 13 + control = 15 símbolos de 11 + parada de 13.
-    expect(ancho).toBe(15 * 11 + 13);
+    // Inicio + 6 pares + cambio + 1 dígito + control = 10 símbolos de 11, y la parada de 13.
+    expect(ancho).toBe(10 * 11 + 13);
     expect(barras[0]).toEqual({ x: 0, ancho: 2 });
   });
 

@@ -7,6 +7,7 @@ import {
   contenidoDelNombre,
   datosDeLaEtiqueta,
   etiquetasParaImprimir,
+  fechaDeLaEtiqueta,
   precioPorMedida,
 } from '../../app/utils/etiquetas.js';
 
@@ -63,6 +64,7 @@ describe('datos de la etiqueta', () => {
     expect(datos.antes).toBeNull();
     expect(datos.promocion).toBeNull();
     expect(datos.codigo).toBe('7701234567890');
+    expect(datos.esPlu).toBe(false);
   });
 
   it('con descuento: el precio rebajado a pesos y el de antes', () => {
@@ -70,6 +72,7 @@ describe('datos de la etiqueta', () => {
     const datos = datosDeLaEtiqueta(arroz, promocion({ tipo: 'descuento', porcentaje: '15' }));
     expect(datos.precio).toBe(formatearPesos('4760'));
     expect(datos.antes).toBe(formatearPesos('5600'));
+    expect(datos.ahorro).toBe(formatearPesos('840'));
     expect(datos.promocion?.texto).toBe('15 % menos');
     expect(datos.precioPorMedida).toBe('$\u00a04,76 el gramo');
   });
@@ -92,6 +95,7 @@ describe('datos de la etiqueta', () => {
     });
     expect(datos.porUnidad).toBe('/ kg');
     expect(datos.codigo).toBe('4011');
+    expect(datos.esPlu).toBe(true);
     expect(datos.precioPorMedida).toBeNull();
   });
 });
@@ -102,5 +106,11 @@ describe('etiquetas para imprimir', () => {
     expect(etiquetasParaImprimir([{ datos, copias: 3 }])).toHaveLength(3);
     expect(etiquetasParaImprimir([{ datos, copias: 500 }])).toHaveLength(MAXIMO_COPIAS);
     expect(etiquetasParaImprimir([{ datos, copias: -1 }])).toHaveLength(0);
+  });
+});
+
+describe('fecha de la etiqueta', () => {
+  it('día, mes y año', () => {
+    expect(fechaDeLaEtiqueta(new Date(2026, 10, 24))).toBe('24/11/2026');
   });
 });

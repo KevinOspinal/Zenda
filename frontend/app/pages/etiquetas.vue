@@ -58,6 +58,12 @@ const conDatos = computed(() =>
   })),
 );
 const etiquetas = computed(() => etiquetasParaImprimir(conDatos.value));
+// La etiqueta que se ve en grande: la que se tocó en la lista o, si no, la primera.
+const elegida = ref(/** @type {string | null} */ (null));
+const enGrande = computed(
+  () => conDatos.value.find((fila) => fila.producto.id === elegida.value) ?? conDatos.value[0],
+);
+const hoy = fechaDeLaEtiqueta();
 const hojas = computed(() => Math.ceil(etiquetas.value.length / ETIQUETAS_POR_HOJA));
 
 // ── Armar la lista ──
@@ -215,6 +221,8 @@ function imprimirEtiquetas() {
             <FilaEtiqueta
               v-model:copias="lista[indice].copias"
               :datos="fila.datos"
+              :activa="fila.producto.id === enGrande?.producto.id"
+              @ver="elegida = fila.producto.id"
               @quitar="lista.splice(indice, 1)"
             />
           </li>
@@ -242,14 +250,27 @@ function imprimirEtiquetas() {
         </div>
       </section>
 
-      <section v-if="pantallaGrande" aria-label="Vista previa" class="space-y-2">
-        <p class="text-sm font-medium text-muted">Vista previa de la primera hoja</p>
-        <div class="overflow-hidden rounded-lg bg-white p-[4mm] shadow-sm ring-1 ring-default">
-          <div :style="{ zoom: 0.62 }">
-            <HojaDeEtiquetas
-              :etiquetas="etiquetas.slice(0, ETIQUETAS_POR_HOJA)"
-              :con-codigo="conCodigo"
-            />
+      <section v-if="pantallaGrande && enGrande" aria-label="Vista previa" class="w-88 space-y-4">
+        <div class="space-y-2">
+          <p class="text-sm font-medium text-muted">Así queda la etiqueta</p>
+          <div class="flex justify-center rounded-xl bg-elevated p-4 ring-1 ring-default">
+            <!-- Al 125 % para leerla bien; en el papel mide 66 × 38 mm. -->
+            <div class="h-[38mm] w-[66mm] shadow-md" :style="{ zoom: 1.25 }">
+              <EtiquetaDeGondola :datos="enGrande.datos" :con-codigo="conCodigo" :fecha="hoy" />
+            </div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <p class="text-sm font-medium text-muted">
+            Hoja 1 de {{ hojas }} <span class="text-dimmed">· carta</span>
+          </p>
+          <div class="flex justify-center rounded-xl bg-elevated p-4 ring-1 ring-default">
+            <div class="shadow-md" :style="{ zoom: 0.36 }">
+              <HojaDeEtiquetas
+                :etiquetas="etiquetas.slice(0, ETIQUETAS_POR_HOJA)"
+                :con-codigo="conCodigo"
+              />
+            </div>
           </div>
         </div>
       </section>

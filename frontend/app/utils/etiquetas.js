@@ -10,7 +10,7 @@ import { Decimal, aDecimal, formatearPesos } from './dinero.js';
 import { datosDeUnidad } from './productos.js';
 import { describirPromocion } from './promociones.js';
 
-/** Etiquetas por hoja carta: 3 columnas × 7 filas de 64 × 36 mm. */
+/** Etiquetas por hoja carta: 3 columnas × 7 filas de 66 × 38 mm. */
 export const ETIQUETAS_POR_HOJA = 21;
 /** Copias de una misma etiqueta como máximo. */
 export const MAXIMO_COPIAS = 50;
@@ -83,9 +83,11 @@ export function precioPorMedida(producto, precio = producto.precio) {
  * @property {string} precio El precio que se cobra, ya en pesos ("$ 9.800").
  * @property {string} porUnidad "/ kg" en lo que se pesa; vacío en lo demás.
  * @property {string | null} antes El precio sin la promoción, si la promoción lo baja.
+ * @property {string | null} ahorro Lo que se ahorra con ese descuento ("$ 1.785").
  * @property {{ nombre: string, texto: string } | null} promocion
  * @property {string | null} precioPorMedida
  * @property {string | null} codigo Para escanear: el código de barras o el PLU.
+ * @property {boolean} esPlu Si el código es el PLU de la balanza (no tiene código de barras).
  */
 
 /**
@@ -103,6 +105,8 @@ export function datosDeLaEtiqueta(producto, promocion = null) {
   let cobrado = aDecimal(producto.precio);
   /** @type {string | null} */
   let antes = null;
+  /** @type {string | null} */
+  let ahorro = null;
   if (promocion?.tipo === 'descuento' && promocion.porcentaje) {
     const descuento = cobrado
       .times(promocion.porcentaje)
@@ -110,6 +114,7 @@ export function datosDeLaEtiqueta(producto, promocion = null) {
       .toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
     if (descuento.greaterThan(0)) {
       antes = formatearPesos(cobrado);
+      ahorro = formatearPesos(descuento);
       cobrado = cobrado.minus(descuento);
     }
   }
@@ -120,11 +125,13 @@ export function datosDeLaEtiqueta(producto, promocion = null) {
     precio: formatearPesos(cobrado),
     porUnidad: datosUnidad.aGranel ? `/ ${datosUnidad.corta}` : '',
     antes,
+    ahorro,
     promocion: promocion
       ? { nombre: promocion.nombre, texto: describirPromocion(promocion, unidad) }
       : null,
     precioPorMedida: precioPorMedida({ ...producto, unidad }, cobrado),
     codigo: producto.codigos?.[0] ?? producto.plu ?? null,
+    esPlu: !producto.codigos?.length && Boolean(producto.plu),
   };
 }
 
@@ -137,4 +144,12 @@ export function etiquetasParaImprimir(lista) {
   return lista.flatMap(({ datos, copias }) =>
     Array.from({ length: Math.min(Math.max(copias, 0), MAXIMO_COPIAS) }, () => datos),
   );
+}
+
+/**
+ * La fecha que va en la etiqueta ("24/11/2026"): la de impresión, para saber si está vieja.
+ * @param {Date} [fecha]
+ */
+export function fechaDeLaEtiqueta(fecha = new Date()) {
+  return fecha.toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
