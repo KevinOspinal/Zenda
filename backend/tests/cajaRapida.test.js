@@ -422,6 +422,37 @@ describe('venta en un paso', () => {
     expect(cuantas).toBe(1);
   });
 
+  it('una venta hecha sin internet llega después con su hora real y queda marcada', async () => {
+    const vendidaEn = new Date(Date.now() - 2 * 3_600_000);
+    const datos = venta({ vendidaEn: vendidaEn.toISOString() });
+    const primera = await llamar('post', '/ventas', superAhorro.encabezados.cajero, datos);
+    const segunda = await llamar('post', '/ventas', superAhorro.encabezados.cajero, datos);
+    const guardada = await conNegocio(superAhorro.tenantId, (tx) =>
+      tx.pedido.findFirstOrThrow({ where: { uuidOffline: datos.uuidOffline } }),
+    );
+
+    expect(primera.status).toBe(201);
+    expect(segunda.status).toBe(200);
+    expect(guardada.sinConexion).toBe(true);
+    // Cuenta en la hora en que se vendió, no en la que llegó.
+    expect(guardada.cerradoEn?.toISOString()).toBe(vendidaEn.toISOString());
+    expect(guardada.abiertoEn.toISOString()).toBe(vendidaEn.toISOString());
+  });
+
+  it('una venta sin conexión no puede venir del futuro ni de hace más de 72 horas', async () => {
+    const futura = venta({ vendidaEn: new Date(Date.now() + 3_600_000).toISOString() });
+    const vieja = venta({ vendidaEn: new Date(Date.now() - 73 * 3_600_000).toISOString() });
+    const [conFutura, conVieja] = await Promise.all([
+      llamar('post', '/ventas', superAhorro.encabezados.cajero, futura),
+      llamar('post', '/ventas', superAhorro.encabezados.cajero, vieja),
+    ]);
+
+    expect(conFutura.status).toBe(400);
+    expect(conFutura.body.error.message).toContain('futuro');
+    expect(conVieja.status).toBe(400);
+    expect(conVieja.body.error.message).toContain('72 horas');
+  });
+
   it('no cobra un total distinto al que vio el cliente, y no deja la venta a medias', async () => {
     const datos = venta({
       totalEsperado: '16000',

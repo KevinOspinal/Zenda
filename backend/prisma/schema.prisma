@@ -907,6 +907,8 @@ model Pedido {
   propina          Decimal      @default(0) @db.Decimal(14, 2)
   // Lo genera la app al vender sin internet; evita duplicar el pedido al sincronizar.
   uuidOffline      String       @default(dbgenerated("gen_random_uuid()")) @map("uuid_offline") @db.Uuid
+  // La venta se hizo sin internet y llegó después (caja rápida de SuperZenda, fase S7).
+  sinConexion      Boolean      @default(false) @map("sin_conexion")
   abiertoEn        DateTime     @default(now()) @map("abierto_en") @db.Timestamptz(6)
   // Primera vez que se envió a cocina. Así la cocina sigue viendo un pedido que se cobró
   // antes de terminar sus platos, y no ve las ventas rápidas que nunca pasaron por ella.

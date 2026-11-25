@@ -637,7 +637,12 @@ export function cobrarPedido(sesion, pedidoId, datos) {
  * @param {string} pedidoId
  * @param {{ pagos: DatosPago[], propina?: string, clienteId?: string }} datos
  */
-async function cobrarEnTransaccion(tx, sesion, pedidoId, { pagos, propina = '0', clienteId }) {
+async function cobrarEnTransaccion(
+  tx,
+  sesion,
+  pedidoId,
+  { pagos, propina = '0', clienteId, cerradoEn = new Date() },
+) {
   // 1. El pedido debe estar abierto y tener ítems.
   const pedido = await buscarPedidoAbierto(tx, pedidoId);
   if (pedido.total.isZero()) {
@@ -689,7 +694,7 @@ async function cobrarEnTransaccion(tx, sesion, pedidoId, { pagos, propina = '0',
   //    dos peticiones juntas.
   const actualizados = await tx.pedido.updateMany({
     where: { id: pedidoId, estado: { in: [...ESTADOS_ABIERTOS] } },
-    data: { estado: 'pagado', cerradoEn: new Date(), clienteId, propina },
+    data: { estado: 'pagado', cerradoEn, clienteId, propina },
   });
   if (actualizados.count !== 1) throw errorPedidoCerrado();
   // En un supermercado lo vendido sale con el cliente al pagar: no hay cocina que lo prepare.
@@ -760,17 +765,21 @@ async function cobrarEnTransaccion(tx, sesion, pedidoId, { pagos, propina = '0',
  * Si la venta ya había llegado (mismo `uuidOffline`: la caja reintentó porque se cayó la
  * señal), se devuelve la misma sin cobrar otra vez.
  *
+ * Una venta hecha sin internet llega después con `vendidaEn`: cuenta en esa hora y queda
+ * marcada como sin conexión. Va al turno abierto de la caja, como cualquier otra.
+ *
  * @param {DatosSesion} sesion
  * @param {{ uuidOffline: string, cajaId: string,
  *   items: { productoId: string, cantidad: string }[], totalEsperado: string,
- *   pagos: DatosPago[], clienteId?: string }} datos
+ *   pagos: DatosPago[], clienteId?: string, vendidaEn?: string }} datos
  * @returns {Promise<{ pedido: object, cambio: string, repetida: boolean,
  *   advertencias: import('../inventario/movimientos.js').AdvertenciaStock[] }>}
  * @throws {AppError} 409 CAJA_CERRADA o TOTAL_CAMBIO; 403 CAJA_DE_OTRA_PERSONA; 422 si un
  *   producto no se puede vender o los pagos no cuadran (ver cobrarEnTransaccion).
  */
 export async function venderEnUnPaso(sesion, datos) {
-  const { uuidOffline, cajaId, items, totalEsperado, pagos, clienteId } = datos;
+  const { uuidOffline, cajaId, items, totalEsperado, pagos, clienteId, vendidaEn } = datos;
+  const horaDeLaVenta = vendidaEn ? new Date(vendidaEn) : new Date();
   try {
     return await conNegocio(
       sesion.tenantId,
@@ -794,6 +803,8 @@ export async function venderEnUnPaso(sesion, datos) {
             uuidOffline,
             tipo: 'mostrador',
             numero: await siguienteNumeroDelDia(tx, sesion.tenantId),
+            abiertoEn: horaDeLaVenta,
+            sinConexion: Boolean(vendidaEn),
           },
         });
         await agregarItemsDeLaVenta(tx, sesion.tenantId, pedido.id, items);
@@ -814,7 +825,11 @@ export async function venderEnUnPaso(sesion, datos) {
         }
 
         // 5. Cobrar.
-        const cobro = await cobrarEnTransaccion(tx, sesion, pedido.id, { pagos, clienteId });
+        const cobro = await cobrarEnTransaccion(tx, sesion, pedido.id, {
+          pagos,
+          clienteId,
+          cerradoEn: horaDeLaVenta,
+        });
         return { ...cobro, repetida: false };
       },
       // Una compra grande trae cientos de productos.

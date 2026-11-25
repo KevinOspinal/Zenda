@@ -110,7 +110,11 @@ cobrar llega **completa** con sus pagos. Se guarda como un pedido de mostrador y
 
 **Sin duplicados:** \`uuidOffline\` lo genera la caja al empezar la venta. Si la misma venta
 llega dos veces (la señal se cayó y la caja reintentó), responde **200** con la venta que ya
-estaba y \`repetida: true\`, sin cobrar otra vez.`,
+estaba y \`repetida: true\`, sin cobrar otra vez.
+
+**Sin internet:** la caja guarda la venta en el equipo y la envía al volver la conexión, con
+\`vendidaEn\` (la hora real de la venta, hasta 72 horas antes). Cuenta en esa hora en los
+reportes y queda con \`sinConexion: true\`.`,
       cuerpo: cuerpo(esquemaVenta, {
         ejemplo: {
           uuidOffline: ID.uuidOffline,
@@ -130,6 +134,7 @@ estaba y \`repetida: true\`, sin cobrar otra vez.`,
           totalEsperado: 'El total que vio el cliente en la caja.',
           pagos: 'Uno o varios pagos que suman exactamente el total.',
           clienteId: 'Cliente a cuyo nombre se factura. Sin cliente, consumidor final.',
+          vendidaEn: 'Solo si se vendió sin internet: cuándo se vendió (ISO 8601).',
         },
       }),
       respuestas: {
