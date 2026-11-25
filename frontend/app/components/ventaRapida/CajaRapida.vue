@@ -8,11 +8,13 @@
   vende es un cajero (AutorizarEnCaja). Sin caja abierta no se vende: se abre aquí mismo.
   Todo es de la caja de este equipo (CajaDelEquipo): su nombre se ve arriba del total, con el
   menú de efectivo (retiro, egreso y abrir el cajón).
+  Sin internet se sigue vendiendo (S7): AvisoSinConexion lo dice y VentasSinEnviar muestra las
+  ventas guardadas en el equipo. El efectivo (retiros, egresos) necesita conexión.
 -->
 <script setup>
 const ventaRapida = useVentaRapidaStore();
+const cajaSinConexion = useCajaSinConexionStore();
 const caja = useCajaStore();
-const toast = useToast();
 
 const campo = useTemplateRef('campo');
 const aviso = ref(/** @type {{ tipo: 'exito' | 'error', texto: string } | null} */ (null));
@@ -21,6 +23,7 @@ const buscando = ref(false);
 const pesando = ref(false);
 const productoAPesar = ref(/** @type {any} */ (null));
 const viendoEnEspera = ref(false);
+const viendoSinEnviar = ref(false);
 const cobrando = ref(false);
 const autorizando = ref(false);
 const moviendo = ref(false);
@@ -54,6 +57,7 @@ const algunaVentanaAbierta = computed(
     buscando.value ||
     pesando.value ||
     viendoEnEspera.value ||
+    viendoSinEnviar.value ||
     cobrando.value ||
     autorizando.value ||
     moviendo.value,
@@ -66,6 +70,7 @@ watch(algunaVentanaAbierta, (abierta) => {
 // El turno de la caja lo carga CajaDelEquipo.
 onMounted(() => {
   ventaRapida.prepararParaElNegocio();
+  cajaSinConexion.iniciar();
   ventaRapida.cargarTeclasRapidas();
   ventaRapida.cargarPromociones();
 });
@@ -112,7 +117,6 @@ function mostrarResultado(resultado) {
  * @param {typeof pendiente.value} accion
  */
 function pedirAutorizacion(accion) {
-  if (ventaRapida.cobroEnDuda) return avisarCobroEnDuda();
   pendiente.value = accion;
   autorizando.value = true;
 }
@@ -184,15 +188,6 @@ function alAutorizar(autorizadoPor) {
   aviso.value = { tipo: 'exito', texto: `Autorizó ${autorizadoPor.nombre}` };
 }
 
-function avisarCobroEnDuda() {
-  toast.add({
-    title: 'No sabemos si el último cobro llegó',
-    description: 'Abre Cobrar y confirma de nuevo: lo revisamos antes de seguir.',
-    icon: 'i-lucide-wifi-off',
-    color: 'warning',
-  });
-}
-
 // ───────────────────────────── Teclado ─────────────────────────────
 
 /** @param {() => void} accion */
@@ -200,9 +195,7 @@ function siNoHayVentana(accion) {
   return { usingInput: true, handler: () => !algunaVentanaAbierta.value && accion() };
 }
 defineShortcuts({
-  f2: siNoHayVentana(() =>
-    ventaRapida.cobroEnDuda ? avisarCobroEnDuda() : (buscando.value = true),
-  ),
+  f2: siNoHayVentana(() => (buscando.value = true)),
   f8: siNoHayVentana(() => (viendoEnEspera.value = true)),
   f9: siNoHayVentana(cancelarVenta),
   f12: siNoHayVentana(() => (cobrando.value = !ventaRapida.vacia)),
@@ -233,21 +226,11 @@ defineShortcuts({
           @restar="restar(ventaRapida.lineaElegidaId)"
           @quitar="quitar(ventaRapida.lineaElegidaId)"
         />
-        <UAlert
-          v-if="ventaRapida.cobroEnDuda"
-          color="warning"
-          variant="subtle"
-          icon="i-lucide-wifi-off"
-          title="No sabemos si el último cobro llegó"
-          description="No le cobres otra vez al cliente. Confirma el cobro de nuevo y lo revisamos primero."
-          :actions="[{ label: 'Revisar el cobro', onClick: () => (cobrando = true) }]"
-          role="alert"
-        />
+        <AvisoSinConexion @ver="viendoSinEnviar = true" />
         <LineasDeLaVenta
           :lineas="ventaRapida.lineas"
           :descuentos="ventaRapida.descuentos"
           :elegida-id="ventaRapida.lineaElegidaId"
-          :bloqueada="ventaRapida.cobroEnDuda"
           class="max-h-[60vh] flex-1 lg:max-h-none"
           @elegir="(id) => (ventaRapida.lineaElegidaId = id)"
           @sumar="sumar"
@@ -275,12 +258,11 @@ defineShortcuts({
               icon="i-lucide-banknote"
               trailing-icon="i-lucide-chevron-down"
               label="Efectivo"
-              :disabled="ventaRapida.cobroEnDuda"
+              :disabled="cajaSinConexion.sinConexion"
             />
           </UDropdownMenu>
         </div>
         <PanelDelTotal
-          :bloqueada="ventaRapida.cobroEnDuda"
           @cobrar="cobrando = true"
           @buscar="buscando = true"
           @en-espera="viendoEnEspera = true"
@@ -302,5 +284,6 @@ defineShortcuts({
     @autorizado="alAutorizar"
   />
   <CobroRapido v-model:abierto="cobrando" />
+  <VentasSinEnviar v-model:abierto="viendoSinEnviar" />
   <MovimientoDeCaja v-model:abierto="moviendo" :tipo="tipoMovimiento" />
 </template>

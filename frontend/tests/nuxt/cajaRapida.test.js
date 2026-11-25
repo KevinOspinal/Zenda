@@ -1,15 +1,19 @@
 // @ts-check
 // Pruebas de la caja rápida de SuperZenda con un backend simulado: escanear (con "3*", con la
 // etiqueta de la balanza, lo que se pesa en la caja), las ventas en espera, el cobro de una vez
-// (sin duplicar si la señal falla, con los precios al día si cambiaron) y la autorización con el
-// PIN del supervisor.
+// (sin internet se guarda en el equipo y se envía después, sin duplicar; con los precios al día
+// si cambiaron) y la autorización con el PIN del supervisor.
+import 'fake-indexeddb/auto';
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { useNuxtApp } from '#imports';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AutorizarEnCaja from '~/components/ventaRapida/AutorizarEnCaja.vue';
+import { baseLocal } from '~/offline/base.js';
+import { guardarCatalogo } from '~/offline/catalogo.js';
 import { useCajaStore } from '~/stores/caja.js';
+import { useCajaSinConexionStore } from '~/stores/cajaSinConexion.js';
 import { useSesionStore } from '~/stores/sesion.js';
 import { useVentaRapidaStore } from '~/stores/ventaRapida.js';
 import { errorDeRed, errorDelApi, simularBackend } from './ayudantes.js';
@@ -222,9 +226,10 @@ describe('ventas en espera', () => {
 });
 
 describe('cobrar de una vez', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     setActivePinia(createPinia());
     localStorage.clear();
+    await Promise.all(baseLocal().tables.map((tabla) => tabla.clear()));
     fetchFalso.mockReset();
     sesionEnElSupermercado('cajero');
   });
@@ -306,49 +311,90 @@ describe('cobrar de una vez', () => {
     expect(llamadas()).not.toContain('GET /promociones/hoy');
   });
 
-  it('si la señal falla, repite con el mismo uuid (el API no cobra dos veces)', async () => {
-    vi.useFakeTimers();
-    let intentos = 0;
+  it('sin señal, la venta se guarda en el equipo y se envía sola después, con el mismo uuid', async () => {
+    let conSenal = false;
     simularBackend(fetchFalso, {
       'POST /ventas': () => {
-        intentos += 1;
-        if (intentos === 1) throw errorDeRed();
-        return { pedido: { id: 'p1' }, cambio: '0.00', advertencias: [], repetida: true };
+        if (!conSenal) throw errorDeRed();
+        return { pedido: { id: 'p1' }, cambio: '800.00', advertencias: [], repetida: false };
       },
     });
+    useCajaStore().elegirCaja({ id: 'c2', nombre: 'Caja 2' });
     const venta = useVentaRapidaStore();
+    const cajaSinConexion = useCajaSinConexionStore();
     venta.agregarProducto(LECHE, { cantidad: '1', pesado: false });
     const uuid = venta.uuidVenta;
 
-    const cobro = venta.cobrar({ pagos: [{ metodo: 'tarjeta', monto: '4200' }] });
-    await vi.advanceTimersByTimeAsync(1500);
+    const resultado = await venta.cobrar({
+      pagos: [{ metodo: 'efectivo', monto: '4200', recibido: '5000' }],
+    });
 
-    expect((await cobro).repetida).toBe(true);
-    const usados = fetchFalso.mock.calls.map(([, opciones]) => opciones.body.uuidOffline);
-    expect(usados).toEqual([uuid, uuid]);
+    // Se le da el cambio y la caja sigue con la venta siguiente.
+    expect(resultado).toMatchObject({ sinConexion: true, cambio: '800.00', pedido: null });
+    expect(venta.vacia).toBe(true);
+    expect(cajaSinConexion.sinConexion).toBe(true);
+    expect(cajaSinConexion.ventas.map((guardada) => guardada.uuidOffline)).toEqual([uuid]);
+
+    // La siguiente, sin señal, se guarda de una vez (sin hacer esperar a quien cobra).
+    venta.agregarProducto(LECHE, { cantidad: '1', pesado: false });
+    await venta.cobrar({ pagos: [{ metodo: 'tarjeta', monto: '4200' }] });
+    expect(llamadas().filter((llamada) => llamada === 'POST /ventas')).toHaveLength(1);
+
+    // Vuelve la señal: se envían en orden, con la hora en que se vendieron.
+    conSenal = true;
+    await cajaSinConexion.enviarPendientes();
+    const enviadas = fetchFalso.mock.calls
+      .filter(([ruta, opciones]) => ruta === '/ventas' && opciones?.method === 'POST')
+      .map(([, opciones]) => opciones.body);
+    expect(enviadas.map((cuerpo) => cuerpo.uuidOffline).slice(0, 2)).toEqual([uuid, uuid]);
+    expect(enviadas[1]?.vendidaEn).toEqual(expect.any(String));
+    expect(cajaSinConexion.ventas).toEqual([]);
+    expect(cajaSinConexion.sinSenal).toBe(false);
   });
 
-  it('sin señal del todo, la venta queda en duda y no se cambia hasta revisar el cobro', async () => {
-    vi.useFakeTimers();
+  it('si el API no recibe una venta guardada, queda con el motivo y no se borra', async () => {
+    let conSenal = false;
     simularBackend(fetchFalso, {
       'POST /ventas': () => {
+        if (!conSenal) throw errorDeRed();
+        throw errorDelApi(409, 'CAJA_CERRADA');
+      },
+    });
+    const venta = useVentaRapidaStore();
+    const cajaSinConexion = useCajaSinConexionStore();
+    venta.agregarProducto(LECHE, { cantidad: '1', pesado: false });
+    await venta.cobrar({ pagos: [{ metodo: 'tarjeta', monto: '4200' }] });
+
+    conSenal = true;
+    await cajaSinConexion.enviarPendientes();
+
+    expect(cajaSinConexion.conProblema).toHaveLength(1);
+    expect(cajaSinConexion.conProblema[0]?.error?.codigo).toBe('CAJA_CERRADA');
+    // Y la caja no se cierra hasta resolverla.
+    await expect(useCajaStore().cerrar('0')).rejects.toMatchObject({
+      codigo: 'VENTAS_SIN_ENVIAR',
+    });
+  });
+
+  it('sin señal, el escaneo busca en el catálogo del equipo', async () => {
+    await guardarCatalogo('n7', [{ ...LECHE, codigos: ['7702001'], plu: null }]);
+    simularBackend(fetchFalso, {
+      'GET /productos/codigo/7702001': () => {
         throw errorDeRed();
       },
     });
     const venta = useVentaRapidaStore();
-    venta.agregarProducto(LECHE, { cantidad: '1', pesado: false });
 
-    const cobro = venta.cobrar({ pagos: [{ metodo: 'tarjeta', monto: '4200' }] });
-    const resultado = expect(cobro).rejects.toMatchObject({ codigo: 'SIN_CONEXION' });
-    await vi.advanceTimersByTimeAsync(60_000);
-    await resultado;
-
-    expect(venta.cobroEnDuda).toBe(true);
-    expect(venta.agregarProducto(LECHE, { cantidad: '1', pesado: false })).toMatchObject({
+    expect(await venta.escanear('7702001')).toMatchObject({ tipo: 'agregado' });
+    // Ya sin señal, el siguiente no se pide al API.
+    expect(await venta.escanear('7702001')).toMatchObject({ tipo: 'agregado' });
+    expect(
+      llamadas().filter((llamada) => llamada.startsWith('GET /productos/codigo')),
+    ).toHaveLength(1);
+    expect(await venta.escanear('999')).toMatchObject({
       tipo: 'error',
+      mensaje: expect.stringContaining('no está en el catálogo de este equipo'),
     });
-    expect(venta.ponerEnEspera()).toMatch(/último cobro/);
-    expect(venta.lineas[0]?.cantidad).toBe('1');
   });
 
   it('si un precio cambió, no cobra: pone los precios al día y dice cuáles cambiaron', async () => {
@@ -374,7 +420,6 @@ describe('cobrar de una vez', () => {
     ]);
     // La misma venta, para cobrarla con el total nuevo.
     expect(venta.uuidVenta).toBe(uuid);
-    expect(venta.cobroEnDuda).toBe(false);
   });
 });
 

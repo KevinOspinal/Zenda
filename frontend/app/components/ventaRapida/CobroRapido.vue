@@ -5,8 +5,9 @@
   - Puntos por compra (con el módulo de clientes): al elegir al cliente se ven sus puntos y
     cuántos gana con esta compra; «Pagar con sus puntos» usa los que alcancen y deja el resto en
     efectivo. Si no le alcanzan, no se puede confirmar. El API lo vuelve a revisar al cobrar.
-  - Si la señal falla, el cobro se repite solo con el mismo uuid: el API no lo cobra dos veces.
-    Si no hubo forma, la venta queda "en duda" y al confirmar de nuevo se revisa primero.
+  - Sin internet (o si el cobro se queda sin respuesta), la venta se guarda en el equipo y se
+    envía sola al volver la señal (S7): se ve el cambio y "Venta guardada". Sin internet no se
+    elige cliente ni se paga con puntos: eso necesita el API.
   - Si un precio cambió mientras se vendía, no se cobra otro valor sin avisar: se muestran los
     precios nuevos y el total nuevo, y se confirma de nuevo.
   - Al cobrar, el cambio en grande. Si este equipo lo tiene así (Perfil), el recibo se imprime
@@ -22,6 +23,7 @@ const emit = defineEmits({
 
 const sesion = useSesionStore();
 const ventaRapida = useVentaRapidaStore();
+const cajaSinConexion = useCajaSinConexionStore();
 const preferencias = usePreferenciasStore();
 const toast = useToast();
 const { imprimir } = useImpresionDeRecibo();
@@ -56,11 +58,10 @@ function pagarConPuntos() {
   if (nuevos) pagos.value = nuevos;
 }
 const cobrando = ref(false);
-/** Reintentos del cobro por la señal (0: ninguno). */
-const reintento = ref(0);
 const error = ref('');
 const resultado = ref(
   /** @type {{ pedido: any, cambio: string, advertencias: any[], repetida: boolean,
+   *   sinConexion?: boolean,
    *   puntos?: { ganados: number, usados: number, saldo: number } | null } | null} */ (null),
 );
 
@@ -77,7 +78,6 @@ watch(abierto, (estaAbierto) => {
   if (!estaAbierto) return;
   error.value = '';
   resultado.value = null;
-  reintento.value = 0;
   cliente.value = null;
   ventaRapida.preciosQueCambiaron = [];
   pagos.value = [
@@ -106,47 +106,43 @@ const puedeConfirmar = computed(
     estado.value.cuadra &&
     pagos.value.every(recibidoAlcanza) &&
     // Con puntos: con el cliente elegido, sus puntos cargados y que le alcancen.
-    (!pagaConPuntos.value || (Boolean(cuenta.value) && !problemaPuntos.value)),
+    (!pagaConPuntos.value ||
+      (!cajaSinConexion.sinConexion && Boolean(cuenta.value) && !problemaPuntos.value)),
 );
 
 async function confirmar() {
   if (!puedeConfirmar.value || cobrando.value) return;
   cobrando.value = true;
   error.value = '';
-  reintento.value = 0;
   try {
-    const respuesta = await ventaRapida.cobrar(
-      {
-        pagos: pagosParaApi(pagos.value),
-        ...(cliente.value ? { clienteId: cliente.value.id } : {}),
-      },
-      { alReintentar: (numero) => (reintento.value = numero) },
-    );
+    const respuesta = await ventaRapida.cobrar({
+      pagos: pagosParaApi(pagos.value),
+      ...(cliente.value && !cajaSinConexion.sinConexion ? { clienteId: cliente.value.id } : {}),
+    });
     resultado.value = respuesta;
     // Enter empieza la venta siguiente.
     nextTick(() => botonSiguiente.value?.$el?.focus());
     avisarInventario(respuesta.advertencias);
     emit('cobrado');
     // El recibo sale solo si este equipo lo tiene así (y no si la venta ya se había cobrado).
-    if (preferencias.imprimirAlCobrar && respuesta.pedido.recibo && !respuesta.repetida) {
+    if (preferencias.imprimirAlCobrar && respuesta.pedido?.recibo && !respuesta.repetida) {
       imprimir(respuesta.pedido).catch(() => {});
     }
   } catch (fallo) {
     error.value = mensajeDelFallo(fallo);
   } finally {
     cobrando.value = false;
-    reintento.value = 0;
   }
 }
 
+const tituloDelCobro = computed(() => {
+  if (!resultado.value) return 'Cobrar';
+  if (resultado.value.sinConexion) return 'Venta guardada';
+  return resultado.value.repetida ? 'Ya quedó cobrada' : 'Venta cobrada';
+});
+
 /** @param {unknown} fallo */
 function mensajeDelFallo(fallo) {
-  if (esFallaPasajera(fallo)) {
-    return (
-      'Sin señal: no sabemos si el cobro llegó. No le cobres otra vez al cliente: toca ' +
-      'Confirmar cuando vuelva la señal y lo revisamos primero.'
-    );
-  }
   if (fallo instanceof ErrorApi && fallo.codigo === 'TOTAL_CAMBIO') {
     return `${fallo.mensajeTecnico ?? fallo.message}.`;
   }
@@ -169,14 +165,31 @@ function avisarInventario(advertencias = []) {
 <template>
   <UModal
     v-model:open="abierto"
-    :title="resultado ? (resultado.repetida ? 'Ya quedó cobrada' : 'Venta cobrada') : 'Cobrar'"
+    :title="tituloDelCobro"
     :fullscreen="!pantallaGrande"
     :dismissible="!cobrando"
     :content="{ onOpenAutoFocus: enfocarElPago }"
     :ui="{ content: 'lg:max-w-2xl' }"
   >
     <template #body>
-      <div v-if="resultado">
+      <div v-if="resultado?.sinConexion" class="space-y-5 py-4 text-center">
+        <div>
+          <p class="text-sm font-medium text-muted">Cambio</p>
+          <p class="cifra text-5xl font-extrabold text-highlighted">
+            {{ formatearPesos(resultado.cambio) }}
+          </p>
+        </div>
+        <UAlert
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-cloud-off"
+          title="Venta guardada en este equipo"
+          description="No hay internet: se envía sola cuando vuelva. No le cobres otra vez al cliente."
+          class="text-left"
+          role="status"
+        />
+      </div>
+      <div v-else-if="resultado">
         <UAlert
           v-if="resultado.repetida"
           color="info"
@@ -250,7 +263,14 @@ function avisarInventario(advertencias = []) {
           </p>
         </div>
 
-        <div v-if="conClientes" class="space-y-2">
+        <p
+          v-if="conClientes && cajaSinConexion.sinConexion"
+          class="flex items-center gap-2 text-sm text-muted"
+        >
+          <UIcon name="i-lucide-cloud-off" class="size-4 shrink-0" />
+          Sin internet no se elige cliente ni se paga con puntos.
+        </p>
+        <div v-else-if="conClientes" class="space-y-2">
           <SelectorCliente
             v-model="cliente"
             :etiqueta="
@@ -314,10 +334,6 @@ function avisarInventario(advertencias = []) {
           :title="error"
           role="alert"
         />
-        <p v-if="reintento" class="text-sm text-warning" aria-live="polite">
-          <UIcon name="i-lucide-wifi-off" class="me-1 inline size-4 align-text-bottom" />
-          Sin señal, intentando de nuevo…
-        </p>
         <UButton
           v-if="resultado"
           ref="botonSiguiente"

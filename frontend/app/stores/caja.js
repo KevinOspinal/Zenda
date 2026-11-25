@@ -195,6 +195,20 @@ export const useCajaStore = defineStore('caja', () => {
    * @param {string} montoContado
    */
   async function cerrar(montoContado) {
+    // Las ventas guardadas sin internet son de este turno: primero se envían, si no el arqueo
+    // no cuadra (S7).
+    const cajaSinConexion = useCajaSinConexionStore();
+    await cajaSinConexion.cargarVentas();
+    const sinEnviar = cajaSinConexion.ventas.length;
+    if (sinEnviar) {
+      throw new ErrorApi({
+        status: 409,
+        codigo: 'VENTAS_SIN_ENVIAR',
+        mensaje:
+          `Hay ${sinEnviar === 1 ? 'una venta guardada' : `${sinEnviar} ventas guardadas`} en ` +
+          'este equipo sin enviar. Envíalas desde la caja antes de cerrarla.',
+      });
+    }
     const cerrado = await useApi().post('/caja/cerrar', conLaCaja({ montoContado }));
     abierta.value = false;
     turno.value = null;

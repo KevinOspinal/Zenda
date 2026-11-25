@@ -26,6 +26,8 @@ const ESPERA_MAXIMA_MS = 15_000;
  * Reintentos de una acción que se puede repetir sin duplicar nada (ver utils/reintentos.js).
  * @typedef {object} AjustesDeReintento
  * @property {boolean} [reintentar] Repetirla sola si falla por la conexión.
+ * @property {boolean} [silencioso] Sin el sonido de error: la hace la app por su cuenta (por
+ *   ejemplo, enviar las ventas guardadas sin internet), no la persona.
  * @property {(reintento: number) => void} [alReintentar] Avisa cada reintento, para mostrar
  *   "Enviando… sin señal".
  * @property {readonly string[]} [yaSeHizoSi] Códigos que, en un reintento, muestran que el
@@ -149,7 +151,11 @@ function crearCliente(sesion) {
    * @param {AjustesDeReintento} [ajustes]
    * @returns {Promise<any>}
    */
-  async function pedir(ruta, opciones = {}, { reintentar = false, alReintentar, yaSeHizoSi } = {}) {
+  async function pedir(
+    ruta,
+    opciones = {},
+    { reintentar = false, alReintentar, yaSeHizoSi, silencioso = false } = {},
+  ) {
     try {
       if (!reintentar) return await pedirConSesion(ruta, opciones);
       return await conReintentos(() => pedirConSesion(ruta, opciones), {
@@ -160,7 +166,7 @@ function crearCliente(sesion) {
       // Falló algo que hizo la persona: además del mensaje en pantalla, suena el error (una
       // sola vez, después de los reintentos). Las consultas no suenan: si falla una carga, la
       // pantalla lo muestra con "Reintentar".
-      if (opciones.metodo && opciones.metodo !== 'GET') sonidos.error();
+      if (opciones.metodo && opciones.metodo !== 'GET' && !silencioso) sonidos.error();
       throw error;
     }
   }

@@ -7,8 +7,9 @@
 // - Cada escaneo busca el producto en el API (GET /productos/codigo/:codigo) y lo recuerda unos
 //   minutos: el mismo producto escaneado otra vez entra al instante. Los escaneos se atienden en
 //   orden aunque la pistola dispare varios seguidos.
-// - El cobro se repite solo si falla la señal: la venta lleva su uuid y el API no la cobra dos
-//   veces. Mientras no se sepa si llegó, la venta no se cambia (ver `cobroEnDuda`).
+// - Sin internet (fase S7, ver el store cajaSinConexion): el escaneo busca en el catálogo del
+//   equipo y el cobro se guarda en el equipo; se envía solo al volver la señal. Si el cobro se
+//   quedó sin respuesta, también se guarda: la venta lleva su uuid y el API no la cobra dos veces.
 // - Quitar productos o cancelar la venta lo autoriza un supervisor (ver AutorizarEnCaja): este
 //   store solo hace el cambio una vez autorizado.
 // - Con el módulo de promociones, el total ya trae las de hoy (GET /promociones/hoy), con la
@@ -32,14 +33,15 @@ const MAXIMO_RECORDADOS = 500;
 const CONSULTAS_A_LA_VEZ = 8;
 
 /** @returns {{ tenantId: string, uuidVenta: string, lineas: LineaDeVenta[],
- *   enEspera: VentaEnEspera[], cobroEnDuda: boolean }} */
+ *   enEspera: VentaEnEspera[] }} */
 function ventaVacia(tenantId = '') {
-  return { tenantId, uuidVenta: generarUuid(), lineas: [], enEspera: [], cobroEnDuda: false };
+  return { tenantId, uuidVenta: generarUuid(), lineas: [], enEspera: [] };
 }
 
 export const useVentaRapidaStore = defineStore('ventaRapida', () => {
   const sesion = useSesionStore();
   const caja = useCajaStore();
+  const cajaSinConexion = useCajaSinConexionStore();
   const sonidos = useSonidos();
 
   /** La venta en curso y las que esperan, guardadas en el dispositivo. */
@@ -48,8 +50,6 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
   const lineas = computed(() => guardada.value.lineas);
   const enEspera = computed(() => guardada.value.enEspera);
   const uuidVenta = computed(() => guardada.value.uuidVenta);
-  /** Un cobro se quedó sin respuesta: hasta saber si llegó, la venta no se cambia. */
-  const cobroEnDuda = computed(() => guardada.value.cobroEnDuda);
   /** Las promociones que rigen hoy (vacío sin el módulo o mientras cargan). */
   const promocionesDeHoy = ref(
     /** @type {import('~/utils/promociones.js').PromocionDeHoy[]} */ ([]),
@@ -119,8 +119,6 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
    * @returns {Promise<ResultadoEscaneo>}
    */
   async function atenderEscaneo(texto) {
-    if (cobroEnDuda.value) return errorDeEscaneo(MENSAJE_COBRO_EN_DUDA);
-
     // 1. Leer la cantidad y el código.
     const entrada = leerEntrada(texto);
     if (!entrada) return errorDeEscaneo('No entendimos la cantidad. Escribe, por ejemplo, 3*');
@@ -184,7 +182,6 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
    * @returns {ResultadoEscaneo}
    */
   function agregarProducto(producto, { cantidad, pesado }) {
-    if (cobroEnDuda.value) return errorDeEscaneo(MENSAJE_COBRO_EN_DUDA);
     if (!producto.activo) return errorDeEscaneo(noDisponible(producto));
     const resultado = agregarALaVenta(lineas.value, producto, {
       cantidad,
@@ -207,10 +204,29 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
     if (recordado && Date.now() - recordado.guardadoEn < RECORDAR_PRODUCTO_MS) {
       return recordado.producto;
     }
-    const producto = await useApi().get(`/productos/codigo/${encodeURIComponent(codigo)}`);
+    // Sin conexión, directo al catálogo del equipo: no se hace esperar a quien cobra.
+    if (cajaSinConexion.sinConexion) return buscarEnElEquipo(codigo);
+    let producto;
+    try {
+      producto = await useApi().get(`/productos/codigo/${encodeURIComponent(codigo)}`);
+    } catch (error) {
+      if (!esFallaPasajera(error)) throw error;
+      cajaSinConexion.alFallar(error);
+      return buscarEnElEquipo(codigo);
+    }
     if (recordados.size >= MAXIMO_RECORDADOS) recordados.clear();
     recordados.set(codigo, { producto, guardadoEn: Date.now() });
     return producto;
+  }
+
+  /**
+   * El producto de un código en el catálogo del equipo (sin internet).
+   * @param {string} codigo
+   */
+  async function buscarEnElEquipo(codigo) {
+    const producto = await cajaSinConexion.buscarProducto(codigo);
+    if (producto) return producto;
+    throw new Error(`Sin internet: el código ${codigo} no está en el catálogo de este equipo.`);
   }
 
   /** @param {string} mensaje @returns {ResultadoEscaneo} */
@@ -225,8 +241,17 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
     try {
       teclasRapidas.value = await useApi().get('/productos/teclas-rapidas');
       estadoTeclas.value = 'listo';
-    } catch {
-      if (estadoTeclas.value !== 'listo') estadoTeclas.value = 'error';
+      cajaSinConexion.recordar('teclas', teclasRapidas.value);
+    } catch (error) {
+      // Sin internet, las que se guardaron en el equipo.
+      cajaSinConexion.alFallar(error);
+      const guardadas = await cajaSinConexion.recordado('teclas');
+      if (guardadas) {
+        teclasRapidas.value = guardadas;
+        estadoTeclas.value = 'listo';
+      } else if (estadoTeclas.value !== 'listo') {
+        estadoTeclas.value = 'error';
+      }
     }
   }
 
@@ -238,8 +263,16 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
     }
     try {
       promocionesDeHoy.value = await useApi().get('/promociones/hoy');
-    } catch {
-      // Si no cargan, el API las aplica igual y responde TOTAL_CAMBIO: ahí se vuelven a pedir.
+      cajaSinConexion.recordar('promociones', {
+        dia: diaEnColombia(),
+        promociones: promocionesDeHoy.value,
+      });
+    } catch (error) {
+      // Sin internet, las guardadas si son de hoy. Si no cargan, el API las aplica igual y
+      // responde TOTAL_CAMBIO: ahí se vuelven a pedir.
+      cajaSinConexion.alFallar(error);
+      const guardadas = await cajaSinConexion.recordado('promociones');
+      if (guardadas?.dia === diaEnColombia()) promocionesDeHoy.value = guardadas.promociones;
     }
   }
 
@@ -260,7 +293,6 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
    * @returns {string | null} El problema, o null si se cambió.
    */
   function cambiarCantidad(lineaId, cantidad) {
-    if (cobroEnDuda.value) return MENSAJE_COBRO_EN_DUDA;
     const resultado = cambiarCantidadDeLinea(lineas.value, lineaId, cantidad);
     if ('error' in resultado) return resultado.error;
     guardada.value.lineas = resultado.lineas;
@@ -299,7 +331,6 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
   function ventaNueva() {
     guardada.value.lineas = [];
     guardada.value.uuidVenta = generarUuid();
-    guardada.value.cobroEnDuda = false;
     cantidadPendiente.value = null;
     lineaElegidaId.value = '';
   }
@@ -324,7 +355,6 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
    */
   function ponerEnEspera() {
     if (vacia.value) return 'No hay nada que guardar: la venta está vacía.';
-    if (cobroEnDuda.value) return MENSAJE_COBRO_EN_DUDA;
     if (enEspera.value.length >= MAXIMO_EN_ESPERA) {
       return `Ya hay ${MAXIMO_EN_ESPERA} ventas en espera. Cobra o descarta una primero.`;
     }
@@ -342,7 +372,6 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
    * @returns {string | null} El problema, o null si se recuperó.
    */
   function recuperarDeEspera(uuid) {
-    if (cobroEnDuda.value) return MENSAJE_COBRO_EN_DUDA;
     const venta = enEspera.value.find((enLaLista) => enLaLista.uuidVenta === uuid);
     if (!venta) return 'Esa venta ya no está en espera.';
     const resto = enEspera.value.filter((enLaLista) => enLaLista.uuidVenta !== uuid);
@@ -372,16 +401,16 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
   // ───────────────────────────── Cobrar ─────────────────────────────
 
   /**
-   * Cobra la venta (POST /ventas). Si la señal falla, se repite sola unos segundos con el mismo
-   * uuid: el API no la cobra dos veces. Si se acaba el tiempo, la venta queda "en duda" hasta
-   * volver a intentarlo.
+   * Cobra la venta (POST /ventas). Sin internet, o si el cobro se queda sin respuesta, la venta
+   * se guarda en el equipo y se envía sola al volver la señal (`sinConexion: true`): el API no la
+   * cobra dos veces aunque sí hubiera llegado.
    * @param {{ pagos: ReturnType<typeof pagosParaApi>, clienteId?: string }} datos
-   * @param {{ alReintentar?: (reintento: number) => void }} [ajustes]
-   * @returns {Promise<{ pedido: any, cambio: string, advertencias: any[], repetida: boolean }>}
+   * @returns {Promise<{ pedido: any, cambio: string, advertencias: any[], repetida: boolean,
+   *   sinConexion?: boolean }>}
    * @throws {ErrorApi} TOTAL_CAMBIO ya con los precios puestos al día; CAJA_CERRADA;
    *   CAJA_DE_OTRA_PERSONA; etc.
    */
-  async function cobrar({ pagos, clienteId }, { alReintentar } = {}) {
+  async function cobrar({ pagos, clienteId }) {
     // La venta va al turno de la caja de este equipo.
     const cuerpo = caja.conLaCaja({
       uuidOffline: uuidVenta.value,
@@ -391,15 +420,18 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
       ...(clienteId ? { clienteId } : {}),
     });
     preciosQueCambiaron.value = [];
+    if (cajaSinConexion.sinConexion) return guardarEnElEquipo(cuerpo, pagos);
     try {
-      const respuesta = await useApi().post('/ventas', cuerpo, { reintentar: true, alReintentar });
+      const respuesta = await useApi().post('/ventas', cuerpo);
       ventaNueva();
       sonidos.cobroRegistrado();
       return respuesta;
     } catch (error) {
-      // Sin respuesta, la venta pudo cobrarse o no: queda en duda hasta reintentar. Cualquier
-      // otra respuesta dice que no se cobró (si ya estaba, el API la habría devuelto).
-      guardada.value.cobroEnDuda = esFallaPasajera(error);
+      // Sin respuesta, la venta pudo llegar o no: se guarda y se envía después.
+      if (esFallaPasajera(error)) {
+        cajaSinConexion.alFallar(error);
+        return guardarEnElEquipo(cuerpo, pagos);
+      }
       if (error instanceof ErrorApi && error.codigo === 'TOTAL_CAMBIO') {
         // Cambió un precio o una promoción: se ponen al día los dos.
         [preciosQueCambiaron.value] = await Promise.all([
@@ -412,6 +444,24 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
       if (error instanceof ErrorApi && error.codigo === 'CAJA_DE_OTRA_PERSONA') caja.cargarTurno();
       throw error;
     }
+  }
+
+  /**
+   * Guarda la venta cobrada en el equipo y empieza la siguiente.
+   * @param {Record<string, any>} cuerpo
+   * @param {ReturnType<typeof pagosParaApi>} pagos
+   */
+  async function guardarEnElEquipo(cuerpo, pagos) {
+    await cajaSinConexion.guardarVenta(cuerpo, lineas.value);
+    ventaNueva();
+    sonidos.cobroRegistrado();
+    return {
+      pedido: null,
+      cambio: cambioDeLosPagos(pagos),
+      advertencias: [],
+      repetida: false,
+      sinConexion: true,
+    };
   }
 
   /**
@@ -446,7 +496,6 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
     lineas,
     enEspera,
     uuidVenta,
-    cobroEnDuda,
     total,
     ahorro,
     descuentos,
@@ -477,10 +526,6 @@ export const useVentaRapidaStore = defineStore('ventaRapida', () => {
     actualizarLosPrecios,
   };
 });
-
-/** Lo que se responde mientras un cobro sin respuesta no se aclara. */
-const MENSAJE_COBRO_EN_DUDA =
-  'No sabemos si el último cobro llegó. Toca Cobrar otra vez para revisarlo antes de seguir.';
 
 /** @param {any} producto */
 function noDisponible(producto) {

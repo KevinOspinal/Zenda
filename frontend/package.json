@@ -25,6 +25,7 @@
     "@vueuse/core": "^15.0.0",
     "@vueuse/nuxt": "^15.0.0",
     "decimal.js": "^10.6.0",
+    "dexie": "^4.4.7",
     "jsqr": "^1.4.0",
     "nuxt": "^4.6.3",
     "pinia": "^4.1.0",
@@ -39,6 +40,7 @@
     "@vue/test-utils": "^2.5.1",
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
+    "fake-indexeddb": "^6.2.8",
     "happy-dom": "^21.0.4",
     "prettier": "^3.9.10",
     "vitest": "^5.0.5"
