@@ -13,6 +13,7 @@ import {
   problemaDeCantidad,
   sonLineasValidas,
   subtotalDeLinea,
+  textoDeArticulos,
   totalDeVenta,
 } from '../../app/utils/ventaRapida.js';
 
@@ -157,6 +158,11 @@ describe('total de la venta', () => {
     let lineas = agregar([], LECHE, { cantidad: '3' });
     lineas = agregar(lineas, TOMATE, { cantidad: '1.250', pesado: true });
     expect(articulosDeVenta(lineas)).toBe(4);
+  });
+
+  it('dice "1 artículo" en singular y el resto en plural', () => {
+    expect(textoDeArticulos(1)).toBe('1 artículo');
+    expect(textoDeArticulos(4)).toBe('4 artículos');
   });
 });
 

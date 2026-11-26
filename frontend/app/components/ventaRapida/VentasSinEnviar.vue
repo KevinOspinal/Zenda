@@ -86,7 +86,7 @@ async function descartar() {
               <p class="cifra font-semibold text-highlighted">{{ formatearPesos(venta.total) }}</p>
               <p class="text-sm text-muted">
                 Vendida a las {{ formatearHora(venta.cuerpo.vendidaEn) }} ·
-                {{ articulosDeVenta(venta.lineas) }} artículos
+                {{ textoDeArticulos(articulosDeVenta(venta.lineas)) }}
               </p>
             </div>
             <div class="flex items-center gap-2">

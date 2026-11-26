@@ -168,7 +168,7 @@ function cancelarVenta() {
   pedirAutorizacion({
     accion: 'cancelar_venta',
     productos: itemsParaApi(ventaRapida.lineas),
-    descripcion: `Cancelar la venta de ${ventaRapida.articulos} artículos · ${formatearPesos(ventaRapida.total)}`,
+    descripcion: `Cancelar la venta de ${textoDeArticulos(ventaRapida.articulos)} · ${formatearPesos(ventaRapida.total)}`,
     hacer: () => ventaRapida.ventaNueva(),
   });
 }

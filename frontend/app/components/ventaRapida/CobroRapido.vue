@@ -292,7 +292,7 @@ function avisarInventario(advertencias = []) {
       <form v-else id="cobro-rapido" class="space-y-6" @submit.prevent="confirmar">
         <div class="rounded-2xl bg-elevated/60 p-5 text-center ring-1 ring-default">
           <p class="text-sm font-medium text-muted">
-            Total · {{ ventaRapida.articulos }} artículos
+            Total · {{ textoDeArticulos(ventaRapida.articulos) }}
           </p>
           <CifraAnimada
             :valor="ventaRapida.total"

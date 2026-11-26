@@ -115,6 +115,14 @@ export function articulosDeVenta(lineas) {
 }
 
 /**
+ * "1 artículo" o "3 artículos".
+ * @param {number} cantidad
+ */
+export function textoDeArticulos(cantidad) {
+  return `${cantidad} ${cantidad === 1 ? 'artículo' : 'artículos'}`;
+}
+
+/**
  * Agrega un producto a la venta. Si ya estaba y se vende por unidades, suma a su línea (así la
  * lista no se llena de "Leche, Leche, Leche"); lo pesado va siempre en una línea nueva.
  * No cambia la lista que recibe: devuelve otra.
