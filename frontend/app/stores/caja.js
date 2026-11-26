@@ -17,7 +17,8 @@ import { guardarDato, leerDato } from '~/offline/catalogo.js';
  * @typedef {object} ResumenTurno
  * @property {Record<'efectivo' | 'tarjeta' | 'transferencia' | 'otro' | 'puntos', string>} ventasPorMetodo
  * @property {string} totalCobrado Lo que entró (ventas + propinas), sin lo pagado con puntos.
- * @property {string} totalVendido Lo vendido por el negocio, sin propinas.
+ * @property {string} totalVendido Lo vendido por el negocio, sin propinas y menos lo que valían
+ *   las devoluciones del turno (ventas netas).
  * @property {string} propinas
  * @property {string} [retiros] SuperZenda: efectivo que se sacó para guardarlo.
  * @property {string} [egresos] SuperZenda: efectivo con el que se pagó algo.

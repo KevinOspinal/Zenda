@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AbrirCaja from '~/components/caja/AbrirCaja.vue';
 import ModalCobro from '~/components/caja/ModalCobro.vue';
 import PedidosDeCaja from '~/components/caja/PedidosDeCaja.vue';
+import ResumenTurno from '~/components/caja/ResumenTurno.vue';
 import PaginaCaja from '~/pages/caja/index.vue';
 import { useSesionStore } from '~/stores/sesion.js';
 import { errorDeRed, errorDelApi, simularBackend } from './ayudantes.js';
@@ -154,6 +155,22 @@ describe('pantalla de caja', () => {
     expect(pagina.text()).toContain(`1 venta · promedio ${pesos('36.000')}`);
     expect(pagina.text()).toContain(`Base ${pesos('100.000')} + ${pesos('30.000')} cobrados`);
     expect(pagina.text()).toContain('1 cuenta abierta');
+  });
+
+  it('con devoluciones, lo vendido ya las resta y dice cuánto', async () => {
+    const tarjetas = await mountSuspended(ResumenTurno, {
+      props: {
+        montoInicial: '100000.00',
+        resumen: {
+          ...TURNO.resumen,
+          totalVendido: '32933.00',
+          devoluciones: { cantidad: 1, valor: '3067.00', efectivo: '3067.00' },
+        },
+      },
+    });
+
+    expect(tarjetas.text()).toContain(`Menos ${pesos('3.067')} devueltos`);
+    expect(tarjetas.text()).not.toContain('promedio');
   });
 
   it('sin nada por cobrar, invita a vender y muestra cómo va el turno', async () => {

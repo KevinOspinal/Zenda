@@ -1,7 +1,7 @@
 <!--
-  Resumen del turno abierto en tarjetas: lo vendido (en cuántas ventas y el promedio), el
-  efectivo que debería haber en el cajón (y de dónde sale), lo que falta por cobrar y las
-  propinas. Se actualiza en vivo.
+  Resumen del turno abierto en tarjetas: lo vendido (en cuántas ventas y el promedio; si hubo
+  devoluciones, ya las resta y lo dice), el efectivo que debería haber en el cajón (y de dónde
+  sale), lo que falta por cobrar y las propinas. Se actualiza en vivo.
   En SuperZenda no hay cuentas abiertas ni propinas: en su lugar van los retiros y los egresos
   (y las devoluciones, si hubo), y el efectivo del cajón descuenta lo que salió.
   El promedio y lo que falta por cobrar son ayuda visual: se calculan aquí con Decimal.
@@ -31,14 +31,21 @@ const promedio = computed(() =>
 const totalPorCobrar = computed(() => sumar(props.porCobrar.map((pedido) => pedido.total)));
 const cuentasAbiertas = computed(() => props.porCobrar.length);
 
+/** Lo que valían los productos devueltos en el turno: lo vendido ya lo resta (ventas netas). */
+const devuelto = computed(() => aDecimal(props.resumen.devoluciones?.valor ?? 0));
+
+/** El detalle de lo vendido. Con devoluciones dice cuánto restó, para que la cifra no extrañe. */
+function detalleDeLoVendido() {
+  if (devuelto.value.greaterThan(0)) return `Menos ${formatearPesos(devuelto.value)} devueltos`;
+  if (promedio.value === null) return 'Aún no hay ventas';
+  return `${ventas.value} ${ventas.value === 1 ? 'venta' : 'ventas'} · promedio ${formatearPesos(promedio.value)}`;
+}
+
 const vendido = computed(() => ({
   titulo: 'Vendido en el turno',
   valor: props.resumen.totalVendido,
   icono: 'i-lucide-trending-up',
-  detalle:
-    promedio.value === null
-      ? 'Aún no hay ventas'
-      : `${ventas.value} ${ventas.value === 1 ? 'venta' : 'ventas'} · promedio ${formatearPesos(promedio.value)}`,
+  detalle: detalleDeLoVendido(),
   pendiente: false,
 }));
 
