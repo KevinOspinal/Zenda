@@ -145,6 +145,23 @@ describe('tablero de reportes', () => {
     expect(texto).toContain('WhatsApp');
   });
 
+  it('con devoluciones, las ventas dicen cuánto restaron', async () => {
+    simularBackend(fetchFalso, {
+      'GET /reportes/resumen': () => ({
+        ...resumenConVentas(),
+        devoluciones: { cantidad: 2, total: '12267.00' },
+      }),
+      'GET /reportes/por-producto': () => productosVendidos(),
+      'GET /reportes/por-metodo-pago': metodosDePago,
+      'GET /reportes/por-opcion': opcionesVendidas,
+    });
+    const pagina = await montarPagina();
+
+    await vi.waitFor(() =>
+      expect(pagina.text()).toContain(`Menos ${pesos('12.267')} devueltos · base`),
+    );
+  });
+
   it('muestra las adiciones con lo que dejaron y las opciones sin costo más pedidas', async () => {
     conVentas();
     const pagina = await montarPagina();

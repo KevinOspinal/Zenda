@@ -1,7 +1,7 @@
 <!--
   Tablero del dueño: cómo va el negocio en el periodo elegido.
-  - Indicadores: ventas, número de ventas, ticket promedio, propinas (en SuperZenda, el margen)
-    y anulaciones.
+  - Indicadores: ventas (netas: ya restan las devoluciones, y lo dicen), número de ventas,
+    ticket promedio, propinas (en SuperZenda, el margen) y anulaciones.
   - SuperZenda: el margen por producto (lo vendido menos lo que costó).
   - Ventas por hora (con la hora pico) y, si el periodo tiene varios días, por día.
   - Productos más vendidos, métodos de pago, ventas por canal (tipo de pedido y origen) y las
@@ -53,6 +53,15 @@ async function cargar() {
 watch(rango, cargar, { immediate: true, deep: true });
 
 const hayVentas = computed(() => (resumen.value?.ventas ?? 0) > 0);
+/** Debajo de las ventas: la base y el impuesto y, si hubo devoluciones, cuánto restaron. */
+const detalleDeVentas = computed(() => {
+  const { subtotal, impuestos, devoluciones } = resumen.value;
+  const baseEImpuesto = `${formatearPesos(subtotal)} · impuesto ${formatearPesos(impuestos)}`;
+  if (devoluciones?.cantidad) {
+    return `Menos ${formatearPesos(devoluciones.total)} devueltos · base ${baseEImpuesto}`;
+  }
+  return `Base ${baseEImpuesto}`;
+});
 const variosDias = computed(() => diasDelRango(rango.value) > 1);
 const pico = computed(() => horaPico(resumen.value?.porHora ?? []));
 const porHora = computed(() => completarHoras(resumen.value?.porHora ?? []));
@@ -104,7 +113,7 @@ const ANCHO_DE_VENTAS = 'col-span-2 lg:col-span-4 xl:col-span-1';
           titulo="Ventas"
           icono="i-lucide-trending-up"
           :valor="resumen.total"
-          :detalle="`Base ${formatearPesos(resumen.subtotal)} · impuesto ${formatearPesos(resumen.impuestos)}`"
+          :detalle="detalleDeVentas"
         />
         <TarjetaIndicador
           titulo="Número de ventas"
