@@ -153,7 +153,7 @@ El turno abierto con su **resumen**:
 |---|---|
 | \`ventasPorMetodo\` | Lo cobrado con cada método de pago, propinas incluidas |
 | \`totalCobrado\` | Suma de todos los pagos del turno (ventas + propinas) |
-| \`totalVendido\` | Lo vendido por el negocio, **sin propinas** |
+| \`totalVendido\` | Lo vendido por el negocio, **sin propinas** y menos lo que valían las devoluciones del turno (ventas netas) |
 | \`propinas\` | Propinas del turno, para repartir entre los trabajadores |
 | \`retiros\` · \`egresos\` | SuperZenda: efectivo que se sacó para guardarlo o con el que se pagó algo |
 | \`aperturasDelCajon\` | SuperZenda: veces que se abrió el cajón sin vender |

@@ -73,8 +73,9 @@ const ESTADOS_PEDIDO_ABIERTO = /** @type {const} */ (['abierto', 'enviado_a_coci
  * @typedef {object} ResumenTurno
  * @property {Record<MetodoPago, string>} ventasPorMetodo Total cobrado con cada método de pago, propinas incluidas.
  * @property {string} totalCobrado Lo que entró del turno (ventas + propinas), sin lo pagado con
- *   puntos.
- * @property {string} totalVendido Lo vendido por el negocio (también con puntos), sin propinas.
+ *   puntos. No resta las devoluciones: es la suma de los pagos.
+ * @property {string} totalVendido Lo vendido por el negocio (también con puntos), sin propinas y
+ *   menos el valor de las devoluciones hechas en el turno: las ventas netas.
  * @property {string} propinas Propinas del turno, para repartir entre los trabajadores.
  * @property {string} retiros Efectivo que se sacó del cajón para guardarlo (SuperZenda).
  * @property {string} egresos Efectivo con el que se pagó algo (SuperZenda).
@@ -409,12 +410,16 @@ export async function calcularResumen(tx, turno) {
   });
   const efectivoDevuelto = aDecimal(devuelto.efectivo ?? 0);
 
-  // 6. Totales. Lo pagado con puntos se vendió pero no entró plata. Las propinas en efectivo están
-  //    en el cajón; lo retirado, lo pagado con el efectivo y lo devuelto a los clientes ya no.
-  const totalVendido = Object.values(porMetodo)
+  // 6. Totales. Lo pagado con puntos se vendió pero no entró plata. Lo vendido es neto: resta lo
+  //    que valían los productos devueltos en este turno (aunque se hayan vendido en otro), como
+  //    las ventas netas de cualquier reporte. Las propinas en efectivo están en el cajón; lo
+  //    retirado, lo pagado con el efectivo y lo devuelto a los clientes ya no.
+  const ventasBrutas = Object.values(porMetodo)
     .reduce((total, monto) => total.plus(monto))
     .minus(propinas);
-  const totalCobrado = totalVendido.plus(propinas).minus(porMetodo.puntos);
+  const valorDevuelto = aDecimal(devuelto.valor ?? 0);
+  const totalVendido = ventasBrutas.minus(valorDevuelto);
+  const totalCobrado = ventasBrutas.plus(propinas).minus(porMetodo.puntos);
   const efectivoEsperado = aDecimal(turno.montoInicial)
     .plus(porMetodo.efectivo)
     .minus(retiros)
@@ -433,7 +438,7 @@ export async function calcularResumen(tx, turno) {
     aperturasDelCajon: delTipo('apertura_cajon')?._count._all ?? 0,
     devoluciones: {
       cantidad: devoluciones._all,
-      valor: aDecimal(devuelto.valor ?? 0).toFixed(2),
+      valor: valorDevuelto.toFixed(2),
       efectivo: efectivoDevuelto.toFixed(2),
     },
     efectivoEsperado: efectivoEsperado.toFixed(2),

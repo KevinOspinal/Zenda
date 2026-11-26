@@ -100,7 +100,7 @@ const stockDe = async (/** @type {string} */ productoId) =>
     )
   ).stock.toFixed(0);
 
-const efectivoEsperado = async () =>
+const resumenDelTurno = async () =>
   (await llamar('get', `/caja/actual?cajaId=${superAhorro.cajaId}`, superAhorro.encabezados.cajero))
     .body.resumen;
 
@@ -248,7 +248,7 @@ describe('devolver productos', () => {
 
   it('la cajera necesita el PIN; con él, el dinero sale del cajón y la leche vuelve', async () => {
     const { pedidoId, lineaLeche } = await vender();
-    const antes = await efectivoEsperado();
+    const antes = await resumenDelTurno();
     const stockAntes = await stockDe(leche);
 
     const sinPin = await devolver(pedidoId, [{ itemId: lineaLeche, cantidad: '1' }], {
@@ -258,7 +258,7 @@ describe('devolver productos', () => {
     const devuelta = await devolver(pedidoId, [{ itemId: lineaLeche, cantidad: '1' }], {
       esCambio: true,
     });
-    const despues = await efectivoEsperado();
+    const despues = await resumenDelTurno();
     const registro = await conNegocio(superAhorro.tenantId, (tx) =>
       tx.auditoria.findFirst({
         where: { accion: 'devolver_productos', entidadId: devuelta.body.devolucion.id },
@@ -276,6 +276,9 @@ describe('devolver productos', () => {
       items: [{ cantidad: '1', valor: '3067', danado: false }],
     });
     expect(Number(despues.efectivoEsperado)).toBe(Number(antes.efectivoEsperado) - 3067);
+    // Lo vendido es neto (resta lo devuelto); lo cobrado sigue siendo la suma de los pagos.
+    expect(Number(despues.totalVendido)).toBe(Number(antes.totalVendido) - 3067);
+    expect(despues.totalCobrado).toBe(antes.totalCobrado);
     expect(despues.devoluciones.cantidad).toBe(antes.devoluciones.cantidad + 1);
     expect(Number(await stockDe(leche))).toBe(Number(stockAntes) + 1);
     expect(registro?.detalle).toMatchObject({
