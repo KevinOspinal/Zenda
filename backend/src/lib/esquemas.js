@@ -31,6 +31,15 @@ export const esquemaTelefono = z
   .trim()
   .regex(/^\+?[0-9 ]{7,20}$/, 'teléfono inválido');
 
+/**
+ * PIN de autorización de la caja (SuperZenda): de 4 a 6 dígitos. Lo escribe un supervisor,
+ * administrador o dueño para autorizar lo delicado que hace un cajero.
+ */
+export const esquemaPin = z
+  .string()
+  .trim()
+  .regex(/^\d{4,6}$/, 'el PIN debe tener de 4 a 6 dígitos');
+
 /** Texto obligatorio sin espacios sobrantes. */
 export function textoObligatorio(maximo = 120) {
   return z.string().trim().min(1, 'es obligatorio').max(maximo, `máximo ${maximo} caracteres`);

@@ -131,6 +131,8 @@ describe('caja: ciclo completo de un turno', () => {
       retiros: '0.00',
       egresos: '0.00',
       aperturasDelCajon: 0,
+      // Ni devoluciones (también son de SuperZenda).
+      devoluciones: { cantidad: 0, valor: '0.00', efectivo: '0.00' },
       // Base de $100.000 + $20.000 cobrados en efectivo.
       efectivoEsperado: '120000.00',
       pedidos: { pagados: 1, abiertos: 0, anulados: 1 },

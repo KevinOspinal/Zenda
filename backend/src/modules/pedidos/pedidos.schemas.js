@@ -7,6 +7,7 @@ import {
   esquemaBooleanoEnUrl,
   esquemaId,
   esquemaMonto,
+  esquemaPin,
   esquemaTelefono,
   textoObligatorio,
 } from '../../lib/esquemas.js';
@@ -301,10 +302,21 @@ export const esquemaCobrar = z.object({
   clienteId: esquemaId.optional(),
 });
 
-/** POST /pedidos/:id/anular */
-export const esquemaAnular = z.object({
-  motivo: textoObligatorio(300),
-});
+/**
+ * POST /pedidos/:id/anular
+ * En un supermercado (SuperZenda) el cajero también anula, pero con la autorización de un
+ * supervisor, administrador o dueño: llegan quien autoriza (`supervisorId`) y su PIN.
+ */
+export const esquemaAnular = z
+  .object({
+    motivo: textoObligatorio(300),
+    supervisorId: esquemaId.optional(),
+    pin: esquemaPin.optional(),
+  })
+  .refine((datos) => (datos.supervisorId === undefined) === (datos.pin === undefined), {
+    message: 'quien autoriza y su PIN van juntos',
+    path: ['pin'],
+  });
 
 /**
  * POST /pedidos/:id/dividir

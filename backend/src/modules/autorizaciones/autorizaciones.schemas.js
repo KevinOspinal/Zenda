@@ -1,7 +1,7 @@
 // @ts-check
 // Esquemas Zod del PIN de autorización y de las autorizaciones de la caja (SuperZenda).
 import { z } from 'zod';
-import { esquemaId } from '../../lib/esquemas.js';
+import { esquemaId, esquemaPin } from '../../lib/esquemas.js';
 import { esquemaCantidad } from '../pedidos/pedidos.schemas.js';
 
 /**
@@ -26,12 +26,6 @@ export const MINUTOS_BLOQUEO_PIN = 5;
 
 /** Máximo de productos que se describen en una autorización (una venta grande cancelada). */
 export const MAXIMO_PRODUCTOS_AUTORIZADOS = 300;
-
-/** Un PIN: de 4 a 6 dígitos. */
-export const esquemaPin = z
-  .string()
-  .trim()
-  .regex(/^\d{4,6}$/, 'el PIN debe tener de 4 a 6 dígitos');
 
 /**
  * Indica si un PIN es de los primeros que alguien probaría: todos los dígitos iguales (0000)

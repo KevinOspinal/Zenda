@@ -71,6 +71,7 @@ const RESUMEN = {
   retiros: '0.00',
   egresos: '0.00',
   aperturasDelCajon: 0,
+  devoluciones: { cantidad: 0, valor: '0.00', efectivo: '0.00' },
   efectivoEsperado: '130000.00',
   pedidos: { pagados: 1, abiertos: 0, anulados: 1 },
 };
@@ -156,7 +157,8 @@ El turno abierto con su **resumen**:
 | \`propinas\` | Propinas del turno, para repartir entre los trabajadores |
 | \`retiros\` · \`egresos\` | SuperZenda: efectivo que se sacó para guardarlo o con el que se pagó algo |
 | \`aperturasDelCajon\` | SuperZenda: veces que se abrió el cajón sin vender |
-| \`efectivoEsperado\` | Monto inicial + pagos en efectivo (con la propina en efectivo) − retiros − egresos: lo que debería haber en la caja |
+| \`devoluciones\` | SuperZenda: productos devueltos en este turno (\`cantidad\`), lo que valían (\`valor\`) y el efectivo que salió del cajón (\`efectivo\`) |
+| \`efectivoEsperado\` | Monto inicial + pagos en efectivo (con la propina en efectivo) − retiros − egresos − devoluciones en efectivo: lo que debería haber en la caja |
 | \`pedidos\` | Cuántos pedidos están pagados, abiertos y anulados |
 
 Trae también \`movimientos\`: los retiros, egresos y aperturas del cajón del turno, del más

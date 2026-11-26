@@ -9,6 +9,7 @@ import { documentacionAuth } from './rutas/auth.js';
 import { documentacionCaja } from './rutas/caja.js';
 import { documentacionCajas } from './rutas/cajas.js';
 import { documentacionCajaRapida } from './rutas/cajaRapida.js';
+import { documentacionDevoluciones } from './rutas/devoluciones.js';
 import { documentacionConsola } from './rutas/consola.js';
 import { documentacionConsolaHistorial } from './rutas/consolaHistorial.js';
 import { documentacionConsolaPlanes } from './rutas/consolaPlanes.js';
@@ -349,6 +350,11 @@ export const documentoOpenApi = {
         'SuperZenda: vender y cobrar de una vez, y autorizar con el PIN del supervisor lo delicado de la caja.',
     },
     {
+      name: 'Devoluciones',
+      description:
+        'SuperZenda: productos que el cliente devuelve o cambia de una venta cobrada, con su comprobante.',
+    },
+    {
       name: 'Domiciliarios',
       description: 'Quienes llevan los domicilios. La caja los asigna al despachar cada pedido.',
     },
@@ -418,6 +424,7 @@ export const documentoOpenApi = {
     ...documentacionPedidos,
     ...documentacionRecibos,
     ...documentacionCajaRapida,
+    ...documentacionDevoluciones,
     ...documentacionDomiciliarios,
     ...documentacionInventarioReportesAuditoria,
     ...documentacionMercancia,

@@ -79,8 +79,11 @@ const ESTADOS_PEDIDO_ABIERTO = /** @type {const} */ (['abierto', 'enviado_a_coci
  * @property {string} retiros Efectivo que se sacó del cajón para guardarlo (SuperZenda).
  * @property {string} egresos Efectivo con el que se pagó algo (SuperZenda).
  * @property {number} aperturasDelCajon Veces que se abrió el cajón sin vender (SuperZenda).
- * @property {string} efectivoEsperado Monto inicial + pagos en efectivo − retiros − egresos: lo
- *   que debería haber en caja.
+ * @property {{ cantidad: number, valor: string, efectivo: string }} devoluciones Productos que
+ *   los clientes devolvieron en este turno (SuperZenda): cuántas, lo que valían y el efectivo que
+ *   salió del cajón (el resto volvió en puntos).
+ * @property {string} efectivoEsperado Monto inicial + pagos en efectivo − retiros − egresos −
+ *   devoluciones en efectivo: lo que debería haber en caja.
  * @property {{ pagados: number, abiertos: number, anulados: number }} pedidos Cantidad de pedidos por estado.
  */
 
@@ -347,12 +350,13 @@ export function obtenerTurno(sesion, id) {
 
 /**
  * Calcula lo vendido en un turno: pagos por método, total y efectivo esperado en caja.
- * Los pagos de pedidos anulados no cuentan.
+ * Los pagos de pedidos anulados no cuentan. Las devoluciones también lo usan, para no sacar más
+ * efectivo del que hay.
  * @param {TransaccionPrisma} tx
  * @param {{ id: string, montoInicial: Prisma.Decimal }} turno
  * @returns {Promise<ResumenTurno>}
  */
-async function calcularResumen(tx, turno) {
+export async function calcularResumen(tx, turno) {
   // 1. Sumar los pagos del turno agrupados por método.
   const pagos = await tx.pago.groupBy({
     by: ['metodo'],
@@ -396,8 +400,17 @@ async function calcularResumen(tx, turno) {
   const retiros = aDecimal(delTipo('retiro')?._sum.monto ?? 0);
   const egresos = aDecimal(delTipo('egreso')?._sum.monto ?? 0);
 
-  // 5. Totales. Lo pagado con puntos se vendió pero no entró plata. Las propinas en efectivo están
-  //    en el cajón; lo retirado y lo pagado con el efectivo ya no.
+  // 5. Devoluciones cuyo efectivo salió de este cajón (SuperZenda). La venta original sigue
+  //    contando en el turno en que se cobró: la devolución es dinero que sale ahora.
+  const { _sum: devuelto, _count: devoluciones } = await tx.devolucion.aggregate({
+    where: { turnoId: turno.id },
+    _sum: { valor: true, efectivo: true },
+    _count: { _all: true },
+  });
+  const efectivoDevuelto = aDecimal(devuelto.efectivo ?? 0);
+
+  // 6. Totales. Lo pagado con puntos se vendió pero no entró plata. Las propinas en efectivo están
+  //    en el cajón; lo retirado, lo pagado con el efectivo y lo devuelto a los clientes ya no.
   const totalVendido = Object.values(porMetodo)
     .reduce((total, monto) => total.plus(monto))
     .minus(propinas);
@@ -405,7 +418,8 @@ async function calcularResumen(tx, turno) {
   const efectivoEsperado = aDecimal(turno.montoInicial)
     .plus(porMetodo.efectivo)
     .minus(retiros)
-    .minus(egresos);
+    .minus(egresos)
+    .minus(efectivoDevuelto);
 
   return {
     ventasPorMetodo: /** @type {Record<MetodoPago, string>} */ (
@@ -417,6 +431,11 @@ async function calcularResumen(tx, turno) {
     retiros: retiros.toFixed(2),
     egresos: egresos.toFixed(2),
     aperturasDelCajon: delTipo('apertura_cajon')?._count._all ?? 0,
+    devoluciones: {
+      cantidad: devoluciones._all,
+      valor: aDecimal(devuelto.valor ?? 0).toFixed(2),
+      efectivo: efectivoDevuelto.toFixed(2),
+    },
     efectivoEsperado: efectivoEsperado.toFixed(2),
     pedidos: {
       pagados: contar(['pagado']),

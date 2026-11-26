@@ -4,8 +4,7 @@
 // `cajaId`: en un supermercado (SuperZenda) cada equipo de caja dice cuál es la suya. En un
 // restaurante no va (tiene una sola caja). Lo revisa el servicio, que sabe el tipo del negocio.
 import { z } from 'zod';
-import { esquemaId, esquemaMonto } from '../../lib/esquemas.js';
-import { esquemaPin } from '../autorizaciones/autorizaciones.schemas.js';
+import { esquemaId, esquemaMonto, esquemaPin } from '../../lib/esquemas.js';
 
 /**
  * Lo que pasa con el efectivo de un turno sin ser una venta (SuperZenda):

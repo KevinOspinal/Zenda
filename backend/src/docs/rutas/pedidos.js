@@ -29,6 +29,7 @@ const ANULAN = /** @type {const} */ ([
   'dueno',
   'administrador',
   'supervisor',
+  'cajero',
 ]);
 
 const idPedido = parametros('path', esquemaParamsId, {
@@ -636,18 +637,33 @@ cliente en efectivo (\`recibido\`) queda guardado en el pago, para mostrar el ca
       descripcion: `
 Anula un pedido abierto o cobrado. Exige un **motivo** y queda en la **auditoría**.
 
+**Quién anula**
+- El supervisor, el administrador y el dueño, ellos mismos.
+- En un supermercado (SuperZenda), también el **cajero**, con la autorización de un
+  supervisor, administrador o dueño: envía \`supervisorId\` y su \`pin\` (ver
+  \`GET /autorizaciones/quienes-autorizan\`). Sin ellos, 422 \`PIN_REQUERIDO\`; con un PIN
+  equivocado, 422 \`PIN_INCORRECTO\` (tras 5 seguidos se bloquea: 423 \`PIN_BLOQUEADO\`).
+  Quién autorizó queda en la auditoría.
+- En un restaurante el cajero no anula (403).
+
 **Qué pasa al anular**
 - La mesa queda **libre** (si el pedido la ocupaba).
 - Si estaba cobrado: sus pagos **salen del resumen de caja** y el inventario descontado
   **se devuelve**.
 - Un pedido cobrado solo se anula mientras su **turno de caja siga abierto**, para no
   alterar un arqueo ya cerrado (si no, 409 \`TURNO_CERRADO\`).
+- Una venta con **devoluciones** ya no se anula (409 \`VENTA_CON_DEVOLUCIONES\`): lo que queda
+  se devuelve con \`POST /devoluciones\`.
 
 📡 Avisa en tiempo real: \`pedido:anulado\` y \`mesa:estado\`.`,
       parametros: idPedido,
       cuerpo: cuerpo(esquemaAnular, {
         ejemplo: { motivo: 'El cliente se fue sin pedir' },
-        descripciones: { motivo: 'Por qué se anula. Queda en la auditoría.' },
+        descripciones: {
+          motivo: 'Por qué se anula. Queda en la auditoría.',
+          supervisorId: 'Solo si anula un cajero (SuperZenda): quién autoriza.',
+          pin: 'Solo si anula un cajero (SuperZenda): el PIN de quien autoriza.',
+        },
       }),
       respuestas: {
         200: respuesta('Pedido anulado.', {
@@ -657,7 +673,7 @@ Anula un pedido abierto o cobrado. Exige un **motivo** y queda en la **auditorí
           mesa: { ...PEDIDO.mesa, estado: 'libre' },
         }),
       },
-      errores: ['400', '404', '409'],
+      errores: ['400', '403', '404', '409', '422', '423'],
     }),
   },
 

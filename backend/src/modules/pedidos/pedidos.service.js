@@ -36,6 +36,7 @@ import {
   exigirQuePuedaUsarElTurno,
   turnoParaTomarPedido,
 } from '../caja/turnoAbierto.js';
+import { quienAutoriza } from '../autorizaciones/autorizaciones.service.js';
 import { exigirQueTengaModulo, tieneModulo } from '../negocios/modulosDelNegocio.js';
 import { tipoDelNegocio } from '../negocios/nichoDelNegocio.js';
 import {
@@ -866,13 +867,22 @@ function ventaRepetida(pedido) {
  * Anula un pedido. Es una acción sensible: exige motivo y queda en la auditoría.
  * Un pedido cobrado solo se puede anular mientras su turno de caja siga abierto,
  * para no alterar un arqueo ya cerrado.
+ *
+ * Quién anula: el supervisor, el administrador y el dueño, ellos mismos. En un supermercado
+ * (SuperZenda) también el cajero, con la autorización de uno de ellos con su PIN, como al
+ * cancelar una venta en la caja. Quién autorizó queda en la auditoría.
  * @param {DatosSesion} sesion
  * @param {string} pedidoId
- * @param {{ motivo: string }} datos
+ * @param {{ motivo: string, supervisorId?: string, pin?: string }} datos
+ * @throws {AppError} 404 PEDIDO_NO_ENCONTRADO o AUTORIZADOR_NO_ENCONTRADO; 409 PEDIDO_ANULADO,
+ *   TURNO_CERRADO o VENTA_CON_DEVOLUCIONES; 403 SIN_PERMISO; 422 PIN_REQUERIDO o PIN_INCORRECTO;
+ *   423 PIN_BLOQUEADO.
  */
-export function anularPedido(sesion, pedidoId, { motivo }) {
-  return conNegocio(sesion.tenantId, async (tx) => {
-    // 1. Buscar el pedido con su turno.
+export async function anularPedido(sesion, pedidoId, { motivo, supervisorId, pin }) {
+  // Los errores del PIN se devuelven en vez de lanzarse dentro de la transacción: así se guarda
+  // el intento fallido (lanzar dentro desharía ese cambio).
+  const resultado = await conNegocio(sesion.tenantId, async (tx) => {
+    // 1. Buscar el pedido con su turno. Si no se puede anular, no se gasta un intento del PIN.
     const pedido = await tx.pedido.findUnique({
       where: { id: pedidoId },
       include: { turno: true },
@@ -888,8 +898,21 @@ export function anularPedido(sesion, pedidoId, { motivo }) {
         'El pedido se cobró en un turno de caja ya cerrado; no se puede anular',
       );
     }
+    // Una venta con devoluciones ya devolvió parte del dinero y del inventario: anularla los
+    // devolvería otra vez. Lo que queda se devuelve como otra devolución (SuperZenda).
+    if (await tx.devolucion.count({ where: { pedidoId } })) {
+      throw new AppError(
+        409,
+        'VENTA_CON_DEVOLUCIONES',
+        'Esta venta ya tiene devoluciones: devuelve el resto de productos en vez de anularla',
+      );
+    }
 
-    // 2. Anular. La condición de estado evita anular dos veces.
+    // 2. Quién autoriza: quien anula, si puede; si es un cajero, el elegido con su PIN.
+    const quien = await quienAutorizaLaAnulacion(tx, sesion, { supervisorId, pin });
+    if ('error' in quien) return quien;
+
+    // 3. Anular. La condición de estado evita anular dos veces.
     const actualizados = await tx.pedido.updateMany({
       where: { id: pedidoId, estado: { not: 'anulado' } },
       data: { estado: 'anulado', cerradoEn: pedido.cerradoEn ?? new Date() },
@@ -898,26 +921,50 @@ export function anularPedido(sesion, pedidoId, { motivo }) {
       throw new AppError(409, 'PEDIDO_ANULADO', 'El pedido ya está anulado');
     }
 
-    // 3. Actualizar la mesa: el pedido anulado ya no la ocupa (ni sus platos, si se cobró).
+    // 4. Actualizar la mesa: el pedido anulado ya no la ocupa (ni sus platos, si se cobró).
     if (pedido.mesaId) await actualizarEstadoMesa(tx, pedido.mesaId);
 
-    // 4. Si estaba cobrado, devolver al inventario lo que se descontó y deshacer los puntos de
+    // 5. Si estaba cobrado, devolver al inventario lo que se descontó y deshacer los puntos de
     //    la venta (se devuelven los usados y se quitan los ganados).
     if (pedido.estado === 'pagado') {
       await devolverInventarioPorAnulacion(tx, sesion.tenantId, pedidoId, sesion.usuarioId);
       await revertirPuntosDeLaVenta(tx, sesion, pedidoId);
     }
 
-    // 5. Auditoría.
+    // 6. Auditoría. Si autorizó otra persona (un cajero que pidió el PIN), queda quién fue.
+    const autorizoOtro = quien.usuario.id !== sesion.usuarioId;
     await registrarAuditoria(tx, sesion, {
       accion: ACCIONES.ANULAR_VENTA,
       entidad: 'pedidos',
       entidadId: pedidoId,
-      detalle: { motivo, estadoAnterior: pedido.estado, total: pedido.total.toFixed(2) },
+      detalle: {
+        motivo,
+        estadoAnterior: pedido.estado,
+        total: pedido.total.toFixed(2),
+        ...(autorizoOtro ? { autorizadoPor: quien.usuario } : {}),
+      },
     });
 
-    return cargarPedido(tx, pedidoId, sesion);
+    return { pedido: await cargarPedido(tx, pedidoId, sesion) };
   });
+
+  if ('error' in resultado) throw resultado.error;
+  return resultado.pedido;
+}
+
+/**
+ * Quién autoriza una anulación. El cajero solo anula en un supermercado y con el PIN de quien
+ * autoriza: un restaurante no tiene supervisores ni PIN, y allí anulan el administrador y el
+ * dueño. Devuelve el error del PIN en vez de lanzarlo (ver anularPedido).
+ * @param {TransaccionPrisma} tx
+ * @param {DatosSesion} sesion
+ * @param {{ supervisorId?: string, pin?: string }} credenciales
+ */
+async function quienAutorizaLaAnulacion(tx, sesion, credenciales) {
+  if (sesion.rol === 'cajero' && (await tipoDelNegocio(tx, sesion.tenantId)) !== 'supermercado') {
+    throw new AppError(403, 'SIN_PERMISO', 'No tiene permiso para esta acción');
+  }
+  return quienAutoriza(tx, sesion, credenciales);
 }
 
 // ───────────────────────────── Domicilios ─────────────────────────────

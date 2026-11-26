@@ -55,7 +55,9 @@ BEGIN
     'items_compra',
     'pagos_proveedor',
     'movimientos_puntos',
-    'promociones'
+    'promociones',
+    'devoluciones',
+    'items_devolucion'
   ]
   LOOP
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tabla);

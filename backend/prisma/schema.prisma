@@ -357,6 +357,8 @@ model Tenant {
   pieRecibo         String?         @map("pie_recibo") @db.VarChar(200)
   // Último número de recibo de venta que se dio (numeración propia y continua).
   ultimoRecibo      Int             @default(0) @map("ultimo_recibo")
+  // Último número de comprobante de devolución (SuperZenda), con la misma regla.
+  ultimaDevolucion  Int             @default(0) @map("ultima_devolucion")
   // Cobro por Bre-B (transferencias inmediatas): salen en la precuenta y en el cobro por
   // transferencia. La llave es la del negocio en su banco (celular, correo, documento,
   // @alfanumérica o código de comercio). Del QR se guarda su contenido (el texto que lleva el
@@ -405,6 +407,8 @@ model Tenant {
   productosGrupos       ProductoGrupoOpciones[]
   opcionesItems         ItemPedidoOpcion[]
   promociones           Promocion[]
+  devoluciones          Devolucion[]
+  itemsDevolucion       ItemDevolucion[]
 
   @@map("tenants")
 }
@@ -429,20 +433,22 @@ model Usuario {
   pinBloqueadoHasta DateTime?  @map("pin_bloqueado_hasta") @db.Timestamptz(6)
   creadoEn          DateTime   @default(now()) @map("creado_en") @db.Timestamptz(6)
 
-  tenant                 Tenant                 @relation(fields: [tenantId], references: [id])
-  sesiones               SesionUsuario[]
-  turnosAbiertos         TurnoCaja[]            @relation("TurnoAbiertoPor")
-  turnosCerrados         TurnoCaja[]            @relation("TurnoCerradoPor")
-  movimientosCaja        MovimientoCaja[]       @relation("MovimientoHechoPor")
-  movimientosAutorizados MovimientoCaja[]       @relation("MovimientoAutorizadoPor")
-  movimientosInventario  MovimientoInventario[] @relation("MovimientoInventarioHechoPor")
-  comprasRegistradas     Compra[]               @relation("CompraRegistradaPor")
-  pagosProveedor         PagoProveedor[]        @relation("PagoProveedorRegistradoPor")
-  movimientosPuntos      MovimientoPuntos[]     @relation("MovimientoPuntosHechoPor")
-  pedidosAtendidos       Pedido[]
-  auditoria              Auditoria[]
+  tenant                  Tenant                 @relation(fields: [tenantId], references: [id])
+  sesiones                SesionUsuario[]
+  turnosAbiertos          TurnoCaja[]            @relation("TurnoAbiertoPor")
+  turnosCerrados          TurnoCaja[]            @relation("TurnoCerradoPor")
+  movimientosCaja         MovimientoCaja[]       @relation("MovimientoHechoPor")
+  movimientosAutorizados  MovimientoCaja[]       @relation("MovimientoAutorizadoPor")
+  movimientosInventario   MovimientoInventario[] @relation("MovimientoInventarioHechoPor")
+  comprasRegistradas      Compra[]               @relation("CompraRegistradaPor")
+  pagosProveedor          PagoProveedor[]        @relation("PagoProveedorRegistradoPor")
+  movimientosPuntos       MovimientoPuntos[]     @relation("MovimientoPuntosHechoPor")
+  devolucionesHechas      Devolucion[]           @relation("DevolucionHechaPor")
+  devolucionesAutorizadas Devolucion[]           @relation("DevolucionAutorizadaPor")
+  pedidosAtendidos        Pedido[]
+  auditoria               Auditoria[]
   // Solo los usuarios con rol domiciliario: el domiciliario al que corresponde su acceso.
-  domiciliario           Domiciliario?
+  domiciliario            Domiciliario?
 
   @@unique([tenantId, email])
   @@map("usuarios")
@@ -540,6 +546,7 @@ model Producto {
   // Códigos de barras con los que se escanea (puede tener varios: presentaciones, proveedores).
   codigos     CodigoBarras[]
   promociones Promocion[]
+  devueltos   ItemDevolucion[]
 
   @@unique([tenantId, plu])
   @@index([tenantId, categoriaId])
@@ -697,12 +704,14 @@ model TurnoCaja {
   // Efectivo contado al cerrar (arqueo).
   montoContado Decimal?  @map("monto_contado") @db.Decimal(14, 2)
 
-  tenant      Tenant           @relation(fields: [tenantId], references: [id])
-  caja        Caja?            @relation(fields: [cajaId], references: [id], onDelete: Restrict)
-  abiertoPor  Usuario          @relation("TurnoAbiertoPor", fields: [abiertoPorId], references: [id])
-  cerradoPor  Usuario?         @relation("TurnoCerradoPor", fields: [cerradoPorId], references: [id])
-  pedidos     Pedido[]
-  movimientos MovimientoCaja[]
+  tenant       Tenant           @relation(fields: [tenantId], references: [id])
+  caja         Caja?            @relation(fields: [cajaId], references: [id], onDelete: Restrict)
+  abiertoPor   Usuario          @relation("TurnoAbiertoPor", fields: [abiertoPorId], references: [id])
+  cerradoPor   Usuario?         @relation("TurnoCerradoPor", fields: [cerradoPorId], references: [id])
+  pedidos      Pedido[]
+  movimientos  MovimientoCaja[]
+  // Devoluciones cuyo dinero salió del cajón en este turno (SuperZenda).
+  devoluciones Devolucion[]
 
   // Los índices únicos parciales (un turno abierto por caja, por persona y, en los
   // restaurantes, por negocio) están en la migración varias_cajas: Prisma no los expresa.
@@ -927,6 +936,7 @@ model Pedido {
   entrega            EntregaDomicilio?
   recibo             ReciboVenta?
   movimientosPuntos  MovimientoPuntos[]
+  devoluciones       Devolucion[]
 
   @@unique([tenantId, uuidOffline])
   @@index([tenantId, abiertoEn])
@@ -1034,6 +1044,7 @@ model ItemPedido {
   producto  Producto           @relation(fields: [productoId], references: [id])
   promocion Promocion?         @relation(fields: [promocionId], references: [id], onDelete: SetNull)
   opciones  ItemPedidoOpcion[]
+  devueltos ItemDevolucion[]
 
   @@unique([tenantId, claveIdempotencia])
   @@index([tenantId, pedidoId])
@@ -1207,6 +1218,9 @@ enum TipoMovimientoPuntos {
   usados
   // Se anuló la venta: se le devuelven los usados y se le quitan los ganados.
   anulacion
+  // Devolvió productos de la venta: se le devuelve la parte de los usados y se le quita la
+  // parte de los ganados que corresponde a lo devuelto.
+  devolucion
 
   @@map("tipo_movimiento_puntos")
 }
@@ -1279,4 +1293,77 @@ model Promocion {
 
   @@index([tenantId, productoId])
   @@map("promociones")
+}
+
+// ───────────────────────────── Devoluciones (SuperZenda) ─────────────────────────────
+
+/// Productos que un cliente devuelve de una venta cobrada, o que cambia por otros. Reglas:
+/// - Se devuelve lo que pagó de verdad por esas unidades (con el descuento de la promoción
+///   repartido), hasta 30 días después de la compra.
+/// - El dinero sale en efectivo del cajón del turno abierto donde se hace. Lo que pagó con
+///   puntos vuelve en puntos.
+/// - Cada producto vuelve al inventario o, si llegó dañado, sale como merma.
+/// Tiene numeración propia y continua: el número del comprobante de devolución.
+model Devolucion {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  numero            Int
+  // La venta de donde salen los productos.
+  pedidoId          String   @map("pedido_id") @db.Uuid
+  // El turno de cuyo cajón sale el efectivo: el abierto en la caja donde se hace.
+  turnoId           String   @map("turno_id") @db.Uuid
+  // Lo que vale lo devuelto: lo que el cliente pagó por esas unidades.
+  valor             Decimal  @db.Decimal(14, 2)
+  // Lo que sale del cajón. El resto (valor − efectivo) vuelve en puntos.
+  efectivo          Decimal  @db.Decimal(14, 2)
+  // Puntos que le corresponden por lo devuelto: los que había usado para pagar (se le
+  // devuelven) y los que había ganado con la compra (se le quitan).
+  puntosDevueltos   Int      @default(0) @map("puntos_devueltos")
+  puntosQuitados    Int      @default(0) @map("puntos_quitados")
+  motivo            String   @db.VarChar(300)
+  // El cliente se lleva otros productos a cambio (es un cambio, no solo una devolución).
+  esCambio          Boolean  @default(false) @map("es_cambio")
+  hechaPorId        String   @map("hecha_por") @db.Uuid
+  autorizadaPorId   String   @map("autorizada_por") @db.Uuid
+  // Datos del negocio con que se emitió el comprobante, para reimprimirlo igual.
+  encabezado        Json
+  // Lo genera la caja: si la misma devolución llega dos veces, no se devuelve el dinero dos veces.
+  claveIdempotencia String   @map("clave_idempotencia") @db.Uuid
+  creadoEn          DateTime @default(now()) @map("creado_en") @db.Timestamptz(6)
+
+  tenant        Tenant           @relation(fields: [tenantId], references: [id])
+  pedido        Pedido           @relation(fields: [pedidoId], references: [id])
+  turno         TurnoCaja        @relation(fields: [turnoId], references: [id])
+  hechaPor      Usuario          @relation("DevolucionHechaPor", fields: [hechaPorId], references: [id])
+  autorizadaPor Usuario          @relation("DevolucionAutorizadaPor", fields: [autorizadaPorId], references: [id])
+  items         ItemDevolucion[]
+
+  @@unique([tenantId, numero])
+  @@unique([tenantId, claveIdempotencia])
+  @@index([tenantId, pedidoId])
+  @@index([tenantId, turnoId])
+  @@index([tenantId, creadoEn])
+  @@map("devoluciones")
+}
+
+/// Un producto devuelto: de qué línea de la venta sale, cuánto y lo que vale.
+model ItemDevolucion {
+  id           String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String  @map("tenant_id") @db.Uuid
+  devolucionId String  @map("devolucion_id") @db.Uuid
+  itemPedidoId String  @map("item_pedido_id") @db.Uuid
+  productoId   String  @map("producto_id") @db.Uuid
+  cantidad     Decimal @db.Decimal(12, 3)
+  valor        Decimal @db.Decimal(14, 2)
+  // Llegó dañado: no vuelve a la venta, sale del inventario como merma.
+  danado       Boolean @default(false)
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  devolucion Devolucion @relation(fields: [devolucionId], references: [id], onDelete: Cascade)
+  itemPedido ItemPedido @relation(fields: [itemPedidoId], references: [id])
+  producto   Producto   @relation(fields: [productoId], references: [id])
+
+  @@index([tenantId, devolucionId])
+  @@index([itemPedidoId])
+  @@map("items_devolucion")
 }

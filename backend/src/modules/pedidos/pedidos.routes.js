@@ -8,7 +8,8 @@
 //   cobrados que no van a cocina): cajero, administrador, dueño y administrador de Zenda.
 //   Registrar un domicilio también (lo revisa el servicio). El domiciliario consulta y entrega
 //   solo los domicilios que lleva él (lo revisa el servicio).
-// - Anular: administrador, dueño y administrador de Zenda.
+// - Anular: supervisor, administrador, dueño y administrador de Zenda. En un supermercado también
+//   el cajero, con el PIN de quien autoriza (lo revisa el servicio).
 // La cocina (enviar y avanzar los platos) y dividir la cuenta son de los restaurantes: en un
 // supermercado lo vendido sale con el cliente al cobrar.
 import { Router } from 'express';
@@ -46,8 +47,16 @@ const cobran = permitirRoles(
   'supervisor',
   'cajero',
 );
-// El supervisor (SuperZenda) también anula: es quien autoriza lo delicado en las cajas.
-const anulan = permitirRoles('administrador_zenda', 'dueno', 'administrador', 'supervisor');
+// El supervisor (SuperZenda) también anula: es quien autoriza lo delicado en las cajas. El cajero
+// de un supermercado anula con su autorización (el PIN); en un restaurante, no (lo revisa el
+// servicio).
+const anulan = permitirRoles(
+  'administrador_zenda',
+  'dueno',
+  'administrador',
+  'supervisor',
+  'cajero',
+);
 const soloRestaurantes = exigirNicho('restaurante');
 const entregan = permitirRoles(
   'administrador_zenda',

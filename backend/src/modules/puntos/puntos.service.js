@@ -8,6 +8,8 @@
 //   (redondeando hacia arriba). Si no le alcanzan, se rechaza y se dice cuántos tiene.
 // - Si se anula la venta, se le devuelven los que usó y se le quitan los que ganó (nunca queda
 //   en negativo: si ya los gastó, queda en 0).
+// - Si devuelve productos, lo mismo con la parte que corresponde a lo devuelto (ver
+//   devoluciones/calculoDevoluciones.js).
 // Cada cambio queda en movimientos_puntos con los puntos que le quedaron (su historial).
 import { aDecimal, formatearPesos, sumar } from '../../lib/dinero.js';
 import { AppError } from '../../lib/errors.js';
@@ -146,6 +148,31 @@ export async function revertirPuntosDeLaVenta(tx, sesion, pedidoId) {
   }
 }
 
+/**
+ * Ajusta los puntos de un cliente por productos que devolvió: le devuelve la parte de los que
+ * usó y le quita la parte de los que ganó. Corre dentro de la devolución. Nunca queda en
+ * negativo: si ya gastó los que ganó, queda en 0.
+ * @param {TransaccionPrisma} tx
+ * @param {DatosSesion} sesion
+ * @param {{ clienteId: string, pedidoId: string, devueltos: number, quitados: number }} datos
+ * @returns {Promise<number>} Lo que cambiaron de verdad sus puntos (positivo si ganó).
+ */
+export async function ajustarPuntosPorDevolucion(tx, sesion, datos) {
+  const { clienteId, pedidoId, devueltos, quitados } = datos;
+  if (devueltos === quitados) return 0;
+  const cliente = await bloquearCliente(tx, clienteId);
+  const saldo = Math.max(cliente.puntos + devueltos - quitados, 0);
+  if (saldo === cliente.puntos) return 0;
+  await tx.cliente.update({ where: { id: clienteId }, data: { puntos: saldo } });
+  await guardarMovimiento(tx, sesion, clienteId, {
+    tipo: 'devolucion',
+    puntos: saldo - cliente.puntos,
+    saldo,
+    pedidoId,
+  });
+  return saldo - cliente.puntos;
+}
+
 // ───────────────────────────── Para consultar ─────────────────────────────
 
 /**
@@ -248,7 +275,7 @@ async function bloquearCliente(tx, clienteId) {
  * @param {TransaccionPrisma} tx
  * @param {DatosSesion} sesion
  * @param {string} clienteId
- * @param {{ tipo: 'ganados' | 'usados' | 'anulacion', puntos: number, saldo: number,
+ * @param {{ tipo: 'ganados' | 'usados' | 'anulacion' | 'devolucion', puntos: number, saldo: number,
  *   pedidoId: string }} movimiento
  */
 function guardarMovimiento(tx, sesion, clienteId, movimiento) {

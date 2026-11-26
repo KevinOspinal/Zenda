@@ -345,7 +345,8 @@ Quién hizo cada acción sensible y cuándo. Los registros **nunca se editan ni 
 | Acción | Cuándo se registra | Qué guarda en \`detalle\` |
 |---|---|---|
 | \`cambiar_precio\` | Se edita el precio de un producto | Producto, precio anterior y nuevo |
-| \`anular_venta\` | Se anula un pedido | Motivo, estado anterior y total |
+| \`anular_venta\` | Se anula un pedido | Motivo, estado anterior, total y, si la anuló un cajero, quién la autorizó |
+| \`devolver_productos\` | El cliente devuelve o cambia productos de una venta (SuperZenda) | Número, recibo, motivo, valor, efectivo, productos y, si la hizo un cajero, quién la autorizó |
 | \`cerrar_caja\` | Se cierra un turno | Arqueo y ventas por método |
 | \`ajustar_inventario\` | Se registra un ajuste de inventario | Producto, cantidad, motivo y stock antes y después |
 | \`crear_usuario\` | El dueño crea un empleado | Nombre, correo y rol |

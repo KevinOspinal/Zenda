@@ -59,7 +59,8 @@ cuánto vale un punto al pagar). Las reglas se cambian en PATCH /negocios/actual
       descripcion: `
 Los puntos del cliente, lo que valen, las reglas del programa y su historial del más reciente al
 más antiguo (máximo 200): \`ganados\` con una compra, \`usados\` para pagar (en negativo) y
-\`anulacion\` (se anuló la venta), cada uno con los puntos que le quedaron (\`saldo\`).
+\`anulacion\` (se anuló la venta) y \`devolucion\` (devolvió productos de la venta), cada uno
+con los puntos que le quedaron (\`saldo\`).
 
 Para pagar con puntos, cobre la venta con el método \`puntos\` y el \`clienteId\` (POST /ventas):
 se descuentan los puntos que cubren ese valor; si no le alcanzan responde 422

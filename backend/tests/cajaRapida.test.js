@@ -3,6 +3,7 @@
 // - El rol supervisor: solo en SuperZenda; vende, cobra, maneja la caja y anula.
 // - El PIN de autorización: se crea con la contraseña, no puede ser fácil, se bloquea tras
 //   varios intentos y lo que autoriza queda en la auditoría.
+// - Anular una venta cobrada: la cajera lo hace con el PIN de quien autoriza.
 // - La venta en un paso: crea y cobra de una vez, sin duplicarse si llega dos veces, y no cobra
 //   un total distinto al que vio el cliente.
 // - Las etiquetas de la balanza (PLU y peso) y las teclas rápidas.
@@ -371,6 +372,104 @@ describe('autorizaciones en la caja', () => {
     expect(dueno.status).toBe(404);
     expect(cajero.status).toBe(404);
     expect(cajero.body.error.code).toBe('AUTORIZADOR_NO_ENCONTRADO');
+  });
+});
+
+describe('anular una venta cobrada', () => {
+  /** Ventas de estas pruebas: al final se anulan las que queden, para no mover el inventario. */
+  const vendidas = /** @type {string[]} */ ([]);
+
+  afterAll(async () => {
+    for (const pedidoId of vendidas) {
+      await llamar('post', `/pedidos/${pedidoId}/anular`, superAhorro.encabezados.supervisor, {
+        motivo: 'Limpieza de la prueba',
+      });
+    }
+  });
+
+  /** Vende con la cajera y devuelve el id del pedido. */
+  async function venderConLaCajera() {
+    const vendida = await llamar('post', '/ventas', superAhorro.encabezados.cajero, venta());
+    expect(vendida.status).toBe(201);
+    vendidas.push(vendida.body.pedido.id);
+    return /** @type {string} */ (vendida.body.pedido.id);
+  }
+
+  /** @param {string} pedidoId */
+  const anular = (pedidoId, /** @type {Record<string, unknown>} */ credenciales = {}) =>
+    llamar('post', `/pedidos/${pedidoId}/anular`, superAhorro.encabezados.cajero, {
+      motivo: 'Se cobró dos veces',
+      ...credenciales,
+    });
+
+  const stockDelArroz = async () =>
+    (
+      await conNegocio(superAhorro.tenantId, (tx) =>
+        tx.producto.findUniqueOrThrow({ where: { id: arroz }, select: { stock: true } }),
+      )
+    ).stock.toFixed(0);
+
+  it('la cajera necesita el PIN de quien autoriza; uno equivocado no anula', async () => {
+    const pedidoId = await venderConLaCajera();
+
+    const sinPin = await anular(pedidoId);
+    const conPinEquivocado = await anular(pedidoId, {
+      supervisorId: superAhorro.usuarios.supervisor,
+      pin: '9999',
+    });
+    const pedido = await llamar('get', `/pedidos/${pedidoId}`, superAhorro.encabezados.cajero);
+
+    expect(sinPin.status).toBe(422);
+    expect(sinPin.body.error.code).toBe('PIN_REQUERIDO');
+    expect(conPinEquivocado.status).toBe(422);
+    expect(conPinEquivocado.body.error.code).toBe('PIN_INCORRECTO');
+    expect(pedido.body.estado).toBe('pagado');
+  });
+
+  it('con el PIN correcto anula, devuelve el inventario y queda quién autorizó', async () => {
+    const pedidoId = await venderConLaCajera();
+    const stockAntes = await stockDelArroz();
+
+    const anulada = await anular(pedidoId, {
+      supervisorId: superAhorro.usuarios.supervisor,
+      pin: '4831',
+    });
+    const registro = await conNegocio(superAhorro.tenantId, (tx) =>
+      tx.auditoria.findFirst({ where: { accion: 'anular_venta', entidadId: pedidoId } }),
+    );
+
+    expect(anulada.status).toBe(200);
+    expect(anulada.body.estado).toBe('anulado');
+    expect(Number(await stockDelArroz())).toBe(Number(stockAntes) + 2);
+    expect(registro).toMatchObject({
+      usuarioId: superAhorro.usuarios.cajero,
+      detalle: {
+        motivo: 'Se cobró dos veces',
+        estadoAnterior: 'pagado',
+        total: '17200.00',
+        autorizadoPor: { id: superAhorro.usuarios.supervisor, nombre: 'supervisor 617000001' },
+      },
+    });
+  });
+
+  it('el PIN solo se envía junto con quien autoriza', async () => {
+    const pedidoId = await venderConLaCajera();
+
+    const soloPin = await anular(pedidoId, { pin: '4831' });
+
+    expect(soloPin.status).toBe(400);
+  });
+
+  it('la lista de recibos dice si la venta se anuló y si su turno sigue abierto', async () => {
+    const pedidoId = await venderConLaCajera();
+    await anular(pedidoId, { supervisorId: superAhorro.usuarios.supervisor, pin: '4831' });
+
+    const recibos = await llamar('get', '/recibos', superAhorro.encabezados.cajero);
+    const delPedido = recibos.body.find(
+      (/** @type {any} */ recibo) => recibo.pedidoId === pedidoId,
+    );
+
+    expect(delPedido.pedido).toMatchObject({ estado: 'anulado', turno: { cerradoEn: null } });
   });
 });
 

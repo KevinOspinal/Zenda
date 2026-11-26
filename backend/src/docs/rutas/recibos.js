@@ -15,6 +15,11 @@ Los últimos 20 recibos de venta del negocio, del más reciente al más antiguo,
 de su pedido (mesa o número y cliente, total y métodos de pago) para reconocerlo en la caja.
 Con \`?numero=7\`, solo ese recibo.
 
+El pedido trae también su \`estado\` (\`pagado\` o \`anulado\`) y si su turno de caja ya cerró
+(\`turno.cerradoEn\`): una venta cobrada se puede anular mientras su turno siga abierto
+(\`POST /pedidos/{id}/anular\`). En SuperZenda trae también sus \`devoluciones\` (lo que valió
+cada una): una venta con devoluciones ya no se anula.
+
 Solo los negocios que no facturan electrónicamente emiten recibos (al cobrar). Para
 reimprimir uno se trae su pedido completo con \`GET /pedidos/{id}\`: trae el recibo con los
 datos del negocio con que se emitió.`,
