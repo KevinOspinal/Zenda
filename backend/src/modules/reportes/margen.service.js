@@ -3,7 +3,9 @@
 // le costó al negocio y cuánto quedó.
 //
 // Reglas:
-// - Cuenta lo vendido en los pedidos pagados del periodo, como los demás reportes.
+// - Cuenta lo vendido en los pedidos pagados del periodo, como los demás reportes, menos lo
+//   devuelto en el periodo: su venta y su costo salen del margen. Si llegó dañado, la pérdida
+//   está en las mermas del inventario, no aquí.
 // - La venta es sin impuestos: el impuesto que se cobra es de la DIAN, no del negocio.
 // - El costo es el que tenía el producto al venderse (se copia en cada ítem). Las ventas de un
 //   producto sin costo no entran en el margen: se muestran aparte para completarlo.
@@ -26,7 +28,8 @@ export function obtenerMargen(sesion, rango) {
   const { tenantId } = sesion;
 
   return conNegocio(tenantId, async (tx) => {
-    // 1. Por producto: la venta sin impuesto de cada línea, separando las que tenían costo.
+    // 1. Por producto: la venta sin impuesto de cada línea, separando las que tenían costo. Lo
+    //    devuelto entra en negativo con el costo y la tasa de la línea vendida.
     /** @type {{ productoId: string, producto: string, categoria: string,
      *   cantidad: ValorNumerico, ventas: ValorNumerico, ventasConCosto: ValorNumerico,
      *   costo: ValorNumerico, lineasSinCosto: number }[]} */
@@ -38,6 +41,14 @@ export function obtenerMargen(sesion, rango) {
         JOIN pedidos pe ON pe.id = it.pedido_id
         WHERE pe.tenant_id = ${tenantId}::uuid AND pe.estado = 'pagado'
           AND pe.cerrado_en >= ${inicio} AND pe.cerrado_en < ${fin}
+        UNION ALL
+        SELECT idv.producto_id, -idv.cantidad, it.costo_unitario,
+               -idv.valor / (1 + it.tasa_impuesto / 100) AS venta
+        FROM items_devolucion idv
+        JOIN devoluciones de ON de.id = idv.devolucion_id
+        JOIN items_pedido it ON it.id = idv.item_pedido_id
+        WHERE de.tenant_id = ${tenantId}::uuid
+          AND de.creado_en >= ${inicio} AND de.creado_en < ${fin}
       )
       SELECT pr.id AS "productoId", pr.nombre AS producto, ca.nombre AS categoria,
              sum(li.cantidad) AS cantidad,
@@ -49,7 +60,8 @@ export function obtenerMargen(sesion, rango) {
       FROM lineas li
       JOIN productos pr  ON pr.id = li.producto_id
       JOIN categorias ca ON ca.id = pr.categoria_id
-      GROUP BY pr.id, pr.nombre, ca.nombre`;
+      GROUP BY pr.id, pr.nombre, ca.nombre
+      HAVING sum(li.cantidad) <> 0 OR sum(li.venta) <> 0`;
 
     // 2. Cada producto con su margen (null si nunca tuvo costo en el periodo).
     const productos = filas

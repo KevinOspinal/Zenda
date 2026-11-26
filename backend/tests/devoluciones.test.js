@@ -417,3 +417,50 @@ describe('devolver productos', () => {
     expect(enElRestaurante.status).toBe(403);
   });
 });
+
+describe('reportes con devoluciones', () => {
+  /** Los cuatro reportes de hoy, como los ve el dueño. */
+  async function reportesDeHoy() {
+    const [resumen, productos, metodos, margen] = await Promise.all(
+      ['resumen', 'por-producto', 'por-metodo-pago', 'margen'].map(
+        async (reporte) =>
+          (await llamar('get', `/reportes/${reporte}`, superAhorro.encabezados.dueno)).body,
+      ),
+    );
+    return { resumen, productos, metodos, margen };
+  }
+  /** @param {any} reportes */
+  const leche = (reportes) =>
+    reportes.productos.productos.find((/** @type {any} */ p) => p.producto === 'Leche entera 1 L');
+  /** @param {any} reportes */
+  const efectivo = (reportes) =>
+    Number(reportes.metodos.metodos.find((/** @type {any} */ m) => m.metodo === 'efectivo').total);
+
+  it('las ventas son netas: lo devuelto resta en el resumen, los productos, los pagos y el margen', async () => {
+    const { pedidoId, lineaLeche } = await vender();
+    const antes = await reportesDeHoy();
+
+    const devuelta = await devolver(pedidoId, [{ itemId: lineaLeche, cantidad: '1' }]);
+    const despues = await reportesDeHoy();
+    const sumaDe = (/** @type {any[]} */ filas) =>
+      filas.reduce((total, fila) => total + Number(fila.total), 0);
+
+    expect(devuelta.status).toBe(201);
+    // Resumen: el total baja lo que valía la leche (sin impuesto: el producto es exento); el
+    // número de ventas y lo cobrado no cambian.
+    expect(Number(despues.resumen.total)).toBe(Number(antes.resumen.total) - 3067);
+    expect(Number(despues.resumen.subtotal)).toBe(Number(antes.resumen.subtotal) - 3067);
+    expect(despues.resumen.impuestos).toBe(antes.resumen.impuestos);
+    expect(despues.resumen.ventasBrutas).toBe(antes.resumen.ventasBrutas);
+    expect(despues.resumen.ventas).toBe(antes.resumen.ventas);
+    expect(despues.resumen.devoluciones.cantidad).toBe(antes.resumen.devoluciones.cantidad + 1);
+    expect(sumaDe(despues.resumen.porDia)).toBe(Number(despues.resumen.total));
+    expect(sumaDe(despues.resumen.porHora)).toBe(Number(despues.resumen.total));
+    // Productos, pagos y margen.
+    expect(Number(leche(despues).cantidad)).toBe(Number(leche(antes).cantidad) - 1);
+    expect(Number(leche(despues).total)).toBe(Number(leche(antes).total) - 3067);
+    expect(efectivo(despues)).toBe(efectivo(antes) - 3067);
+    expect(Number(despues.metodos.total)).toBe(Number(antes.metodos.total) - 3067);
+    expect(Number(despues.margen.ventas)).toBe(Number(antes.margen.ventas) - 3067);
+  });
+});

@@ -37,6 +37,8 @@ const REGLAS_REPORTES = `
 - Una venta cuenta en el **día y la hora en que se cobró**, en hora de Colombia
   (un cobro a las 11:30 p. m. es de ese día, aunque en UTC ya sea el siguiente).
 - Solo cuentan los pedidos **pagados**. Los anulados no suman.
+- Las ventas son **netas**: las devoluciones (SuperZenda) restan en el día y la hora en que se
+  hicieron, aunque la compra sea de otro día.
 - Sin \`desde\` ni \`hasta\`, el reporte es del **día de hoy**.`;
 
 export const documentacionInventarioReportesAuditoria = {
@@ -184,11 +186,13 @@ Totales del periodo y su distribución en el tiempo.
 | Campo | Significado |
 |---|---|
 | \`ventas\` | Cuántos pedidos se cobraron |
-| \`total\` | Lo que pagaron los clientes (precios del menú) |
-| \`subtotal\` · \`impuestos\` | Base sin impuesto e INC, calculados como exige la DIAN |
+| \`total\` | Ventas netas: lo que pagaron los clientes menos lo devuelto en el periodo |
+| \`ventasBrutas\` | Lo que pagaron los clientes, sin restar las devoluciones |
+| \`subtotal\` · \`impuestos\` | Base sin impuesto e impuesto de las ventas netas |
 | \`propinas\` | Propinas del periodo. **No son ventas**: no suman al total |
-| \`ticketPromedio\` | Total ÷ ventas: lo que gasta en promedio cada venta |
+| \`ticketPromedio\` | Ventas brutas ÷ ventas: lo que gasta en promedio cada venta |
 | \`anulaciones\` | Ventas anuladas (no suman al total) |
+| \`devoluciones\` | SuperZenda: devoluciones del periodo y lo que valían (ya restado del total) |
 | \`porHora\` | Ventas por hora (0 a 23): muestra la **hora pico** |
 | \`porDia\` | Ventas de cada día del rango |
 | \`porTipo\` | Ventas por tipo de pedido: mesa, mostrador y domicilio (siempre los 3) |
@@ -200,12 +204,14 @@ ${REGLAS_REPORTES}`,
           rango: RANGO,
           ventas: 3,
           total: '58000.00',
+          ventasBrutas: '58000.00',
           subtotal: '53703.70',
           impuestos: '4296.30',
           ajusteRedondeo: '0.00',
           propinas: '2500.00',
           ticketPromedio: '19333.33',
           anulaciones: { cantidad: 1, total: '10000.00' },
+          devoluciones: { cantidad: 0, total: '0.00' },
           porHora: [
             { hora: 12, ventas: 1, total: '28000.00' },
             { hora: 13, ventas: 1, total: '18000.00' },
@@ -315,6 +321,9 @@ suma un pago a cada método.
 
 Los totales **incluyen las propinas**, porque el cliente las paga junto con la cuenta. Para
 ver las propinas aparte, usa \`GET /reportes/resumen\`.
+
+Las devoluciones restan por donde salió el dinero: del efectivo y, lo que se había pagado con
+puntos, de los puntos.
 ${REGLAS_REPORTES}`,
       parametros: parametrosRango,
       respuestas: {

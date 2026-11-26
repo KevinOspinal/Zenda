@@ -506,7 +506,8 @@ más ganancia dejó al que menos).
 - Si el costo de las compras trae IVA que el negocio puede descontar, este margen queda por
   debajo del real (pendiente de validar con el contador).
 
-Una venta cuenta en el día en que se cobró, en hora de Colombia; solo los pedidos pagados.`,
+Una venta cuenta en el día en que se cobró, en hora de Colombia; solo los pedidos pagados. Lo
+devuelto en el periodo resta su venta y su costo (si llegó dañado, la pérdida está en las mermas).`,
       parametros: parametros('query', esquemaRangoReporte, {
         desde: { descripcion: 'Primer día (AAAA-MM-DD). Sin fechas: hoy.', ejemplo: RANGO.desde },
         hasta: { descripcion: 'Último día, incluido. Máximo 366 días.', ejemplo: RANGO.hasta },
