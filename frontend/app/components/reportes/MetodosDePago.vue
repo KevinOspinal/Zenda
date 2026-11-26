@@ -3,6 +3,8 @@
   color de la paleta validada, separados por 2 px) y debajo la lista con el valor y el
   porcentaje de cada uno, que hace de leyenda. Incluye las propinas, porque se pagan junto
   con la cuenta.
+  La lista va en dos columnas solo si la tarjeta es ancha (consulta de contenedor): en PC la
+  tarjeta ocupa media pantalla y "Transferencia" no cabe junto a su valor en media columna.
 -->
 <script setup>
 const props = defineProps({
@@ -16,7 +18,7 @@ const conCobros = computed(() => props.metodos.filter((m) => aDecimal(m.total).g
 </script>
 
 <template>
-  <section class="space-y-4 rounded-xl bg-default p-5 ring-1 ring-default">
+  <section class="@container space-y-4 rounded-xl bg-default p-5 ring-1 ring-default">
     <header class="flex flex-wrap items-baseline justify-between gap-2">
       <div>
         <h2 class="text-lg font-semibold text-highlighted">Métodos de pago</h2>
@@ -43,7 +45,7 @@ const conCobros = computed(() => props.metodos.filter((m) => aDecimal(m.total).g
       />
     </div>
 
-    <ul class="grid gap-2 sm:grid-cols-2">
+    <ul class="grid gap-2 @xl:grid-cols-2">
       <li
         v-for="metodo in metodos"
         :key="metodo.metodo"
@@ -56,7 +58,7 @@ const conCobros = computed(() => props.metodos.filter((m) => aDecimal(m.total).g
         />
         <UIcon :name="METODOS_PAGO[metodo.metodo].icono" class="size-4 text-muted" />
         <span class="min-w-0 flex-1">
-          <span class="block font-medium text-highlighted">{{
+          <span class="block truncate font-medium text-highlighted">{{
             METODOS_PAGO[metodo.metodo].etiqueta
           }}</span>
           <span class="text-xs text-muted"
