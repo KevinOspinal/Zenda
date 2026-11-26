@@ -2,7 +2,8 @@
   Tablero del dueño: cómo va el negocio en el periodo elegido.
   - Indicadores: ventas (netas: ya restan las devoluciones, y lo dicen), número de ventas,
     ticket promedio, propinas (en SuperZenda, el margen) y anulaciones.
-  - SuperZenda: el margen por producto (lo vendido menos lo que costó).
+  - SuperZenda: el margen por producto (lo vendido menos lo que costó) y el informe del
+    periodo en Excel (planes Super y Super Pro).
   - Ventas por hora (con la hora pico) y, si el periodo tiene varios días, por día.
   - Productos más vendidos, métodos de pago, ventas por canal (tipo de pedido y origen) y las
     adiciones y opciones más pedidas (si se vendió alguna).
@@ -18,7 +19,7 @@ const porMetodo = ref(/** @type {any} */ (null));
 const porOpcion = ref(/** @type {any} */ (null));
 const margen = ref(/** @type {any} */ (null));
 const sesion = useSesionStore();
-/** El margen sale del costo de las compras: es de SuperZenda. */
+/** El margen sale del costo de las compras: es de SuperZenda (como el informe en Excel). */
 const conMargen = computed(() => sesion.tipoNegocio === 'supermercado');
 const cargando = ref(true);
 const error = ref('');
@@ -83,7 +84,11 @@ const ANCHO_DE_VENTAS = 'col-span-2 lg:col-span-4 xl:col-span-1';
 
 <template>
   <div class="space-y-6">
-    <SelectorPeriodo v-model="rango" />
+    <!-- En SuperZenda, el informe del periodo también se descarga en Excel. -->
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <SelectorPeriodo v-model="rango" />
+      <DescargarInformeExcel v-if="conMargen" :rango="rango" />
+    </div>
 
     <div v-if="cargando && !resumen" class="space-y-4">
       <div :class="CUADRICULA_INDICADORES">

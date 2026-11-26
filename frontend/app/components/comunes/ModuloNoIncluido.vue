@@ -4,7 +4,8 @@
   módulo mientras se veía). Dice qué es el módulo y en qué plan viene (el más sencillo del
   catálogo que lo trae; si su plan ya lo trae y Zenda se lo quitó, solo que no viene en su
   plan), y qué hacer según quién lo ve:
-  Va dentro de SegunElPlan (app.vue).
+  Va dentro de SegunElPlan (app.vue) y, con `en-ventana`, en una ventana sobre la pantalla
+  (por ejemplo, al tocar "Descargar Excel" en un plan que no lo trae).
   - El dueño: escribirle a Zenda por WhatsApp con el mensaje listo.
   - El administrador de Zenda: ir al plan del negocio, donde lo enciende.
   - Los demás: pedírselo al dueño.
@@ -17,6 +18,14 @@ const props = defineProps({
     type: /** @type {import('vue').PropType<import('~/utils/modulos.js').ClaveModulo>} */ (String),
     required: true,
   },
+  /** Ícono del módulo, si no es el de una sección del menú. */
+  icono: { type: String, default: '' },
+  /** Dentro de una ventana: sin marco propio, y "Ahora no" la cierra (en vez de ir al inicio). */
+  enVentana: { type: Boolean, default: false },
+});
+const emit = defineEmits({
+  /** Quien lo ve dijo "Ahora no" (solo en una ventana). */
+  cerrar: () => true,
 });
 
 const sesion = useSesionStore();
@@ -26,8 +35,11 @@ catalogo.cargar();
 
 const idTitulo = useId();
 const nombre = computed(() => nombreDelModulo(props.modulo));
-const icono = computed(
-  () => SECCIONES.find((seccion) => seccion.modulo === props.modulo)?.icono ?? 'i-lucide-lock',
+const iconoDelModulo = computed(
+  () =>
+    props.icono ||
+    SECCIONES.find((seccion) => seccion.modulo === props.modulo)?.icono ||
+    'i-lucide-lock',
 );
 const descripcion = computed(
   () => catalogo.modulos.find((modulo) => modulo.clave === props.modulo)?.descripcion ?? '',
@@ -66,10 +78,13 @@ const inicio = computed(() => (sesion.rol ? inicioDe(sesion.rol, sesion.modulos)
 </script>
 
 <template>
-  <div class="grid min-h-[60vh] place-items-center">
+  <div :class="!enVentana && 'grid min-h-[60vh] place-items-center'">
     <section
       :aria-labelledby="idTitulo"
-      class="relative isolate w-full max-w-lg overflow-hidden rounded-2xl bg-default p-6 text-center shadow-sm ring-1 ring-default motion-safe:animate-aparecer sm:p-8"
+      class="relative isolate w-full max-w-lg overflow-hidden bg-default p-6 text-center sm:p-8"
+      :class="
+        !enVentana && 'rounded-2xl shadow-sm ring-1 ring-default motion-safe:animate-aparecer'
+      "
     >
       <!-- Brillo suave de la marca detrás del ícono. -->
       <div
@@ -81,7 +96,7 @@ const inicio = computed(() => (sesion.rol ? inicioDe(sesion.rol, sesion.modulos)
         <div
           class="grid size-16 place-items-center rounded-2xl bg-primary-50 text-primary-600 ring-1 ring-primary-200 dark:bg-primary-400/10 dark:text-primary-300 dark:ring-primary-400/25"
         >
-          <UIcon :name="icono" class="size-8" />
+          <UIcon :name="iconoDelModulo" class="size-8" />
         </div>
         <span
           class="absolute -right-2 -bottom-2 grid size-7 place-items-center rounded-full bg-default text-muted shadow-sm ring-1 ring-default"
@@ -105,6 +120,16 @@ const inicio = computed(() => (sesion.rol ? inicioDe(sesion.rol, sesion.modulos)
 
       <div class="mt-6 flex flex-col-reverse justify-center gap-2 sm:flex-row">
         <UButton
+          v-if="enVentana"
+          color="neutral"
+          variant="ghost"
+          size="lg"
+          label="Ahora no"
+          class="min-h-11 justify-center"
+          @click="emit('cerrar')"
+        />
+        <UButton
+          v-else
           :to="inicio"
           color="neutral"
           variant="ghost"

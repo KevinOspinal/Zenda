@@ -1,5 +1,6 @@
 // @ts-check
-// Guardar en el equipo un archivo que llegó del API (por ejemplo, el Excel del catálogo).
+// Guardar en el equipo un archivo que llegó del API (el Excel del catálogo o el informe del
+// periodo).
 import { diaEnColombia } from './fechas.js';
 
 /**
@@ -8,6 +9,15 @@ import { diaEnColombia } from './fechas.js';
  */
 export function nombreDelExcel(fecha = new Date()) {
   return `productos-${diaEnColombia(fecha)}.xlsx`;
+}
+
+/**
+ * Nombre del informe en Excel de un periodo, como lo nombra el backend:
+ * "informe-2026-10-01-a-2026-10-31.xlsx", o "informe-2026-11-26.xlsx" si es de un solo día.
+ * @param {{ desde: string, hasta: string }} rango
+ */
+export function nombreDelInforme({ desde, hasta }) {
+  return desde === hasta ? `informe-${desde}.xlsx` : `informe-${desde}-a-${hasta}.xlsx`;
 }
 
 /**

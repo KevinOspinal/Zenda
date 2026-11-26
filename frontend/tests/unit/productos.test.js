@@ -2,7 +2,7 @@
 // Pruebas de los productos de supermercado (SuperZenda): unidades de venta, códigos de barras,
 // ganancia sobre el costo, por agotarse y cómo se describe lo que cambia una importación.
 import { describe, expect, it } from 'vitest';
-import { nombreDelExcel } from '../../app/utils/archivos.js';
+import { nombreDelExcel, nombreDelInforme } from '../../app/utils/archivos.js';
 import { digitoDeControlEan13 } from '../../app/utils/ean13.js';
 import {
   codigosDelTexto,
@@ -82,6 +82,15 @@ describe('importación', () => {
   it('el Excel lleva la fecha de Colombia en el nombre', () => {
     // 11 p. m. del 24 en Colombia ya es el 25 en UTC.
     expect(nombreDelExcel(new Date('2026-11-25T04:00:00Z'))).toBe('productos-2026-11-24.xlsx');
+  });
+
+  it('el informe en Excel se llama por su periodo, como en el backend', () => {
+    expect(nombreDelInforme({ desde: '2026-10-01', hasta: '2026-10-31' })).toBe(
+      'informe-2026-10-01-a-2026-10-31.xlsx',
+    );
+    expect(nombreDelInforme({ desde: '2026-11-26', hasta: '2026-11-26' })).toBe(
+      'informe-2026-11-26.xlsx',
+    );
   });
 });
 

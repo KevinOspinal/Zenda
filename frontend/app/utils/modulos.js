@@ -16,6 +16,7 @@ export const NOMBRES_MODULO = Object.freeze({
   auditoria: 'Auditoría',
   historial_caja: 'Historial de turnos de caja',
   promociones: 'Promociones',
+  reportes_excel: 'Reportes en Excel',
 });
 
 /** @typedef {keyof typeof NOMBRES_MODULO} ClaveModulo */
@@ -29,8 +30,11 @@ export const CLAVES_MODULOS = /** @type {ClaveModulo[]} */ (Object.keys(NOMBRES_
  * ni meseros a quienes avisar.
  */
 const SOLO_RESTAURANTES = Object.freeze(['domicilios', 'avisos_mesero']);
-/** Y los que solo puede tener un supermercado: las promociones que la caja aplica sola. */
-const SOLO_SUPERMERCADOS = Object.freeze(['promociones']);
+/**
+ * Y los que solo puede tener un supermercado: las promociones que la caja aplica sola y el
+ * informe del periodo en Excel.
+ */
+const SOLO_SUPERMERCADOS = Object.freeze(['promociones', 'reportes_excel']);
 
 /**
  * Indica si un módulo lo puede tener un tipo de negocio.
