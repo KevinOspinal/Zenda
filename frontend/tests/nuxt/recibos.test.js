@@ -1,8 +1,10 @@
 // @ts-check
 // Pruebas de los negocios sin factura electrónica con un backend simulado: el recibo de venta
 // (con cómo pagar por Bre-B), imprimirlo al cobrar, reimprimirlo desde los últimos recibos,
-// cambiar cómo factura el negocio y los datos del recibo.
+// anular desde ahí una venta de un supermercado, cambiar cómo factura el negocio y los datos
+// del recibo.
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
+import { flushPromises } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DatosDelRecibo from '~/components/admin/DatosDelRecibo.vue';
 import FacturacionDelNegocio from '~/components/admin/FacturacionDelNegocio.vue';
@@ -12,7 +14,7 @@ import UltimosRecibos from '~/components/caja/UltimosRecibos.vue';
 import ReciboDeVenta from '~/components/recibos/ReciboDeVenta.vue';
 import { useSesionStore } from '~/stores/sesion.js';
 import { encabezadoDelRecibo, pedidoDeLaVentaGuardada } from '~/utils/ventasSinConexion.js';
-import { simularBackend } from './ayudantes.js';
+import { montarEnLaApp, simularBackend } from './ayudantes.js';
 
 const { fetchFalso } = vi.hoisted(() => ({ fetchFalso: vi.fn() }));
 mockNuxtImport('$fetch', () => fetchFalso);
@@ -85,6 +87,8 @@ const RECIBO_EN_LISTA = {
     numero: 16,
     nombreCliente: 'Ana',
     total: '15000',
+    estado: 'pagado',
+    turno: { cerradoEn: null },
     mesa: null,
     pagos: [{ metodo: 'efectivo' }],
   },
@@ -97,7 +101,7 @@ const botonConTexto = (/** @type {string} */ texto) =>
 
 /**
  * @param {string} regimenImpuesto
- * @param {'administrador_zenda' | 'dueno'} [rol]
+ * @param {'administrador_zenda' | 'dueno' | 'supervisor' | 'cajero'} [rol]
  */
 function sesionDeNegocio(regimenImpuesto, rol = 'dueno') {
   const sesion = useSesionStore();
@@ -332,6 +336,124 @@ describe('últimos recibos', () => {
     );
     const [, opciones] = fetchFalso.mock.calls.findLast(([ruta]) => ruta === '/recibos') ?? [];
     expect(opciones.query).toEqual({ numero: 2 });
+  });
+});
+
+describe('anular una venta desde los últimos recibos (SuperZenda)', () => {
+  /** Recibos de un supermercado: uno de este turno, otro de un turno cerrado y uno anulado. */
+  const recibosDelSuper = () => [
+    { ...RECIBO_EN_LISTA, pedido: { ...RECIBO_EN_LISTA.pedido, turno: { cerradoEn: null } } },
+    {
+      ...RECIBO_EN_LISTA,
+      id: 'r6',
+      pedidoId: 'p0',
+      numero: 6,
+      pedido: { ...RECIBO_EN_LISTA.pedido, turno: { cerradoEn: '2026-10-27T22:00:00.000Z' } },
+    },
+    {
+      ...RECIBO_EN_LISTA,
+      id: 'r5',
+      pedidoId: 'pa',
+      numero: 5,
+      pedido: { ...RECIBO_EN_LISTA.pedido, estado: 'anulado', turno: { cerradoEn: null } },
+    },
+  ];
+
+  const botonesAnular = () =>
+    /** @type {HTMLButtonElement[]} */ ([
+      ...document.querySelectorAll('button[aria-label^="Anular la venta"]'),
+    ]);
+
+  /**
+   * Botón de la ventana abierta (la última) cuyo texto cumple la condición.
+   * @param {(texto: string) => boolean} cumple
+   */
+  function botonDeLaVentana(cumple) {
+    const ventanas = document.querySelectorAll('[role="dialog"]');
+    const ventana = ventanas[ventanas.length - 1];
+    return /** @type {HTMLButtonElement | undefined} */ (
+      [...(ventana?.querySelectorAll('button') ?? [])].find((boton) =>
+        cumple(boton.textContent?.trim() ?? ''),
+      )
+    );
+  }
+
+  it('el supervisor anula una venta de un turno abierto con su motivo, sin PIN', async () => {
+    sesionDeNegocio('no_responsable', 'supervisor');
+    simularBackend(fetchFalso, {
+      'GET /recibos': () => recibosDelSuper(),
+      'POST /pedidos/p1/anular': () => ({ ...PEDIDO_COBRADO, estado: 'anulado' }),
+    });
+    const lista = await montarEnLaApp(UltimosRecibos, { abierto: true, delSupermercado: true });
+    await vi.waitFor(() => expect(document.body.textContent).toContain('No. 000007'));
+
+    // Solo se anula la de este turno; la anulada se ve marcada y no se reimprime.
+    expect(botonesAnular().map((boton) => boton.getAttribute('aria-label'))).toEqual([
+      'Anular la venta del recibo No. 000007',
+    ]);
+    expect(document.body.textContent).toContain('Anulada');
+    expect(document.querySelectorAll('button[aria-label^="Reimprimir"]')).toHaveLength(2);
+
+    botonesAnular()[0]?.click();
+    await flushPromises();
+    expect(document.body.textContent).toContain('Devuélvele al cliente');
+    expect(botonDeLaVentana((texto) => texto === 'Anular venta')?.disabled).toBe(true);
+    botonDeLaVentana((texto) => texto === 'Se cobró dos veces')?.click();
+    await flushPromises();
+    botonDeLaVentana((texto) => texto === 'Anular venta')?.click();
+    await flushPromises();
+
+    const [, opciones] =
+      fetchFalso.mock.calls.findLast(([ruta]) => ruta === '/pedidos/p1/anular') ?? [];
+    expect(opciones.body).toEqual({ motivo: 'Se cobró dos veces' });
+    await vi.waitFor(() => expect(botonesAnular()).toHaveLength(0));
+    lista.unmount();
+  });
+
+  it('una cajera necesita que el supervisor la autorice con su PIN', async () => {
+    sesionDeNegocio('no_responsable', 'cajero');
+    simularBackend(fetchFalso, {
+      'GET /recibos': () => recibosDelSuper(),
+      'GET /autorizaciones/quienes-autorizan': () => [
+        { id: 'diana', nombre: 'Diana Cárdenas', rol: 'supervisor' },
+      ],
+      'POST /pedidos/p1/anular': () => ({ ...PEDIDO_COBRADO, estado: 'anulado' }),
+    });
+    const lista = await montarEnLaApp(UltimosRecibos, { abierto: true, delSupermercado: true });
+    await vi.waitFor(() => expect(botonesAnular()).toHaveLength(1));
+
+    botonesAnular()[0]?.click();
+    await flushPromises();
+    const autorizar = () => botonDeLaVentana((texto) => texto.includes('Autorizar'));
+    botonDeLaVentana((texto) => texto === 'Error al cobrar')?.click();
+    await flushPromises();
+    // Sin el PIN todavía no se puede.
+    expect(autorizar()?.disabled).toBe(true);
+    for (const digito of ['4', '8', '3', '1']) {
+      botonDeLaVentana((texto) => texto === digito)?.click();
+      await flushPromises();
+    }
+    autorizar()?.click();
+    await flushPromises();
+
+    const [, opciones] =
+      fetchFalso.mock.calls.findLast(([ruta]) => ruta === '/pedidos/p1/anular') ?? [];
+    expect(opciones.body).toEqual({
+      motivo: 'Error al cobrar',
+      supervisorId: 'diana',
+      pin: '4831',
+    });
+    lista.unmount();
+  });
+
+  it('sin la opción (un restaurante), los recibos solo se reimprimen', async () => {
+    sesionDeNegocio('no_responsable');
+    simularBackend(fetchFalso, { 'GET /recibos': () => recibosDelSuper() });
+    const lista = await mountSuspended(UltimosRecibos, { props: { abierto: true } });
+    await vi.waitFor(() => expect(document.body.textContent).toContain('No. 000007'));
+
+    expect(botonesAnular()).toHaveLength(0);
+    lista.unmount();
   });
 });
 

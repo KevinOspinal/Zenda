@@ -7,6 +7,8 @@
 <script setup>
 defineProps({
   deshabilitado: { type: Boolean, default: false },
+  /** El PIN toma el foco al aparecer (ver TecladoPin). */
+  enfocarPin: { type: Boolean, default: true },
 });
 
 /** Id de quien autoriza. */
@@ -71,6 +73,11 @@ onMounted(cargar);
         }))
       "
     />
-    <TecladoPin v-model="pin" :deshabilitado="deshabilitado" @listo="emit('listo')" />
+    <TecladoPin
+      v-model="pin"
+      :deshabilitado="deshabilitado"
+      :enfocar="enfocarPin"
+      @listo="emit('listo')"
+    />
   </div>
 </template>

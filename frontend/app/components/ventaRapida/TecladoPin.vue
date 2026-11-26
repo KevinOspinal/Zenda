@@ -7,6 +7,8 @@ const props = defineProps({
   /** Dígitos máximos del PIN. */
   maximo: { type: Number, default: 6 },
   deshabilitado: { type: Boolean, default: false },
+  /** El campo toma el foco al aparecer (no en una ventana larga donde el PIN va al final). */
+  enfocar: { type: Boolean, default: true },
 });
 
 const pin = defineModel({ type: String, required: true });
@@ -38,7 +40,7 @@ watch(pin, (valor) => {
       inputmode="numeric"
       autocomplete="off"
       aria-label="PIN"
-      autofocus
+      :autofocus="enfocar"
       size="xl"
       :maxlength="maximo"
       :disabled="deshabilitado"

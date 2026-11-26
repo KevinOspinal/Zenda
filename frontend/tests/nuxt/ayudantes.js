@@ -1,5 +1,16 @@
 // @ts-check
 // Piezas compartidas por las pruebas que simulan el backend.
+import { mountSuspended } from '@nuxt/test-utils/runtime';
+import { UApp } from '#components';
+import { defineComponent, h } from 'vue';
+
+/**
+ * Monta un componente dentro de <UApp>, como en la app real: sus tooltips lo necesitan.
+ * @param {any} componente
+ * @param {Record<string, unknown>} [props]
+ */
+export const montarEnLaApp = (componente, props = {}) =>
+  mountSuspended(defineComponent({ render: () => h(UApp, null, () => h(componente, props)) }));
 
 export const USUARIO = Object.freeze({
   id: 'u1',

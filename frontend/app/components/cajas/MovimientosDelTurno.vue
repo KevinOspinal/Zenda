@@ -1,6 +1,7 @@
 <!--
   Los retiros, egresos y aperturas del cajón del turno abierto (SuperZenda), del más reciente
-  al más viejo: qué fue, cuánto, la nota, quién lo hizo y quién lo autorizó.
+  al más viejo: qué fue, cuánto, la nota, quién lo hizo y quién lo autorizó. Las devoluciones
+  van en su tarjeta del resumen (ResumenTurno).
   No se reimprimen: el comprobante abre el cajón, y abrirlo sin registrarlo es lo que se evita.
 -->
 <script setup>
@@ -12,6 +13,8 @@ const props = defineProps({
     ),
     required: true,
   },
+  /** Cuántas devoluciones hubo en el turno: su efectivo también salió (va en su tarjeta). */
+  devoluciones: { type: Number, default: 0 },
 });
 
 /** Cuántos hubo de cada tipo, en palabras: "1 retiro, 2 egresos y 1 apertura del cajón". */
@@ -56,7 +59,11 @@ function quienes(movimiento) {
     </header>
 
     <p v-if="!movimientos.length" class="rounded-lg bg-elevated p-4 text-center text-sm text-muted">
-      Aún no ha salido efectivo en este turno.
+      {{
+        devoluciones
+          ? 'No hubo retiros ni egresos. Lo de las devoluciones está en su tarjeta, arriba.'
+          : 'Aún no ha salido efectivo en este turno.'
+      }}
     </p>
 
     <ul v-else class="divide-y divide-default">

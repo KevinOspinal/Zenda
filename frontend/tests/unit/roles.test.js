@@ -137,6 +137,20 @@ describe('permisos (iguales a los del backend)', () => {
     expect(puede('cajero', 'verReportes')).toBe(false);
   });
 
+  it('en un supermercado, el cajero anula una venta cobrada con el PIN de quien autoriza', () => {
+    expect(puede('cajero', 'anularVentasDelSuper')).toBe(true);
+    expect(puede('cajero', 'autorizarEnCaja')).toBe(false);
+    expect(puede('supervisor', 'anularVentasDelSuper')).toBe(true);
+    expect(puede('mesero', 'anularVentasDelSuper')).toBe(false);
+  });
+
+  it('en un supermercado, el cajero devuelve productos (con el PIN); el mesero no', () => {
+    expect(puede('cajero', 'devolverProductos')).toBe(true);
+    expect(puede('supervisor', 'devolverProductos')).toBe(true);
+    expect(puede('dueno', 'devolverProductos')).toBe(true);
+    expect(puede('mesero', 'devolverProductos')).toBe(false);
+  });
+
   it('el administrador anula, pero no ve los usuarios ni configura el negocio', () => {
     expect(puede('administrador', 'anularPedidos')).toBe(true);
     expect(puede('administrador', 'verUsuarios')).toBe(false);

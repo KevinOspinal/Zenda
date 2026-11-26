@@ -14,6 +14,8 @@ const props = defineProps({
     type: /** @type {import('vue').PropType<{ pedido: any, cambio: string }>} */ (Object),
     required: true,
   },
+  /** En un cambio de SuperZenda: lo que sobró del saldo a favor y también se le devuelve. */
+  delSaldo: { type: String, default: '0' },
 });
 
 const emit = defineEmits({
@@ -25,6 +27,8 @@ const { preparando: preparandoRecibo, imprimir } = useImpresionDeRecibo();
 const { decidiendo, decidir } = useDecisionDeCocina();
 
 const pedido = computed(() => props.resultado.pedido);
+/** Lo que se le entrega al cliente: el cambio de su pago y lo que sobró del saldo a favor. */
+const aDevolver = computed(() => aDecimal(props.resultado.cambio).plus(aDecimal(props.delSaldo)));
 const faltaCocina = computed(() => faltaDecidirCocina(pedido.value));
 /** Qué falta y por qué (el mismo aviso que se ve en el pedido cobrado). */
 const aviso = computed(() => avisoDelPedidoCerrado(pedido.value));
@@ -42,12 +46,15 @@ async function elegir(decision) {
       <UIcon name="i-lucide-circle-check" class="size-12 text-success motion-safe:animate-bounce" />
     </div>
     <div
-      v-if="aDecimal(resultado.cambio).greaterThan(0)"
+      v-if="aDevolver.greaterThan(0)"
       class="mx-auto max-w-sm rounded-2xl bg-success/10 p-6 ring-1 ring-success/30"
     >
       <p class="font-medium text-toned">Devuelve</p>
       <p class="cifra text-6xl font-bold tracking-tight text-success">
-        {{ formatearPesos(resultado.cambio) }}
+        {{ formatearPesos(aDevolver) }}
+      </p>
+      <p v-if="aDecimal(delSaldo).greaterThan(0)" class="cifra mt-1 text-sm text-muted">
+        Incluye {{ formatearPesos(delSaldo) }} del saldo a favor
       </p>
     </div>
     <p v-else class="text-lg text-muted">No hay cambio para devolver.</p>

@@ -90,6 +90,10 @@ const deDondeSale = computed(() => {
   if (aDecimal(resumen.value.egresos ?? 0).greaterThan(0)) {
     partes.push(`− ${formatearPesos(resumen.value.egresos ?? 0)} de egresos`);
   }
+  const devuelto = resumen.value.devoluciones?.efectivo ?? '0';
+  if (aDecimal(devuelto).greaterThan(0)) {
+    partes.push(`− ${formatearPesos(devuelto)} de devoluciones`);
+  }
   return partes.join(' ');
 });
 </script>
@@ -150,10 +154,18 @@ const deDondeSale = computed(() => {
             <p class="cifra font-bold">{{ formatearPesos(cierre.resumen.totalVendido) }}</p>
           </div>
           <div v-if="deSupermercado" class="rounded-xl bg-elevated/60 p-3">
-            <p class="text-sm text-muted">Retiros y egresos</p>
+            <p class="text-sm text-muted">
+              {{ cierre.resumen.devoluciones?.cantidad ? 'Salió del cajón' : 'Retiros y egresos' }}
+            </p>
             <p class="cifra font-bold">
               {{
-                formatearPesos(sumar([cierre.resumen.retiros ?? 0, cierre.resumen.egresos ?? 0]))
+                formatearPesos(
+                  sumar([
+                    cierre.resumen.retiros ?? 0,
+                    cierre.resumen.egresos ?? 0,
+                    cierre.resumen.devoluciones?.efectivo ?? 0,
+                  ]),
+                )
               }}
             </p>
           </div>

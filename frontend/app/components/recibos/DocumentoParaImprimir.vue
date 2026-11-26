@@ -1,6 +1,6 @@
 <!--
   Zona del documento que se imprime (ver useImpresion): el recibo de venta, la precuenta, el
-  comprobante de un movimiento de la caja o las etiquetas de góndola. Al imprimir es lo único que sale en el papel.
+  comprobante de un movimiento de la caja, el de una devolución o las etiquetas de góndola. Al imprimir es lo único que sale en el papel.
   En pantalla se dibuja fuera de la vista (no oculta): así se puede medir su largo antes de
   imprimir y la hoja sale a la medida del recibo, como un tiquete de supermercado. `inert` la
   deja fuera del teclado y de los lectores de pantalla.
@@ -44,6 +44,12 @@ const preferencias = usePreferenciasStore();
         :movimiento="documento.movimiento"
         :caja="documento.caja"
         :negocio="documento.negocio"
+        :ancho="preferencias.anchoRecibo"
+      />
+      <ComprobanteDeDevolucion
+        v-else-if="documento.tipo === 'devolucion'"
+        :devolucion="documento.devolucion"
+        :copia="documento.copia"
         :ancho="preferencias.anchoRecibo"
       />
     </div>

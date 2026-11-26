@@ -155,7 +155,10 @@ defineShortcuts({
 
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <div class="rounded-xl bg-default p-5 ring-1 ring-default">
-            <MovimientosDelTurno :movimientos="caja.turno.movimientos ?? []" />
+            <MovimientosDelTurno
+              :movimientos="caja.turno.movimientos ?? []"
+              :devoluciones="caja.turno.resumen.devoluciones?.cantidad ?? 0"
+            />
           </div>
           <div class="rounded-xl bg-default p-5 ring-1 ring-default">
             <PanelDelTurno :resumen="caja.turno.resumen" :con-recibos="entregaRecibos" />
@@ -167,6 +170,6 @@ defineShortcuts({
     <!-- Fuera de las condiciones: el resultado del cierre debe seguir visible. -->
     <MovimientoDeCaja v-model:abierto="moviendo" :tipo="tipoMovimiento" />
     <CerrarCaja v-model:abierto="cerrando" :turno="turnoParaCerrar" />
-    <UltimosRecibos v-if="entregaRecibos" v-model:abierto="verRecibos" />
+    <UltimosRecibos v-if="entregaRecibos" v-model:abierto="verRecibos" del-supermercado />
   </div>
 </template>

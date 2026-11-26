@@ -13,6 +13,9 @@
     precios nuevos y el total nuevo, y se confirma de nuevo.
   - Al cobrar, el cambio en grande. Si este equipo lo tiene así (Perfil), el recibo se imprime
     solo. Enter empieza la venta siguiente.
+  - En un cambio (stores/cambio.js), el saldo a favor de la devolución entra como un pago en
+    efectivo con su número: solo se cobra la diferencia y, si el saldo es mayor, se dice cuánto
+    devolverle.
 -->
 <script setup>
 const abierto = defineModel('abierto', { type: Boolean, default: false });
@@ -24,6 +27,7 @@ const emit = defineEmits({
 
 const sesion = useSesionStore();
 const ventaRapida = useVentaRapidaStore();
+const cambioEnCurso = useCambioStore();
 const cajaSinConexion = useCajaSinConexionStore();
 const preferencias = usePreferenciasStore();
 const toast = useToast();
@@ -49,10 +53,10 @@ const pagaConPuntos = computed(() => montoConPuntos(pagos.value).greaterThan(0))
 const problemaPuntos = computed(() =>
   problemaDePuntos({ pagos: pagos.value, cliente: cliente.value, cuenta: cuenta.value }),
 );
-/** Los que gana con lo que paga con dinero (como lo cuenta el API). */
+/** Los que gana con lo que paga con dinero (como lo cuenta el API; el saldo cuenta como efectivo). */
 const puntosAGanar = computed(() =>
   puntosQueGana(
-    estado.value.aPagar.minus(montoConPuntos(pagos.value)),
+    aDecimal(ventaRapida.total).minus(montoConPuntos(pagos.value)),
     reglas.value?.pesosPorPunto ?? null,
   ),
 );
@@ -69,6 +73,30 @@ const resultado = ref(
    *   sinConexion?: boolean, venta?: import('~/offline/ventas.js').VentaSinEnviar,
    *   puntos?: { ganados: number, usados: number, saldo: number } | null } | null} */ (null),
 );
+/** Lo que se le devolvió del saldo a favor al cobrar (si era mayor que la venta). */
+const devueltoDelSaldo = ref(aDecimal(0));
+
+/** Cómo queda la venta con el saldo a favor de un cambio (sin cambio, todo es por cobrar). */
+const delCambio = computed(() =>
+  cuentaDelCambio(ventaRapida.total, cambioEnCurso.saldo?.valor ?? null),
+);
+/** El saldo a favor alcanza para toda la venta: no se cobra nada más. */
+const cubreTodo = computed(
+  () => Boolean(cambioEnCurso.saldo) && delCambio.value.porCobrar.isZero(),
+);
+
+/** Los pagos al abrir: uno en efectivo por lo que falta cobrar (ninguno si el saldo alcanza). */
+function pagosIniciales() {
+  if (cubreTodo.value) return [];
+  return [
+    {
+      metodo: /** @type {const} */ ('efectivo'),
+      monto: montoComoTexto(delCambio.value.porCobrar),
+      recibido: '',
+      referencia: '',
+    },
+  ];
+}
 
 /**
  * Al abrir, el foco va a "¿Con cuánto paga?": se escribe el billete y Enter cobra.
@@ -85,30 +113,29 @@ watch(abierto, (estaAbierto) => {
   resultado.value = null;
   cliente.value = null;
   ventaRapida.preciosQueCambiaron = [];
-  pagos.value = [
-    { metodo: 'efectivo', monto: montoComoTexto(ventaRapida.total), recibido: '', referencia: '' },
-  ];
+  devueltoDelSaldo.value = aDecimal(0);
+  pagos.value = pagosIniciales();
 });
 
 const estado = computed(() =>
-  estadoDelCobro({ total: ventaRapida.total, propina: '0', pagos: pagos.value }),
+  estadoDelCobro({ total: delCambio.value.porCobrar, propina: '0', pagos: pagos.value }),
 );
 
-// Con un solo pago, su monto sigue al total (cambia si se actualizaron los precios).
+// Con un solo pago, su monto sigue a lo que falta cobrar (cambia si se actualizaron los precios).
 watch(
-  () => ventaRapida.total.toString(),
+  () => delCambio.value.porCobrar.toString(),
   () => {
+    if (resultado.value) return;
     const unico = pagos.value[0];
-    if (pagos.value.length === 1 && unico && !resultado.value) {
-      unico.monto = montoComoTexto(ventaRapida.total);
-    }
+    if (pagos.value.length === 1 && unico) unico.monto = montoComoTexto(delCambio.value.porCobrar);
+    else if (!pagos.value.length && !cubreTodo.value) pagos.value = pagosIniciales();
   },
 );
 
 const puedeConfirmar = computed(
   () =>
     !ventaRapida.vacia &&
-    estado.value.cuadra &&
+    (cubreTodo.value || estado.value.cuadra) &&
     pagos.value.every(recibidoAlcanza) &&
     // Con puntos: con el cliente elegido, sus puntos cargados y que le alcancen.
     (!pagaConPuntos.value ||
@@ -120,11 +147,21 @@ async function confirmar() {
   cobrando.value = true;
   error.value = '';
   try {
+    // Con un cambio, primero el saldo a favor; luego lo que paga el cliente.
+    const { aplicado, aDevolver } = delCambio.value;
+    const delSaldo = cambioEnCurso.saldo
+      ? [pagoDelSaldo(aplicado, cambioEnCurso.saldo.numeros)]
+      : [];
     const respuesta = await ventaRapida.cobrar({
-      pagos: pagosParaApi(pagos.value),
+      pagos: [...delSaldo, ...pagosParaApi(pagos.value)],
       ...(cliente.value && !cajaSinConexion.sinConexion ? { clienteId: cliente.value.id } : {}),
     });
     resultado.value = respuesta;
+    // El saldo ya se usó: si era mayor que la venta, se le devuelve el resto.
+    if (cambioEnCurso.saldo) {
+      devueltoDelSaldo.value = aDevolver;
+      cambioEnCurso.terminar();
+    }
     // Enter empieza la venta siguiente.
     nextTick(() => botonSiguiente.value?.$el?.focus());
     avisarInventario(respuesta.advertencias);
@@ -153,6 +190,14 @@ async function imprimirComprobante() {
     // Sin la impresora o los datos, la venta igual quedó guardada.
   }
 }
+
+const textoDeConfirmar = computed(() => {
+  if (!cubreTodo.value) return `Confirmar cobro · ${formatearPesos(estado.value.aPagar)}`;
+  const { aDevolver } = delCambio.value;
+  return aDevolver.greaterThan(0)
+    ? `Confirmar · devuélvele ${formatearPesos(aDevolver)}`
+    : 'Confirmar el cambio';
+});
 
 const tituloDelCobro = computed(() => {
   if (!resultado.value) return 'Cobrar';
@@ -195,7 +240,7 @@ function avisarInventario(advertencias = []) {
         <div>
           <p class="text-sm font-medium text-muted">Cambio</p>
           <p class="cifra text-5xl font-extrabold text-highlighted">
-            {{ formatearPesos(resultado.cambio) }}
+            {{ formatearPesos(aDecimal(resultado.cambio).plus(devueltoDelSaldo)) }}
           </p>
         </div>
         <UAlert
@@ -228,7 +273,7 @@ function avisarInventario(advertencias = []) {
           description="El cobro anterior sí llegó. No le cobres otra vez al cliente."
           role="alert"
         />
-        <CobroRegistrado :resultado="resultado" />
+        <CobroRegistrado :resultado="resultado" :del-saldo="devueltoDelSaldo.toFixed(2)" />
         <p
           v-if="resultado.puntos && cliente"
           class="cifra mt-3 flex items-center gap-2 rounded-xl bg-warning/10 px-4 py-3 text-sm"
@@ -253,6 +298,12 @@ function avisarInventario(advertencias = []) {
             :valor="ventaRapida.total"
             class="text-5xl font-bold tracking-tight text-highlighted"
           />
+          <SaldoEnElCobro
+            v-if="cambioEnCurso.saldo"
+            :saldo="cambioEnCurso.saldo"
+            :cuenta="delCambio"
+            class="mt-4"
+          />
         </div>
 
         <!-- Un precio cambió mientras se vendía: cuáles y cuánto quedó el total. -->
@@ -274,9 +325,14 @@ function avisarInventario(advertencias = []) {
           </template>
         </UAlert>
 
-        <PagosDelCobro v-model="pagos" :a-pagar="estado.aPagar" :con-puntos="conPuntos" />
+        <PagosDelCobro
+          v-if="!cubreTodo"
+          v-model="pagos"
+          :a-pagar="estado.aPagar"
+          :con-puntos="conPuntos"
+        />
 
-        <div class="space-y-2" aria-live="polite">
+        <div v-if="!cubreTodo" class="space-y-2" aria-live="polite">
           <p class="cifra text-sm font-medium">
             <span v-if="estado.cuadra" class="text-success">✓ Los pagos cuadran</span>
             <span v-else-if="estado.sobrante.greaterThan(0)" class="text-error">
@@ -379,7 +435,7 @@ function avisarInventario(advertencias = []) {
           size="xl"
           block
           icon="i-lucide-check"
-          :label="`Confirmar cobro · ${formatearPesos(estado.aPagar)}`"
+          :label="textoDeConfirmar"
           :loading="cobrando"
           :disabled="!puedeConfirmar"
         />

@@ -22,7 +22,10 @@ import { guardarDato, leerDato } from '~/offline/catalogo.js';
  * @property {string} [retiros] SuperZenda: efectivo que se sacó para guardarlo.
  * @property {string} [egresos] SuperZenda: efectivo con el que se pagó algo.
  * @property {number} [aperturasDelCajon] SuperZenda: veces que se abrió el cajón sin vender.
- * @property {string} efectivoEsperado Monto inicial + pagos en efectivo − retiros − egresos.
+ * @property {{ cantidad: number, valor: string, efectivo: string }} [devoluciones] SuperZenda:
+ *   devoluciones hechas en esta caja durante el turno (`efectivo`: lo que salió del cajón).
+ * @property {string} efectivoEsperado Monto inicial + pagos en efectivo − retiros − egresos −
+ *   devoluciones en efectivo.
  * @property {{ pagados: number, abiertos: number, anulados: number }} pedidos
  */
 

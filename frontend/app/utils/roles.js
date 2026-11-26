@@ -94,6 +94,10 @@ export const PERMISOS = Object.freeze({
   prepararPlatos: PREPARAN, // y usar el dispositivo como pantalla de cocina
   cobrar: CAJA,
   anularPedidos: AUTORIZAN,
+  // SuperZenda: anular una venta cobrada desde Últimos recibos (el cajero, con el PIN de quien
+  // autoriza).
+  anularVentasDelSuper: CAJA,
+  devolverProductos: CAJA, // un cajero, con el PIN de quien autoriza
   autorizarEnCaja: AUTORIZAN, // quitar productos o cancelar una venta sin pedir el PIN
   manejarCaja: CAJA, // abrir, ver y cerrar el turno
   gestionarCajas: GERENCIA, // SuperZenda: crear, renombrar y desactivar las cajas

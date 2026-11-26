@@ -2,8 +2,17 @@
   Últimos recibos de venta, para reimprimir uno rápido desde la caja (por ejemplo, si la
   impresora falló o el cliente lo pide de nuevo). Se busca uno viejo por su número.
   La reimpresión sale marcada como COPIA (ver useImpresionDeRecibo).
+  En un supermercado (`delSupermercado`) también:
+  - Se devuelven o cambian productos de una venta de los últimos 30 días (DevolverProductos).
+  - Se anula una venta cobrada mientras su turno siga abierto y no tenga devoluciones
+    (AnularVenta). Las ventas anuladas se ven marcadas y no se reimprimen.
 -->
 <script setup>
+const props = defineProps({
+  /** SuperZenda: "Devolver" y "Anular" en las ventas que todavía lo permiten. */
+  delSupermercado: { type: Boolean, default: false },
+});
+
 const abierto = defineModel('abierto', { type: Boolean, default: false });
 
 const recibos = useRecibosStore();
@@ -41,6 +50,50 @@ const metodosDePago = (recibo) =>
     .map((metodo) => METODOS_PAGO[/** @type {keyof typeof METODOS_PAGO} */ (metodo)].etiqueta)
     .join(' + ');
 
+/** @param {any} recibo */
+const estaAnulada = (recibo) => recibo.pedido.estado === 'anulado';
+
+/** @param {any} recibo */
+const tieneDevoluciones = (recibo) => Boolean(recibo.pedido.devoluciones?.length);
+
+// Solo se anula una venta cobrada en un turno que sigue abierto (no se toca un arqueo cerrado)
+// y sin devoluciones (lo que queda se devuelve).
+const puedeAnular = computed(
+  () => props.delSupermercado && puede(sesion.rol, 'anularVentasDelSuper'),
+);
+/** @param {any} recibo */
+const sePuedeAnular = (recibo) =>
+  puedeAnular.value &&
+  recibo.pedido.estado === 'pagado' &&
+  !recibo.pedido.turno?.cerradoEn &&
+  !tieneDevoluciones(recibo);
+
+// Se devuelve de una venta cobrada hasta 30 días después (el servidor lo revisa otra vez).
+const puedeDevolver = computed(
+  () => props.delSupermercado && puede(sesion.rol, 'devolverProductos'),
+);
+/** @param {any} recibo */
+const sePuedeDevolver = (recibo) =>
+  puedeDevolver.value &&
+  recibo.pedido.estado === 'pagado' &&
+  dentroDelPlazoParaDevolver(recibo.emitidoEn);
+
+const reciboParaDevolver = ref(/** @type {any} */ (null));
+const devolviendo = ref(false);
+/** @param {any} recibo */
+function pedirDevolver(recibo) {
+  reciboParaDevolver.value = recibo;
+  devolviendo.value = true;
+}
+
+const reciboParaAnular = ref(/** @type {any} */ (null));
+const anulando = ref(false);
+/** @param {any} recibo */
+function pedirAnular(recibo) {
+  reciboParaAnular.value = recibo;
+  anulando.value = true;
+}
+
 /** Id del recibo que se está preparando para imprimir. */
 const imprimiendo = ref('');
 
@@ -67,7 +120,11 @@ async function reimprimir(recibo) {
   <USlideover
     v-model:open="abierto"
     title="Últimos recibos"
-    description="Reimprime un recibo: sale marcado como copia."
+    :description="
+      delSupermercado
+        ? 'Reimprime un recibo (sale marcado como copia), devuelve productos o anula una venta.'
+        : 'Reimprime un recibo: sale marcado como copia.'
+    "
   >
     <template #body>
       <div class="space-y-4">
@@ -120,14 +177,33 @@ async function reimprimir(recibo) {
           <li
             v-for="recibo in recibos.lista"
             :key="recibo.id"
-            class="flex items-center gap-3 rounded-xl bg-default p-3 ring-1 ring-default"
+            class="flex flex-wrap items-center gap-3 rounded-xl bg-default p-3 ring-1 ring-default"
           >
-            <div class="min-w-0 flex-1">
+            <div class="min-w-48 flex-1">
               <p class="flex items-baseline justify-between gap-2">
-                <span class="cifra font-semibold text-highlighted">
-                  No. {{ numeroDeRecibo(recibo.numero) }}
+                <span class="flex items-center gap-2">
+                  <span class="cifra font-semibold text-highlighted">
+                    No. {{ numeroDeRecibo(recibo.numero) }}
+                  </span>
+                  <UBadge
+                    v-if="estaAnulada(recibo)"
+                    color="error"
+                    variant="subtle"
+                    icon="i-lucide-ban"
+                    label="Anulada"
+                  />
+                  <UBadge
+                    v-else-if="tieneDevoluciones(recibo)"
+                    color="neutral"
+                    variant="subtle"
+                    icon="i-lucide-undo-2"
+                    label="Con devolución"
+                  />
                 </span>
-                <span class="cifra font-bold text-highlighted">
+                <span
+                  class="cifra font-bold"
+                  :class="estaAnulada(recibo) ? 'text-muted line-through' : 'text-highlighted'"
+                >
                   {{ formatearPesos(recibo.pedido.total) }}
                 </span>
               </p>
@@ -137,17 +213,51 @@ async function reimprimir(recibo) {
               </p>
               <p class="text-xs text-muted">{{ metodosDePago(recibo) }}</p>
             </div>
-            <UButton
-              icon="i-lucide-printer"
-              label="Reimprimir"
-              size="lg"
-              variant="soft"
-              :loading="imprimiendo === recibo.id"
-              :aria-label="`Reimprimir recibo No. ${numeroDeRecibo(recibo.numero)}`"
-              @click="reimprimir(recibo)"
-            />
+            <!-- En un supermercado, los botones van siempre debajo: así la lista se ve pareja. -->
+            <div
+              v-if="!estaAnulada(recibo)"
+              class="ms-auto flex gap-2"
+              :class="delSupermercado && 'basis-full justify-end'"
+            >
+              <UTooltip v-if="sePuedeAnular(recibo)" text="Anular la venta">
+                <UButton
+                  icon="i-lucide-ban"
+                  size="lg"
+                  color="error"
+                  variant="ghost"
+                  :aria-label="`Anular la venta del recibo No. ${numeroDeRecibo(recibo.numero)}`"
+                  @click="pedirAnular(recibo)"
+                />
+              </UTooltip>
+              <UButton
+                v-if="sePuedeDevolver(recibo)"
+                icon="i-lucide-undo-2"
+                label="Devolver"
+                size="lg"
+                color="neutral"
+                variant="soft"
+                :aria-label="`Devolver productos del recibo No. ${numeroDeRecibo(recibo.numero)}`"
+                @click="pedirDevolver(recibo)"
+              />
+              <UButton
+                icon="i-lucide-printer"
+                label="Reimprimir"
+                size="lg"
+                variant="soft"
+                :loading="imprimiendo === recibo.id"
+                :aria-label="`Reimprimir recibo No. ${numeroDeRecibo(recibo.numero)}`"
+                @click="reimprimir(recibo)"
+              />
+            </div>
           </li>
         </ul>
+
+        <AnularVenta v-if="puedeAnular" v-model:abierto="anulando" :recibo="reciboParaAnular" />
+        <DevolverProductos
+          v-if="puedeDevolver"
+          v-model:abierto="devolviendo"
+          :recibo="reciboParaDevolver"
+        />
       </div>
     </template>
   </USlideover>

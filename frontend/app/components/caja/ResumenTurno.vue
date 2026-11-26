@@ -2,8 +2,8 @@
   Resumen del turno abierto en tarjetas: lo vendido (en cuántas ventas y el promedio), el
   efectivo que debería haber en el cajón (y de dónde sale), lo que falta por cobrar y las
   propinas. Se actualiza en vivo.
-  En SuperZenda no hay cuentas abiertas ni propinas: en su lugar van los retiros y los egresos,
-  y el efectivo del cajón descuenta lo que salió.
+  En SuperZenda no hay cuentas abiertas ni propinas: en su lugar van los retiros y los egresos
+  (y las devoluciones, si hubo), y el efectivo del cajón descuenta lo que salió.
   El promedio y lo que falta por cobrar son ayuda visual: se calculan aquí con Decimal.
 -->
 <script setup>
@@ -66,6 +66,18 @@ const tarjetasDelSupermercado = computed(() => [
     detalle: 'Pagado con el efectivo de la caja',
     pendiente: false,
   },
+  // Las devoluciones, solo si hubo: lo que salió del cajón para devolverle al cliente.
+  ...(props.resumen.devoluciones?.cantidad
+    ? [
+        {
+          titulo: 'Devoluciones',
+          valor: props.resumen.devoluciones.efectivo,
+          icono: 'i-lucide-undo-2',
+          detalle: `${props.resumen.devoluciones.cantidad} ${props.resumen.devoluciones.cantidad === 1 ? 'devolución' : 'devoluciones'} en efectivo`,
+          pendiente: false,
+        },
+      ]
+    : []),
 ]);
 
 const tarjetasDelRestaurante = computed(() => [
@@ -103,11 +115,16 @@ const tarjetas = computed(() =>
 </script>
 
 <template>
-  <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+  <!-- Con cinco tarjetas (devoluciones), van en una fila en PC; en el celular la quinta ocupa
+       el ancho. -->
+  <div
+    class="grid grid-cols-2 gap-3"
+    :class="tarjetas.length > 4 ? 'lg:grid-cols-3 xl:grid-cols-5' : 'xl:grid-cols-4'"
+  >
     <div
       v-for="tarjeta in tarjetas"
       :key="tarjeta.titulo"
-      class="flex flex-col gap-3 rounded-xl p-4 ring-1"
+      class="flex flex-col gap-3 rounded-xl p-4 ring-1 max-lg:odd:last:col-span-2"
       :class="tarjeta.pendiente ? 'bg-warning/5 ring-warning/40' : 'bg-default ring-default'"
     >
       <div class="flex items-center gap-2">

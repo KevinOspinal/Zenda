@@ -10,6 +10,8 @@
   menú de efectivo (retiro, egreso y abrir el cajón).
   Sin internet se sigue vendiendo (S7): AvisoSinConexion lo dice y VentasSinEnviar muestra las
   ventas guardadas en el equipo. El efectivo (retiros, egresos) necesita conexión.
+  En un cambio (devolución desde Últimos recibos), AvisoDelCambio muestra el saldo a favor que
+  se usa al cobrar.
 -->
 <script setup>
 const ventaRapida = useVentaRapidaStore();
@@ -227,6 +229,7 @@ defineShortcuts({
           @quitar="quitar(ventaRapida.lineaElegidaId)"
         />
         <AvisoSinConexion @ver="viendoSinEnviar = true" />
+        <AvisoDelCambio />
         <LineasDeLaVenta
           :lineas="ventaRapida.lineas"
           :descuentos="ventaRapida.descuentos"
