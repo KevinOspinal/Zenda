@@ -1,6 +1,6 @@
 // @ts-check
 // Documentación de la mercancía de SuperZenda: /proveedores, /compras, el kardex, las mermas y
-// los conteos del inventario, y el reporte de margen.
+// los conteos del inventario, el reporte de margen y el informe en Excel.
 import { esquemaParamsId } from '../../lib/esquemas.js';
 import {
   esquemaCrearCompra,
@@ -18,6 +18,7 @@ import {
   esquemaCrearProveedor,
   esquemaFiltrosProveedores,
 } from '../../modules/proveedores/proveedores.schemas.js';
+import { TIPO_EXCEL } from '../../modules/menu/excelDeProductos.js';
 import { esquemaRangoReporte } from '../../modules/reportes/reportes.schemas.js';
 import { cuerpo, operacion, parametros, respuesta } from '../ayudantes.js';
 import { ID, RANGO } from '../ejemplos.js';
@@ -535,6 +536,45 @@ devuelto en el periodo resta su venta y su costo (si llegó dañado, la pérdida
             },
           ],
         }),
+      },
+      errores: ['400'],
+    }),
+  },
+
+  // ───────────────────────────── Informe en Excel ─────────────────────────────
+  '/reportes/excel': {
+    get: operacion({
+      etiqueta: 'Reportes',
+      resumen: 'Descargar el informe del periodo en Excel',
+      roles: [...GERENCIA],
+      nicho: 'supermercado',
+      modulo: 'reportes_excel',
+      descripcion: `
+Un libro \`.xlsx\` listo para imprimir o mandarle al contador, con siete hojas:
+
+1. **Resumen**: ventas netas, número de ventas, ticket promedio, margen, devoluciones,
+   anulaciones, mermas y diferencias de caja, y las ventas por categoría.
+2. **Ventas por día**: brutas, devoluciones, netas, base, impuesto y ticket promedio.
+3. **Productos**: del más vendido al menos vendido, con su clase ABC.
+4. **Margen**: venta sin impuesto, costo y margen de cada producto.
+5. **Cierres de caja**: el arqueo de cada turno que cerró en el periodo.
+6. **Medios de pago**: lo cobrado con cada medio, por día.
+7. **Devoluciones y mermas**: devoluciones, cambios, anulaciones y mermas, con quién las hizo
+   y quién las autorizó.
+
+Las cifras son las mismas de los otros reportes (ventas netas: lo devuelto resta en el día en
+que se devolvió). Los totales y el resumen son **fórmulas**: si se corrige una cifra del
+detalle, el resto se recalcula. El archivo se llama \`informe-AAAA-MM-DD-a-AAAA-MM-DD.xlsx\`
+(o \`informe-AAAA-MM-DD.xlsx\` si es de un solo día).`,
+      parametros: parametros('query', esquemaRangoReporte, {
+        desde: { descripcion: 'Primer día (AAAA-MM-DD). Sin fechas: hoy.', ejemplo: RANGO.desde },
+        hasta: { descripcion: 'Último día, incluido. Máximo 366 días.', ejemplo: RANGO.hasta },
+      }),
+      respuestas: {
+        200: {
+          description: 'El libro de Excel.',
+          content: { [TIPO_EXCEL]: { schema: { type: 'string', format: 'binary' } } },
+        },
       },
       errores: ['400'],
     }),

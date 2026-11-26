@@ -269,7 +269,7 @@ describe('la lista de planes', () => {
       expect.arrayContaining(['esencial', 'restaurante', 'pro']),
     );
     expect(porClave.get('consola_mesa')).toMatchObject({ negocios: 2, archivado: true });
-    expect(res.body.modulos).toHaveLength(8);
+    expect(res.body.modulos).toHaveLength(9);
   });
 
   it('el token de un negocio no abre la consola', async () => {

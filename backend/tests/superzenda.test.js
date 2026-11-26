@@ -222,6 +222,7 @@ describe('la app sabe de qué tipo es el negocio', () => {
       'auditoria',
       'historial_caja',
       'promociones',
+      'reportes_excel',
     ]);
     expect(claves(delRestaurante.body.planes)).toEqual(['esencial', 'restaurante', 'pro']);
     expect(claves(delRestaurante.body.modulos)).toContain('avisos_mesero');

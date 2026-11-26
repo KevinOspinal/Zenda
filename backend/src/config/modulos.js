@@ -72,6 +72,13 @@ export const MODULOS_OPCIONALES = Object.freeze({
     descripcion: 'Descuentos, lleve N pague M y precio por cantidad que la caja aplica sola',
     nichos: SOLO_SUPERMERCADOS,
   },
+  // Necesita también el tablero del dueño (`reportes`): el Excel se descarga desde ahí.
+  reportes_excel: {
+    nombre: 'Reportes en Excel',
+    descripcion:
+      'El informe del periodo en Excel: ventas, productos, margen, cierres de caja y devoluciones',
+    nichos: SOLO_SUPERMERCADOS,
+  },
 });
 
 /** @typedef {keyof typeof MODULOS_OPCIONALES} ClaveModulo */
