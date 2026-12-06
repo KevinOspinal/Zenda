@@ -1,6 +1,6 @@
 // @ts-check
-// Consulta de inventario y registro de compras y ajustes. En SuperZenda, además, el kardex de
-// cada producto, las mermas (lo que se pierde) y los conteos (lo que hay de verdad).
+// Consulta de inventario y registro de compras, ajustes, mermas (lo que se pierde) y conteos (lo
+// que hay de verdad), y el kardex de cada producto con sus costos.
 import { ACCIONES, registrarAuditoria } from '../../lib/auditoria.js';
 import { aDecimal } from '../../lib/dinero.js';
 import { AppError } from '../../lib/errors.js';

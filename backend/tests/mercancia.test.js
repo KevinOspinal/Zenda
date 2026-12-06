@@ -5,7 +5,7 @@
 // - Compras: suben las existencias y el costo, no se duplican, a crédito quedan por pagar y se
 //   pagan con abonos que no pasan del saldo.
 // - El kardex: cada movimiento con su saldo, su costo y quién lo hizo.
-// - Mermas y conteos, con la auditoría.
+// - Mermas y conteos, con la auditoría (también en un restaurante).
 // - El margen: la venta sin impuesto menos el costo que tenía el producto al venderse.
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
@@ -572,7 +572,7 @@ describe('mermas', () => {
     expect(sinInventario.body.error.code).toBe('PRODUCTO_SIN_INVENTARIO');
   });
 
-  it('el cajero no las registra, ni un restaurante', async () => {
+  it('el cajero no las registra, y un negocio no toca los productos de otro', async () => {
     const merma = { productoId: producto.arroz, cantidad: 1, causa: 'vencido' };
     const cajero = await llamar(
       'post',
@@ -587,7 +587,7 @@ describe('mermas', () => {
       merma,
     );
     expect(cajero.status).toBe(403);
-    expect(deRestaurante.body.error.code).toBe('NO_DISPONIBLE_EN_ESTE_NEGOCIO');
+    expect(deRestaurante.status).toBe(404);
   });
 });
 
@@ -659,6 +659,77 @@ describe('conteos', () => {
     expect(repetido.status).toBe(400);
     // Nada cambió.
     expect((await leerProducto(producto.arroz)).stock.toString()).toBe('105');
+  });
+});
+
+describe('mermas y conteos en un restaurante', () => {
+  let corona = '';
+
+  beforeAll(async () => {
+    corona = await conNegocio(restaurante.tenantId, async (tx) => {
+      const { tenantId } = restaurante;
+      const categoria = await tx.categoria.create({ data: { tenantId, nombre: 'Cervezas' } });
+      const creado = await tx.producto.create({
+        data: {
+          tenantId,
+          categoriaId: categoria.id,
+          nombre: 'Corona',
+          precio: '9000',
+          tipoImpuesto: 'impoconsumo',
+          controlaStock: true,
+          stock: '24',
+        },
+      });
+      return creado.id;
+    });
+  });
+
+  /** El stock de la Corona, directo de la base. */
+  const stockDeLaCorona = async () =>
+    (
+      await conNegocio(restaurante.tenantId, (tx) =>
+        tx.producto.findUniqueOrThrow({ where: { id: corona }, select: { stock: true } }),
+      )
+    ).stock.toString();
+
+  it('el dueño registra la botella que se rompió', async () => {
+    const res = await llamar('post', '/inventario/mermas', restaurante.encabezados.dueno, {
+      productoId: corona,
+      cantidad: 1,
+      causa: 'danado',
+      nota: 'Botella rota',
+    });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ nombre: 'Corona', stock: '23' });
+  });
+
+  it('el administrador cuenta al cierre y se ajusta lo que faltó', async () => {
+    const res = await llamar('post', '/inventario/conteos', restaurante.encabezados.administrador, {
+      nota: 'Cierre del sábado',
+      items: [{ productoId: corona, contado: 20 }],
+    });
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      contados: 1,
+      ajustados: 1,
+      items: [expect.objectContaining({ antes: '23', contado: '20', diferencia: '-3' })],
+    });
+    expect(await stockDeLaCorona()).toBe('20');
+  });
+
+  it('el cajero y el mesero no registran mermas ni conteos', async () => {
+    const merma = { productoId: corona, cantidad: 1, causa: 'consumo_interno' };
+    const conteo = { items: [{ productoId: corona, contado: 0 }] };
+    const respuestas = await Promise.all([
+      llamar('post', '/inventario/mermas', restaurante.encabezados.cajero, merma),
+      llamar('post', '/inventario/mermas', restaurante.encabezados.mesero, merma),
+      llamar('post', '/inventario/conteos', restaurante.encabezados.cajero, conteo),
+    ]);
+
+    expect(respuestas.map((res) => res.status)).toEqual([403, 403, 403]);
+    expect(await stockDeLaCorona()).toBe('20');
   });
 });
 

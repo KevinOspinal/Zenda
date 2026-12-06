@@ -5,7 +5,7 @@
 // - Venta cobrada:   movimiento "venta" con cantidad negativa, enlazado al pedido.
 // - Venta anulada:   movimiento "ajuste" con cantidad positiva, enlazado al mismo pedido.
 // - Compra:          movimiento "compra" positivo (enlazado a la compra en SuperZenda).
-// - Merma y conteo:  "merma" negativo y "conteo" con la diferencia contada (SuperZenda).
+// - Merma y conteo:  "merma" negativo y "conteo" con la diferencia contada.
 // Solo se mueven los productos con `controlaStock = true` (por ejemplo, bebidas embotelladas).
 //
 // Cada movimiento guarda el saldo que dejó, el costo de una unidad y quién lo hizo: con eso

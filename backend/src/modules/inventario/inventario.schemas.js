@@ -49,7 +49,7 @@ export const esquemaFiltrosKardex = z
     path: ['desde'],
   });
 
-/** Por qué se pierde la mercancía en una merma (SuperZenda). */
+/** Por qué se pierde la mercancía en una merma. */
 export const CAUSAS_MERMA = /** @type {const} */ (['vencido', 'danado', 'consumo_interno', 'otro']);
 
 /** Nota opcional de una merma o un conteo. */

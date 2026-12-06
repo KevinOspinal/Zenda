@@ -1,6 +1,7 @@
 // @ts-check
-// Documentación de la mercancía de SuperZenda: /proveedores, /compras, el kardex, las mermas y
-// los conteos del inventario, el reporte de margen y el informe en Excel.
+// Documentación de la mercancía: /proveedores, /compras, el kardex y el reporte de margen
+// (SuperZenda), las mermas y los conteos del inventario (los dos tipos de negocio) y el informe
+// en Excel.
 import { esquemaParamsId } from '../../lib/esquemas.js';
 import {
   esquemaCrearCompra,
@@ -410,12 +411,12 @@ conteo). Los movimientos de antes de SuperZenda no tienen saldo ni costo (\`null
       etiqueta: 'Inventario',
       resumen: 'Registrar una merma',
       roles: [...CUENTAN_INVENTARIO],
-      nicho: 'supermercado',
       modulo: 'inventario',
       descripcion: `
 Lo que se pierde de un producto: **vencido**, **dañado**, **consumo interno** u **otro** (con
 nota obligatoria). Sale del inventario al costo del producto y queda en la **auditoría** con
-su valor. El producto debe controlar inventario (422 \`PRODUCTO_SIN_INVENTARIO\`).`,
+su valor. El producto debe controlar inventario (422 \`PRODUCTO_SIN_INVENTARIO\`). En un
+restaurante, por ejemplo, la botella que se rompió o la gaseosa del almuerzo del personal.`,
       cuerpo: cuerpo(esquemaRegistrarMerma, {
         ejemplo: { productoId: ID.arroz, cantidad: 2, causa: 'danado', nota: 'Bolsas rotas' },
         descripciones: {
@@ -440,10 +441,10 @@ su valor. El producto debe controlar inventario (422 \`PRODUCTO_SIN_INVENTARIO\`
       etiqueta: 'Inventario',
       resumen: 'Registrar un conteo físico',
       roles: [...CUENTAN_INVENTARIO],
-      nicho: 'supermercado',
       modulo: 'inventario',
       descripcion: `
-Lo que se contó de cada producto (por ejemplo, una góndola escaneada con el celular). Donde no
+Lo que se contó de cada producto (por ejemplo, una góndola escaneada con el celular, o las
+cervezas y gaseosas de un restaurante al cierre). Donde no
 coincide con el sistema, se ajusta con un movimiento \`conteo\` por la diferencia; donde
 coincide, no se mueve nada. Todo el conteo queda en un registro de la **auditoría**.
 
