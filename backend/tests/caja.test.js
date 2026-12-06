@@ -1,6 +1,7 @@
 // @ts-check
 // Pruebas de la caja: apertura, un solo turno abierto, resumen de ventas por método,
-// cierre con arqueo (sobrante o faltante), auditoría, permisos y aislamiento.
+// cierre con arqueo (sobrante o faltante), auditoría, permisos y aislamiento, y los retiros y
+// gastos del cajón en un restaurante (sin PIN).
 //
 // Los pedidos y pagos se insertan directamente en la base porque sus endpoints
 // llegan en la tarea 8; así el resumen se prueba con valores conocidos.
@@ -17,10 +18,13 @@ const app = createApp();
 let negocio;
 /** @type {import('./ayudantes.js').NegocioDePrueba} */
 let otroNegocio;
+/** @type {import('./ayudantes.js').NegocioDePrueba} */
+let restauranteConGastos;
 
 beforeAll(async () => {
   negocio = await crearNegocioDePrueba('730000001');
   otroNegocio = await crearNegocioDePrueba('730000002');
+  restauranteConGastos = await crearNegocioDePrueba('730000003');
 });
 
 afterAll(async () => {
@@ -244,5 +248,111 @@ describe('caja: permisos y aislamiento', () => {
 
     expect(res.status).toBe(201);
     expect(ajeno.body).toHaveLength(1);
+  });
+});
+
+describe('caja: retiros y gastos en un restaurante', () => {
+  /** @param {Record<string, unknown>} cuerpo */
+  const registrar = (cuerpo, rol = /** @type {const} */ ('cajero')) =>
+    llamar('post', '/caja/movimientos', restauranteConGastos.encabezados[rol] ?? '', cuerpo);
+
+  it('sin caja abierta no se saca efectivo', async () => {
+    const res = await registrar({ tipo: 'retiro', monto: '1000' });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('CAJA_CERRADA');
+  });
+
+  it('el cajero registra un retiro y un gasto sin PIN, a su nombre', async () => {
+    await llamar('post', '/caja/abrir', restauranteConGastos.encabezados.cajero ?? '', {
+      montoInicial: 100000,
+    });
+    const retiro = await registrar({ tipo: 'retiro', monto: '50000' });
+    const gasto = await registrar({ tipo: 'egreso', monto: '12000', motivo: 'Pago del hielo' });
+    const auditoria = await conNegocio(restauranteConGastos.tenantId, (tx) =>
+      tx.auditoria.findFirst({ where: { accion: 'egreso_de_caja', entidadId: gasto.body.id } }),
+    );
+
+    expect(retiro.status).toBe(201);
+    expect(retiro.body).toMatchObject({
+      tipo: 'retiro',
+      monto: '50000',
+      hechoPor: { nombre: 'cajero 730000003' },
+      autorizadoPor: { nombre: 'cajero 730000003' },
+    });
+    expect(gasto.status).toBe(201);
+    expect(gasto.body.motivo).toBe('Pago del hielo');
+    expect(auditoria?.detalle).toMatchObject({
+      caja: null,
+      monto: '12000.00',
+      motivo: 'Pago del hielo',
+      autorizadoPor: { nombre: 'cajero 730000003' },
+    });
+  });
+
+  it('el resumen del turno los resta del efectivo y los lista', async () => {
+    const res = await llamar('get', '/caja/actual', restauranteConGastos.encabezados.cajero ?? '');
+
+    expect(res.status).toBe(200);
+    expect(res.body.resumen).toMatchObject({
+      retiros: '50000.00',
+      egresos: '12000.00',
+      efectivoEsperado: '38000.00',
+    });
+    expect(res.body.movimientos.map((/** @type {{ tipo: string }} */ m) => m.tipo)).toEqual([
+      'egreso',
+      'retiro',
+    ]);
+  });
+
+  it('no se saca más de lo que hay, un gasto dice en qué fue y abrir el cajón no lleva monto', async () => {
+    const demasiado = await registrar({ tipo: 'retiro', monto: '38001' });
+    const sinMotivo = await registrar({ tipo: 'egreso', monto: '1000' });
+    const cajon = await registrar({ tipo: 'apertura_cajon' });
+
+    expect(demasiado.status).toBe(422);
+    expect(demasiado.body.error.code).toBe('EFECTIVO_INSUFICIENTE');
+    expect(sinMotivo.status).toBe(400);
+    expect(cajon.status).toBe(201);
+    expect(cajon.body.monto).toBeNull();
+  });
+
+  it('en un restaurante no se elige caja ni se autoriza con PIN, y el mesero no saca efectivo', async () => {
+    const conPin = await registrar({
+      tipo: 'retiro',
+      monto: '1000',
+      supervisorId: restauranteConGastos.usuarios.dueno,
+      pin: '4825',
+    });
+    const conCaja = await registrar({
+      tipo: 'retiro',
+      monto: '1000',
+      cajaId: restauranteConGastos.usuarios.dueno,
+    });
+    const mesero = await registrar({ tipo: 'retiro', monto: '1000' }, 'mesero');
+
+    expect(conPin.status).toBe(403);
+    expect(conPin.body.error.code).toBe('NO_DISPONIBLE_EN_ESTE_NEGOCIO');
+    expect(conCaja.status).toBe(403);
+    expect(conCaja.body.error.code).toBe('NO_DISPONIBLE_EN_ESTE_NEGOCIO');
+    expect(mesero.status).toBe(403);
+  });
+
+  it('el arqueo los cuenta y el cierre los deja en la auditoría', async () => {
+    const cierre = await llamar(
+      'post',
+      '/caja/cerrar',
+      restauranteConGastos.encabezados.cajero ?? '',
+      {
+        montoContado: '38000',
+      },
+    );
+    const auditoria = await conNegocio(restauranteConGastos.tenantId, (tx) =>
+      tx.auditoria.findFirst({ where: { accion: 'cerrar_caja', entidadId: cierre.body.id } }),
+    );
+
+    expect(cierre.status).toBe(200);
+    expect(cierre.body.arqueo.diferencia).toBe('0.00');
+    expect(auditoria?.detalle).toMatchObject({ retiros: '50000.00', egresos: '12000.00' });
   });
 });

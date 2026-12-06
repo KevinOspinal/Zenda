@@ -1,5 +1,5 @@
 // @ts-check
-// Esquemas Zod de la caja (turnos, arqueo y, en SuperZenda, retiros y egresos).
+// Esquemas Zod de la caja (turnos, arqueo, retiros y egresos).
 //
 // `cajaId`: en un supermercado (SuperZenda) cada equipo de caja dice cuál es la suya. En un
 // restaurante no va (tiene una sola caja). Lo revisa el servicio, que sabe el tipo del negocio.
@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { esquemaId, esquemaMonto, esquemaPin } from '../../lib/esquemas.js';
 
 /**
- * Lo que pasa con el efectivo de un turno sin ser una venta (SuperZenda):
+ * Lo que pasa con el efectivo de un turno sin ser una venta:
  * - retiro: se saca efectivo del cajón para guardarlo (por seguridad).
  * - egreso: se paga algo con el efectivo del cajón; lleva el motivo.
  * - apertura_cajon: se abre el cajón sin vender (no mueve dinero).
@@ -32,13 +32,15 @@ export const esquemaCerrarCaja = z.object({
 });
 
 /**
- * POST /caja/movimientos (SuperZenda): un retiro, un egreso o abrir el cajón.
- * - Si quien está en la caja puede autorizar (supervisor, administrador o dueño), lo autoriza
- *   él mismo. Si es un cajero, llegan también quien autoriza (`supervisorId`) y su PIN.
+ * POST /caja/movimientos: un retiro, un egreso o abrir el cajón.
+ * - Supermercado: llega la caja. Si quien está en la caja puede autorizar (supervisor,
+ *   administrador o dueño), lo autoriza él mismo. Si es un cajero, llegan también quien
+ *   autoriza (`supervisorId`) y su PIN.
+ * - Restaurante: sin caja ni PIN; lo registra quien está en la caja.
  */
 export const esquemaMovimientoCaja = z
   .object({
-    cajaId: esquemaId,
+    cajaId: esquemaId.optional(),
     tipo: z.enum(TIPOS_MOVIMIENTO_CAJA, 'el tipo debe ser retiro, egreso o apertura_cajon'),
     monto: esquemaMonto.optional(),
     motivo: z.string().trim().max(200, 'máximo 200 caracteres').optional(),

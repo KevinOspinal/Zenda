@@ -1,6 +1,6 @@
 // @ts-check
-// Lógica de la caja: apertura de turno, resumen de lo vendido, retiros y egresos (SuperZenda) y
-// cierre con arqueo.
+// Lógica de la caja: apertura de turno, resumen de lo vendido, retiros y egresos, y cierre con
+// arqueo.
 //
 // Cuántas cajas hay (ver turnoAbierto.js):
 // - Un restaurante tiene una sola caja: un solo turno abierto a la vez, sin caja.
@@ -12,9 +12,13 @@
 // (monto inicial + pagos en efectivo − retiros − egresos) y guarda la diferencia:
 //   diferencia > 0 → sobrante;  diferencia < 0 → faltante.
 //
-// Retiros y egresos (SuperZenda): sacar efectivo del cajón para guardarlo, o pagar algo con él.
-// Abrir el cajón sin vender también queda registrado. Si lo hace un cajero, lo autoriza un
-// supervisor con su PIN, y todo queda en la auditoría.
+// Retiros y egresos: sacar efectivo del cajón para guardarlo, o pagar algo con él (en los
+// restaurantes se le dice "gasto": el hielo, el gas). Abrir el cajón sin vender también queda
+// registrado, y todo queda en la auditoría. Quién lo autoriza:
+// - Supermercado: si lo hace un cajero, un supervisor con su PIN.
+// - Restaurante: quien está en la caja, sin PIN. En un restaurante pequeño el dueño casi nunca
+//   está cuando hay que pagar algo del cajón; por eso no se frena, pero queda con su nombre en el
+//   cierre de caja y en la auditoría.
 //
 // Propinas: se pagan junto con la cuenta, así que los pagos las incluyen y la propina en
 // efectivo queda en el cajón. El resumen las muestra aparte de las ventas porque no son
@@ -26,6 +30,7 @@ import { AppError } from '../../lib/errors.js';
 import { conNegocio } from '../../lib/negocio.js';
 import { quienAutoriza } from '../autorizaciones/autorizaciones.service.js';
 import { errorCajaNoEncontrada } from '../cajas/cajas.service.js';
+import { errorNoDisponibleEnElNicho } from '../negocios/nichoDelNegocio.js';
 import {
   INCLUIR_EN_TURNO,
   buscarTurnoAbierto,
@@ -77,9 +82,9 @@ const ESTADOS_PEDIDO_ABIERTO = /** @type {const} */ (['abierto', 'enviado_a_coci
  * @property {string} totalVendido Lo vendido por el negocio (también con puntos), sin propinas y
  *   menos el valor de las devoluciones hechas en el turno: las ventas netas.
  * @property {string} propinas Propinas del turno, para repartir entre los trabajadores.
- * @property {string} retiros Efectivo que se sacó del cajón para guardarlo (SuperZenda).
- * @property {string} egresos Efectivo con el que se pagó algo (SuperZenda).
- * @property {number} aperturasDelCajon Veces que se abrió el cajón sin vender (SuperZenda).
+ * @property {string} retiros Efectivo que se sacó del cajón para guardarlo.
+ * @property {string} egresos Efectivo con el que se pagó algo (gastos).
+ * @property {number} aperturasDelCajon Veces que se abrió el cajón sin vender.
  * @property {{ cantidad: number, valor: string, efectivo: string }} devoluciones Productos que
  *   los clientes devolvieron en este turno (SuperZenda): cuántas, lo que valían y el efectivo que
  *   salió del cajón (el resto volvió en puntos).
@@ -221,7 +226,8 @@ export function cerrarTurno(sesion, { montoContado, cajaId }) {
         ...(turno.caja ? { caja: turno.caja } : {}),
         ...arqueo,
         ventasPorMetodo: resumen.ventasPorMetodo,
-        ...(turno.caja ? { retiros: resumen.retiros, egresos: resumen.egresos } : {}),
+        retiros: resumen.retiros,
+        egresos: resumen.egresos,
       },
     });
 
@@ -234,17 +240,19 @@ export function cerrarTurno(sesion, { montoContado, cajaId }) {
 }
 
 /**
- * Registra un retiro, un egreso o la apertura del cajón en el turno abierto de una caja
- * (SuperZenda) y lo deja en la auditoría.
+ * Registra un retiro, un egreso o la apertura del cajón en el turno abierto (en un
+ * supermercado, el de la caja elegida) y lo deja en la auditoría.
  *
- * Si lo hace un cajero, lo autoriza un supervisor, un administrador o el dueño con su PIN. Un
- * retiro o un egreso no puede ser mayor que el efectivo que debe haber en el cajón.
+ * En un supermercado, si lo hace un cajero, lo autoriza un supervisor, un administrador o el
+ * dueño con su PIN. En un restaurante lo registra quien está en la caja, sin PIN. Un retiro o un
+ * egreso no puede ser mayor que el efectivo que debe haber en el cajón.
  *
  * @param {DatosSesion} sesion
- * @param {{ cajaId: string, tipo: TipoMovimientoCaja, monto?: string, motivo?: string,
+ * @param {{ cajaId?: string, tipo: TipoMovimientoCaja, monto?: string, motivo?: string,
  *   supervisorId?: string, pin?: string }} datos
- * @throws {AppError} 409 CAJA_CERRADA; 403 CAJA_DE_OTRA_PERSONA; 422 EFECTIVO_INSUFICIENTE,
- *   PIN_REQUERIDO o PIN_INCORRECTO; 404 AUTORIZADOR_NO_ENCONTRADO; 423 PIN_BLOQUEADO.
+ * @throws {AppError} 409 CAJA_CERRADA; 403 CAJA_DE_OTRA_PERSONA o NO_DISPONIBLE_EN_ESTE_NEGOCIO;
+ *   422 CAJA_REQUERIDA, EFECTIVO_INSUFICIENTE, PIN_REQUERIDO o PIN_INCORRECTO; 404
+ *   AUTORIZADOR_NO_ENCONTRADO; 423 PIN_BLOQUEADO.
  */
 export async function registrarMovimiento(sesion, datos) {
   const { cajaId, tipo, monto, motivo, supervisorId, pin } = datos;
@@ -272,8 +280,11 @@ export async function registrarMovimiento(sesion, datos) {
       }
     }
 
-    // 3. Quién autoriza: quien está en la caja, si puede; si no, el elegido con su PIN.
-    const quien = await quienAutoriza(tx, sesion, { supervisorId, pin });
+    // 3. Quién autoriza. Supermercado (el turno tiene caja): quien está en la caja, si puede; si
+    //    no, el elegido con su PIN. Restaurante: quien está en la caja, sin PIN.
+    const quien = turno.caja
+      ? await quienAutoriza(tx, sesion, { supervisorId, pin })
+      : await quienEstaEnLaCaja(tx, sesion, supervisorId);
     if ('error' in quien) return quien;
 
     // 4. Guardarlo y dejarlo en la auditoría.
@@ -350,6 +361,26 @@ export function obtenerTurno(sesion, id) {
 // ───────────────────────────── Funciones internas ─────────────────────────────
 
 /**
+ * En un restaurante, quien está en la caja registra el movimiento él mismo: no hay PIN de
+ * autorización (es de las cajas de SuperZenda).
+ * @param {TransaccionPrisma} tx
+ * @param {DatosSesion} sesion
+ * @param {string | undefined} supervisorId
+ * @returns {Promise<{ usuario: { id: string, nombre: string } }>}
+ * @throws {AppError} 403 NO_DISPONIBLE_EN_ESTE_NEGOCIO si llega quien autoriza.
+ */
+async function quienEstaEnLaCaja(tx, sesion, supervisorId) {
+  if (supervisorId !== undefined) {
+    throw errorNoDisponibleEnElNicho('restaurante', 'Autorizar con PIN');
+  }
+  const usuario = await tx.usuario.findUniqueOrThrow({
+    where: { id: sesion.usuarioId },
+    select: { id: true, nombre: true },
+  });
+  return { usuario };
+}
+
+/**
  * Calcula lo vendido en un turno: pagos por método, total y efectivo esperado en caja.
  * Los pagos de pedidos anulados no cuentan. Las devoluciones también lo usan, para no sacar más
  * efectivo del que hay.
@@ -389,7 +420,7 @@ export async function calcularResumen(tx, turno) {
       .filter((grupo) => buscados.includes(grupo.estado))
       .reduce((total, grupo) => total + grupo._count._all, 0);
 
-  // 4. Retiros, egresos y aperturas del cajón (SuperZenda).
+  // 4. Retiros, egresos y aperturas del cajón.
   const movimientos = await tx.movimientoCaja.groupBy({
     by: ['tipo'],
     where: { turnoId: turno.id },

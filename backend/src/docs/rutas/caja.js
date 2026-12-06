@@ -162,7 +162,7 @@ El turno abierto con su **resumen**:
 | \`pedidos\` | Cuántos pedidos están pagados, abiertos y anulados |
 
 Trae también \`movimientos\`: los retiros, egresos y aperturas del cajón del turno, del más
-reciente al más antiguo, con quién los hizo y quién los autorizó (vacío en un restaurante).
+reciente al más antiguo, con quién los hizo y quién los autorizó.
 
 Los pagos de pedidos **anulados no cuentan**. Si no hay caja abierta, responde 404 \`SIN_TURNO_ABIERTO\`.
 ${SOBRE_LA_CAJA}`,
@@ -192,8 +192,8 @@ el efectivo esperado:
 
 **Reglas**
 - No se puede cerrar si quedan **pedidos sin cobrar o anular** (409 \`PEDIDOS_ABIERTOS\`).
-- El cierre queda en la **auditoría** con el arqueo y las ventas por método (en SuperZenda,
-  también la caja, los retiros y los egresos).
+- El cierre queda en la **auditoría** con el arqueo, las ventas por método, los retiros y los
+  egresos (en SuperZenda, también la caja).
 ${SOBRE_LA_CAJA}
 
 📡 Avisa en tiempo real con el evento \`caja:cerrada\` (sin montos).`,
@@ -220,21 +220,23 @@ ${SOBRE_LA_CAJA}
       etiqueta: 'Caja',
       resumen: 'Retiro, egreso o abrir el cajón',
       roles: [...MANEJAN_CAJA],
-      nicho: 'supermercado',
       descripcion: `
 Lo que pasa con el efectivo de una caja sin ser una venta:
 
 | \`tipo\` | Qué es | \`monto\` | \`motivo\` |
 |---|---|---|---|
 | \`retiro\` | Se saca efectivo del cajón para guardarlo (por seguridad) | Obligatorio | Opcional |
-| \`egreso\` | Se paga algo con el efectivo del cajón | Obligatorio | **Obligatorio** |
+| \`egreso\` | Se paga algo con el efectivo del cajón (en un restaurante, un "gasto") | Obligatorio | **Obligatorio** |
 | \`apertura_cajon\` | Se abre el cajón sin vender (para dar cambio) | No va | Opcional |
 
 - Los retiros y egresos **restan del efectivo esperado** del arqueo. No pueden ser mayores
   que el efectivo que debe haber (422 \`EFECTIVO_INSUFICIENTE\`).
-- **Quién autoriza:** si lo hace un supervisor, un administrador o el dueño, se autoriza él
-  mismo. Si es un **cajero**, mandan \`supervisorId\` y su \`pin\` (ver \`POST /autorizaciones\`:
-  mismos errores y bloqueo del PIN).
+- **Quién autoriza en SuperZenda:** si lo hace un supervisor, un administrador o el dueño, se
+  autoriza él mismo. Si es un **cajero**, mandan \`supervisorId\` y su \`pin\` (ver
+  \`POST /autorizaciones\`: mismos errores y bloqueo del PIN).
+- **En un restaurante** no va \`cajaId\` ni PIN: lo registra quien está en la caja (también un
+  cajero) y queda con su nombre en el cierre y en la auditoría. Si llega \`supervisorId\`,
+  responde 403 \`NO_DISPONIBLE_EN_ESTE_NEGOCIO\`.
 - La caja debe estar abierta (409 \`CAJA_CERRADA\`), y un cajero solo mueve el efectivo de la
   caja que él abrió (403 \`CAJA_DE_OTRA_PERSONA\`).
 - Queda en la **auditoría** (\`retiro_de_caja\`, \`egreso_de_caja\` o \`abrir_cajon\`) con quién lo
@@ -250,11 +252,11 @@ Para abrir el cajón, la app imprime un tiquete corto: el cajón se abre con la 
           pin: '4825',
         },
         descripciones: {
-          cajaId: 'La caja de este equipo.',
+          cajaId: 'Solo en SuperZenda: la caja de este equipo.',
           tipo: 'retiro, egreso o apertura_cajon.',
           monto: 'En pesos. Los retiros y egresos lo llevan; abrir el cajón, no.',
           motivo: 'Para qué fue. Obligatorio en los egresos ("Pago del hielo").',
-          supervisorId: 'Solo si lo hace un cajero: quién autoriza.',
+          supervisorId: 'Solo en SuperZenda, si lo hace un cajero: quién autoriza.',
           pin: 'El PIN de quien autoriza.',
         },
       }),

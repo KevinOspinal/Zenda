@@ -2,8 +2,9 @@
 // Rutas de la caja.
 // - Saber si la caja está abierta (sin montos): todos los roles.
 // - Abrir, ver y cerrar el turno: cajero, administrador, dueño y administrador de Zenda.
-// - Retiros, egresos y abrir el cajón (SuperZenda): quienes manejan la caja; si es un cajero,
-//   con el PIN de quien autoriza.
+// - Retiros, egresos (gastos) y abrir el cajón: quienes manejan la caja. En un supermercado, si
+//   es un cajero, con el PIN de quien autoriza; en un restaurante lo registra quien está en la
+//   caja, sin PIN, y queda con su nombre en el cierre y en la auditoría.
 // - Historial de turnos y arqueos: administrador, dueño y administrador de Zenda, si el plan
 //   del negocio trae el historial de turnos de caja.
 // En un supermercado, cada equipo dice cuál es su caja (`cajaId`): ver turnoAbierto.js.
@@ -11,7 +12,6 @@ import { Router } from 'express';
 import { esquemaParamsId } from '../../lib/esquemas.js';
 import { autenticar, permitirRoles } from '../../middlewares/auth.js';
 import { exigirModulo } from '../../middlewares/modulos.js';
-import { exigirNicho } from '../../middlewares/nichos.js';
 import { validar } from '../../middlewares/validar.js';
 import * as controlador from './caja.controller.js';
 import {
@@ -40,7 +40,6 @@ rutasCaja.get('/actual', manejanCaja, validar({ query: esquemaCajaElegida }), co
 rutasCaja.post('/cerrar', manejanCaja, validar({ body: esquemaCerrarCaja }), controlador.cerrar);
 rutasCaja.post(
   '/movimientos',
-  exigirNicho('supermercado'),
   manejanCaja,
   validar({ body: esquemaMovimientoCaja }),
   controlador.registrarMovimiento,

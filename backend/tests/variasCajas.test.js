@@ -471,13 +471,14 @@ describe('retiros, egresos y abrir el cajón', () => {
     });
   });
 
-  it('es solo de SuperZenda', async () => {
+  it('un restaurante no elige caja para mover el efectivo', async () => {
     const res = await llamar('post', '/caja/movimientos', restaurante.encabezados.cajero, {
       cajaId: caja1,
       tipo: 'apertura_cajon',
     });
 
     expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('NO_DISPONIBLE_EN_ESTE_NEGOCIO');
   });
 });
 

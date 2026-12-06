@@ -55,7 +55,7 @@ export async function cerrar(_req, res) {
 }
 
 /**
- * POST /caja/movimientos → 201 (SuperZenda: retiro, egreso o abrir el cajón)
+ * POST /caja/movimientos → 201 (retiro, egreso o abrir el cajón)
  * @type {import('express').RequestHandler}
  */
 export async function registrarMovimiento(_req, res) {
