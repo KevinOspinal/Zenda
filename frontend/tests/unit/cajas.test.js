@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { tienePlanPersonalizado } from '../../app/utils/consola.js';
 import {
   cajaSugeridaParaElEquipo,
+  datosDelMovimiento,
+  nombreDelEgreso,
   problemaDelMontoDeCaja,
   puedeUsarLaCaja,
 } from '../../app/utils/movimientosDeCaja.js';
@@ -81,6 +83,20 @@ describe('el monto de un retiro o un egreso', () => {
     );
     // Sin saber cuánto hay (todavía no llega el turno), lo revisa el API.
     expect(problemaDelMontoDeCaja('500000', null)).toBeNull();
+  });
+});
+
+describe('cómo se llama cada movimiento según el negocio', () => {
+  it('en un restaurante el egreso es un gasto; en SuperZenda sigue siendo egreso', () => {
+    expect(datosDelMovimiento('egreso', 'restaurante')).toMatchObject({
+      etiqueta: 'Gasto',
+      enPapel: 'GASTO DE CAJA',
+      motivoObligatorio: true,
+    });
+    expect(datosDelMovimiento('egreso', 'supermercado').etiqueta).toBe('Egreso');
+    expect(datosDelMovimiento('retiro', 'restaurante').etiqueta).toBe('Retiro');
+    expect(nombreDelEgreso('restaurante')).toEqual({ uno: 'gasto', varios: 'gastos' });
+    expect(nombreDelEgreso('supermercado').varios).toBe('egresos');
   });
 });
 

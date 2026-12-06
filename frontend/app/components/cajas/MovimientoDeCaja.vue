@@ -1,9 +1,12 @@
 <!--
-  Un retiro, un egreso o abrir el cajón sin vender, en la caja de este equipo (SuperZenda).
+  Un retiro, un egreso (en un restaurante, un "gasto") o abrir el cajón sin vender.
   - Retiro: cuánto efectivo se saca para guardarlo (con un atajo para dejar solo la base).
-  - Egreso: cuánto se pagó y en qué.
+  - Egreso o gasto: cuánto se pagó y en qué.
   - Abrir el cajón: no mueve dinero; la nota es opcional.
-  Si quien está en la caja es un cajero, lo autoriza un supervisor con su PIN (QuienAutoriza).
+  Quién lo autoriza:
+  - SuperZenda (la caja de este equipo): si quien está en la caja es un cajero, un supervisor
+    con su PIN (QuienAutoriza).
+  - Restaurante: quien está en la caja, sin PIN; queda con su nombre en el cierre de caja.
   Al registrarlo se imprime el comprobante: la impresora abre el cajón.
 -->
 <script setup>
@@ -28,8 +31,16 @@ const sesion = useSesionStore();
 const toast = useToast();
 const { imprimir } = useImpresion();
 
-const datos = computed(() => TIPOS_MOVIMIENTO_CAJA[props.tipo]);
-const autorizaElMismo = computed(() => puede(sesion.rol, 'autorizarEnCaja'));
+const enRestaurante = computed(() => sesion.tipoNegocio !== 'supermercado');
+const datos = computed(() => datosDelMovimiento(props.tipo, sesion.tipoNegocio));
+// En un restaurante no hay PIN: lo registra quien está en la caja.
+const autorizaElMismo = computed(() => enRestaurante.value || puede(sesion.rol, 'autorizarEnCaja'));
+/** Dónde queda a su nombre: en un restaurante lo ve el dueño en el cierre de caja. */
+const quedaASuNombre = computed(() =>
+  enRestaurante.value
+    ? 'Queda en el cierre de caja a tu nombre.'
+    : 'Queda en la auditoría a tu nombre.',
+);
 const efectivoEsperado = computed(() => caja.turno?.resumen?.efectivoEsperado ?? null);
 /** Retirar todo menos la base: lo que queda en el cajón para dar cambio. */
 const todoMenosLaBase = computed(() => {
@@ -64,13 +75,10 @@ const puedeEnviar = computed(
   () => !problemaDelMonto.value && !faltaMotivo.value && autorizado.value,
 );
 
-const textoDelBoton = computed(
-  () =>
-    ({
-      retiro: 'Registrar el retiro',
-      egreso: 'Registrar el egreso',
-      apertura_cajon: 'Abrir el cajón',
-    })[props.tipo],
+const textoDelBoton = computed(() =>
+  props.tipo === 'apertura_cajon'
+    ? 'Abrir el cajón'
+    : `Registrar el ${datos.value.etiqueta.toLowerCase()}`,
 );
 
 async function registrar() {
@@ -92,6 +100,7 @@ async function registrar() {
       tipo: 'movimiento',
       movimiento,
       caja: caja.cajaDelEquipo?.nombre ?? '',
+      tipoNegocio: sesion.tipoNegocio,
       negocio: { nombre: sesion.negocio?.nombre ?? '', nit: sesion.negocio?.nit ?? '' },
     }).catch(() => {});
   } catch (fallo) {
@@ -108,7 +117,7 @@ function avisar(movimiento) {
   toast.add({
     title: `${datos.value.etiqueta}${valor} registrado`,
     description: autorizaElMismo.value
-      ? 'Queda en la auditoría a tu nombre.'
+      ? quedaASuNombre.value
       : `Autorizó ${movimiento.autorizadoPor.nombre}.`,
     icon: 'i-lucide-circle-check',
     color: 'success',
@@ -170,7 +179,7 @@ function avisar(movimiento) {
           />
         </UFormField>
 
-        <p v-if="autorizaElMismo" class="text-sm text-muted">Queda en la auditoría a tu nombre.</p>
+        <p v-if="autorizaElMismo" class="text-sm text-muted">{{ quedaASuNombre }}</p>
         <QuienAutoriza
           v-else
           v-model:supervisor-id="supervisorId"

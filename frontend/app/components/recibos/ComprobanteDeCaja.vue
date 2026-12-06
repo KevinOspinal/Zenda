@@ -1,6 +1,6 @@
 <!--
-  Comprobante de un retiro, un egreso o una apertura del cajón (SuperZenda), como sale en la
-  impresora térmica. Al imprimirlo, la impresora abre el cajón (si su controlador lo tiene
+  Comprobante de un retiro, un egreso (en un restaurante, un gasto) o una apertura del cajón,
+  como sale en la impresora térmica. Al imprimirlo, la impresora abre el cajón (si su controlador lo tiene
   activado, ver Configuración): así se saca el efectivo o se da el cambio.
   En un retiro, el papel va con el efectivo a la caja fuerte y lo firma quien lo recibe.
   Siempre negro sobre blanco: es papel, no depende del tema.
@@ -14,8 +14,10 @@ const props = defineProps({
     ),
     required: true,
   },
-  /** La caja donde se hizo. */
-  caja: { type: String, required: true },
+  /** La caja donde se hizo (SuperZenda). Un restaurante tiene una sola: no la dice. */
+  caja: { type: String, default: '' },
+  /** 'restaurante' o 'supermercado': cómo se llama el movimiento en el papel. */
+  tipoNegocio: { type: String, default: 'supermercado' },
   /** El negocio: su nombre y su NIT. */
   negocio: {
     type: /** @type {import('vue').PropType<{ nombre: string, nit: string }>} */ (Object),
@@ -25,7 +27,11 @@ const props = defineProps({
   ancho: { type: String, default: '80' },
 });
 
-const tipo = computed(() => TIPOS_MOVIMIENTO_CAJA[props.movimiento.tipo]);
+const tipo = computed(() => datosDelMovimiento(props.movimiento.tipo, props.tipoNegocio));
+/** Si lo registró quien estaba en la caja, sin que nadie más lo autorizara. */
+const loHizoSolo = computed(
+  () => props.movimiento.autorizadoPor.id === props.movimiento.hechoPor.id,
+);
 </script>
 
 <template>
@@ -41,9 +47,9 @@ const tipo = computed(() => TIPOS_MOVIMIENTO_CAJA[props.movimiento.tipo]);
     <section class="space-y-0.5 border-t border-dashed border-black pt-2">
       <p class="text-center text-[1.2em] font-bold">{{ tipo.enPapel }}</p>
       <p>Fecha: {{ formatearFechaYHora(movimiento.creadoEn) }}</p>
-      <p>Caja: {{ caja }}</p>
+      <p v-if="caja">Caja: {{ caja }}</p>
       <p>Hizo: {{ movimiento.hechoPor.nombre }}</p>
-      <p>Autorizó: {{ movimiento.autorizadoPor.nombre }}</p>
+      <p v-if="!loHizoSolo">Autorizó: {{ movimiento.autorizadoPor.nombre }}</p>
       <p v-if="movimiento.motivo">Motivo: {{ movimiento.motivo }}</p>
     </section>
 

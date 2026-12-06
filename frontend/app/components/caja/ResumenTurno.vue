@@ -1,7 +1,8 @@
 <!--
   Resumen del turno abierto en tarjetas: lo vendido (en cuántas ventas y el promedio; si hubo
   devoluciones, ya las resta y lo dice), el efectivo que debería haber en el cajón (y de dónde
-  sale), lo que falta por cobrar y las propinas. Se actualiza en vivo.
+  sale, menos los retiros y gastos), lo que falta por cobrar y las propinas. Se actualiza en
+  vivo.
   En SuperZenda no hay cuentas abiertas ni propinas: en su lugar van los retiros y los egresos
   (y las devoluciones, si hubo), y el efectivo del cajón descuenta lo que salió.
   El promedio y lo que falta por cobrar son ayuda visual: se calculan aquí con Decimal.
@@ -87,13 +88,19 @@ const tarjetasDelSupermercado = computed(() => [
     : []),
 ]);
 
+/** Retiros y gastos del turno: el efectivo que ya no está en el cajón. */
+const sacado = computed(() => sumar([props.resumen.retiros ?? '0', props.resumen.egresos ?? '0']));
+
 const tarjetasDelRestaurante = computed(() => [
   vendido.value,
   {
     titulo: 'Efectivo en el cajón',
     valor: props.resumen.efectivoEsperado,
     icono: 'i-lucide-banknote',
-    detalle: `Base ${formatearPesos(props.montoInicial)} + ${formatearPesos(props.resumen.ventasPorMetodo.efectivo)} cobrados`,
+    // Con retiros o gastos, lo que salió va en la cuenta (el detalle está debajo, en su lista).
+    detalle: sacado.value.greaterThan(0)
+      ? `Base + cobrado − ${formatearPesos(sacado.value)} sacados`
+      : `Base ${formatearPesos(props.montoInicial)} + ${formatearPesos(props.resumen.ventasPorMetodo.efectivo)} cobrados`,
     pendiente: false,
   },
   {

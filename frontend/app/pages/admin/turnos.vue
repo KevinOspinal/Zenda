@@ -2,7 +2,8 @@
   Historial de turnos de caja: cuándo se abrió y cerró cada uno, quién, con qué base y cuánto
   se contó. Al tocar uno se ve su resumen y el resultado del arqueo.
   En SuperZenda cada turno es de una caja (Caja 1, Caja 2...) y su detalle trae los retiros y
-  egresos en lugar de las propinas.
+  egresos en lugar de las propinas. En un restaurante trae las propinas y, si hubo, los retiros
+  y gastos con quién los hizo.
 -->
 <script setup>
 definePageMeta({ seccion: 'turnos' });
@@ -145,10 +146,22 @@ async function verTurno(turno) {
                 <dd class="font-bold">{{ formatearPesos(detalle.resumen.egresos ?? 0) }}</dd>
               </div>
             </template>
-            <div v-else class="rounded-xl bg-elevated/60 p-3">
-              <dt class="text-sm text-muted">Propinas</dt>
-              <dd class="font-bold">{{ formatearPesos(detalle.resumen.propinas) }}</dd>
-            </div>
+            <template v-else>
+              <div class="rounded-xl bg-elevated/60 p-3">
+                <dt class="text-sm text-muted">Propinas</dt>
+                <dd class="font-bold">{{ formatearPesos(detalle.resumen.propinas) }}</dd>
+              </div>
+              <div v-if="detalle.movimientos?.length" class="rounded-xl bg-elevated/60 p-3">
+                <dt class="text-sm text-muted">Retiros y gastos</dt>
+                <dd class="font-bold">
+                  {{
+                    formatearPesos(
+                      sumar([detalle.resumen.retiros ?? 0, detalle.resumen.egresos ?? 0]),
+                    )
+                  }}
+                </dd>
+              </div>
+            </template>
             <div class="rounded-xl bg-elevated/60 p-3">
               <dt class="text-sm text-muted">Efectivo esperado</dt>
               <dd class="font-bold">{{ formatearPesos(detalle.resumen.efectivoEsperado) }}</dd>
@@ -180,7 +193,7 @@ async function verTurno(turno) {
             </li>
           </ul>
           <MovimientosDelTurno
-            v-if="deSupermercado"
+            v-if="deSupermercado || detalle.movimientos?.length"
             :movimientos="detalle.movimientos ?? []"
             class="border-t border-default pt-5"
           />

@@ -1,7 +1,7 @@
 <!--
-  Los retiros, egresos y aperturas del cajón del turno abierto (SuperZenda), del más reciente
-  al más viejo: qué fue, cuánto, la nota, quién lo hizo y quién lo autorizó. Las devoluciones
-  van en su tarjeta del resumen (ResumenTurno).
+  Los retiros, egresos (en un restaurante, gastos) y aperturas del cajón de un turno, del más
+  reciente al más viejo: qué fue, cuánto, la nota, quién lo hizo y quién lo autorizó. Las
+  devoluciones (SuperZenda) van en su tarjeta del resumen (ResumenTurno).
   No se reimprimen: el comprobante abre el cajón, y abrirlo sin registrarlo es lo que se evita.
 -->
 <script setup>
@@ -17,6 +17,11 @@ const props = defineProps({
   devoluciones: { type: Number, default: 0 },
 });
 
+const sesion = useSesionStore();
+const egreso = computed(() => nombreDelEgreso(sesion.tipoNegocio));
+/** @param {import('~/utils/movimientosDeCaja.js').TipoMovimientoCaja} tipo */
+const datos = (tipo) => datosDelMovimiento(tipo, sesion.tipoNegocio);
+
 /** Cuántos hubo de cada tipo, en palabras: "1 retiro, 2 egresos y 1 apertura del cajón". */
 const cuantos = computed(() => {
   const contar = (/** @type {string} */ tipo) =>
@@ -24,7 +29,7 @@ const cuantos = computed(() => {
   /** @type {[number, string, string][]} */
   const tipos = [
     [contar('retiro'), 'retiro', 'retiros'],
-    [contar('egreso'), 'egreso', 'egresos'],
+    [contar('egreso'), egreso.value.uno, egreso.value.varios],
     [contar('apertura_cajon'), 'apertura del cajón', 'aperturas del cajón'],
   ];
   const partes = tipos
@@ -53,7 +58,7 @@ function quienes(movimiento) {
         {{
           cuantos
             ? `${cuantos} en el turno.`
-            : 'Retiros, egresos y veces que se abrió el cajón sin vender.'
+            : `Retiros, ${egreso.varios} y veces que se abrió el cajón sin vender.`
         }}
       </p>
     </header>
@@ -61,7 +66,7 @@ function quienes(movimiento) {
     <p v-if="!movimientos.length" class="rounded-lg bg-elevated p-4 text-center text-sm text-muted">
       {{
         devoluciones
-          ? 'No hubo retiros ni egresos. Lo de las devoluciones está en su tarjeta, arriba.'
+          ? `No hubo retiros ni ${egreso.varios}. Lo de las devoluciones está en su tarjeta, arriba.`
           : 'Aún no ha salido efectivo en este turno.'
       }}
     </p>
@@ -73,11 +78,11 @@ function quienes(movimiento) {
         class="flex items-center gap-3 py-3 first:pt-0 last:pb-0"
       >
         <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-elevated">
-          <UIcon :name="TIPOS_MOVIMIENTO_CAJA[movimiento.tipo].icono" class="size-5 text-muted" />
+          <UIcon :name="datos(movimiento.tipo).icono" class="size-5 text-muted" />
         </span>
         <div class="min-w-0 flex-1">
           <p class="truncate font-medium text-highlighted">
-            {{ TIPOS_MOVIMIENTO_CAJA[movimiento.tipo].etiqueta }}
+            {{ datos(movimiento.tipo).etiqueta }}
             <span v-if="movimiento.motivo" class="font-normal text-muted">
               · {{ movimiento.motivo }}
             </span>

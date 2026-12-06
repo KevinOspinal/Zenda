@@ -43,6 +43,7 @@ const preferencias = usePreferenciasStore();
         v-else-if="documento.tipo === 'movimiento'"
         :movimiento="documento.movimiento"
         :caja="documento.caja"
+        :tipo-negocio="documento.tipoNegocio"
         :negocio="documento.negocio"
         :ancho="preferencias.anchoRecibo"
       />

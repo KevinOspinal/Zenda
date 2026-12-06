@@ -20,9 +20,9 @@ import { guardarDato, leerDato } from '~/offline/catalogo.js';
  * @property {string} totalVendido Lo vendido por el negocio, sin propinas y menos lo que valían
  *   las devoluciones del turno (ventas netas).
  * @property {string} propinas
- * @property {string} [retiros] SuperZenda: efectivo que se sacó para guardarlo.
- * @property {string} [egresos] SuperZenda: efectivo con el que se pagó algo.
- * @property {number} [aperturasDelCajon] SuperZenda: veces que se abrió el cajón sin vender.
+ * @property {string} [retiros] Efectivo que se sacó para guardarlo.
+ * @property {string} [egresos] Efectivo con el que se pagó algo (en un restaurante, gastos).
+ * @property {number} [aperturasDelCajon] Veces que se abrió el cajón sin vender.
  * @property {{ cantidad: number, valor: string, efectivo: string }} [devoluciones] SuperZenda:
  *   devoluciones hechas en esta caja durante el turno (`efectivo`: lo que salió del cajón).
  * @property {string} efectivoEsperado Monto inicial + pagos en efectivo − retiros − egresos −
@@ -31,7 +31,7 @@ import { guardarDato, leerDato } from '~/offline/catalogo.js';
  */
 
 /**
- * Un retiro, un egreso o una apertura del cajón (SuperZenda).
+ * Un retiro, un egreso (en un restaurante, un gasto) o una apertura del cajón.
  * @typedef {object} MovimientoDeCaja
  * @property {string} id
  * @property {'retiro' | 'egreso' | 'apertura_cajon'} tipo
@@ -258,8 +258,8 @@ export const useCajaStore = defineStore('caja', () => {
   }
 
   /**
-   * Registra un retiro, un egreso o la apertura del cajón en la caja de este equipo
-   * (SuperZenda) y pone al día el resumen del turno.
+   * Registra un retiro, un egreso o la apertura del cajón (en SuperZenda, en la caja de este
+   * equipo) y pone al día el resumen del turno.
    * @param {{ tipo: MovimientoDeCaja['tipo'], monto?: string, motivo?: string,
    *   supervisorId?: string, pin?: string }} datos
    * @returns {Promise<MovimientoDeCaja>}

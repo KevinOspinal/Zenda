@@ -18,7 +18,7 @@
  * @typedef {{ tipo: 'recibo', pedido: any, copia: boolean, negocio: any }
  *   | { tipo: 'precuenta', pedido: any, negocio: any, fecha: string }
  *   | { tipo: 'movimiento', movimiento: import('~/stores/caja.js').MovimientoDeCaja,
- *       caja: string, negocio: { nombre: string, nit: string } }
+ *       caja: string, tipoNegocio: string, negocio: { nombre: string, nit: string } }
  *   | { tipo: 'devolucion', devolucion: any, copia: boolean }
  *   | { tipo: 'etiquetas', etiquetas: import('~/utils/etiquetas.js').DatosDeEtiqueta[],
  *       conCodigo: boolean }} DocumentoParaImprimir

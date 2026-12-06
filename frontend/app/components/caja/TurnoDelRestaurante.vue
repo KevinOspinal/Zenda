@@ -1,7 +1,8 @@
 <!--
   La Caja de un restaurante (Zenda): abrir el turno, ver lo vendido, cobrar los pedidos,
-  dividir y anular cuentas, registrar y despachar domicilios, reimprimir recibos y cerrar con
-  arqueo. Es la página /caja (ver pages/caja/index.vue).
+  dividir y anular cuentas, registrar y despachar domicilios, sacar efectivo del cajón (retiros
+  y gastos), reimprimir recibos y cerrar con arqueo. Es la página /caja (ver
+  pages/caja/index.vue).
   - Tablet horizontal y PC: pedidos por cobrar a la izquierda y el elegido a la derecha.
   - Celular: la lista y el detalle en un panel desde abajo.
   Atajos en PC: N venta de mostrador, D nuevo domicilio, C cobrar el pedido elegido,
@@ -165,6 +166,7 @@ defineShortcuts({
             Últimos recibos
             <UKbd value="R" class="ms-1 hidden lg:inline-flex" />
           </UButton>
+          <EfectivoDeLaCaja />
           <UButton
             icon="i-lucide-lock"
             color="neutral"
@@ -218,6 +220,14 @@ defineShortcuts({
       />
 
       <DomiciliosEnCurso @cobrar-y-entregar="cobrarYEntregar" @cobrar="cobrarDomicilio" />
+
+      <!-- Lo que salió del cajón (retiros, gastos), solo si hubo: así no ocupa espacio. -->
+      <div
+        v-if="caja.turno.movimientos?.length"
+        class="rounded-xl bg-default p-5 ring-1 ring-default"
+      >
+        <MovimientosDelTurno :movimientos="caja.turno.movimientos" />
+      </div>
 
       <div class="grid grid-cols-1 gap-5 lg:grid-cols-5">
         <PedidosDeCaja

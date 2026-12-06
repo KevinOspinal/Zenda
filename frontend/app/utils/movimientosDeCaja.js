@@ -1,9 +1,10 @@
 // @ts-check
-// Las cajas de SuperZenda:
-// - Cuál se elige sola para un equipo y si una persona puede usar una caja.
-// - Retiros, egresos y aperturas del cajón: cómo se llaman, su ícono y la revisión del monto
-//   antes de enviarlo. La revisión es ayuda visual: el API vuelve a revisar que no se saque más
-//   efectivo del que debe haber.
+// Las cajas:
+// - SuperZenda: cuál se elige sola para un equipo y si una persona puede usar una caja.
+// - Retiros, egresos y aperturas del cajón (en los dos tipos de negocio): cómo se llaman, su
+//   ícono y la revisión del monto antes de enviarlo. La revisión es ayuda visual: el API vuelve a
+//   revisar que no se saque más efectivo del que debe haber. En un restaurante el egreso se
+//   llama "gasto", que es como lo dice la gente (el hielo, el gas, un mandado).
 import { aDecimal, esMontoValido, formatearPesos } from './dinero.js';
 
 /** @typedef {'retiro' | 'egreso' | 'apertura_cajon'} TipoMovimientoCaja */
@@ -50,6 +51,44 @@ export const TIPOS_MOVIMIENTO_CAJA = Object.freeze({
     motivoObligatorio: false,
   },
 });
+
+/**
+ * Lo que cambia en un restaurante: el egreso se llama "gasto".
+ * @type {Readonly<Partial<Record<TipoMovimientoCaja, Partial<DatosDelMovimiento>>>>}
+ */
+const EN_UN_RESTAURANTE = Object.freeze({
+  egreso: {
+    etiqueta: 'Gasto',
+    titulo: 'Pagar un gasto con la caja',
+    accion: 'Gasto',
+    ayuda: 'Hielo, gas, un mandado',
+    enPapel: 'GASTO DE CAJA',
+    descripcion: 'Pagar un gasto con el efectivo del cajón',
+  },
+});
+
+/** @typedef {typeof TIPOS_MOVIMIENTO_CAJA[TipoMovimientoCaja]} DatosDelMovimiento */
+
+/**
+ * Cómo se llama y se muestra un movimiento en un tipo de negocio.
+ * @param {TipoMovimientoCaja} tipo
+ * @param {string | null | undefined} tipoNegocio 'restaurante' o 'supermercado'.
+ * @returns {DatosDelMovimiento}
+ */
+export function datosDelMovimiento(tipo, tipoNegocio) {
+  const datos = TIPOS_MOVIMIENTO_CAJA[tipo];
+  return tipoNegocio === 'supermercado' ? datos : { ...datos, ...EN_UN_RESTAURANTE[tipo] };
+}
+
+/**
+ * Cómo se les dice a los egresos en un tipo de negocio, en singular y en plural.
+ * @param {string | null | undefined} tipoNegocio
+ */
+export function nombreDelEgreso(tipoNegocio) {
+  return tipoNegocio === 'supermercado'
+    ? { uno: 'egreso', varios: 'egresos' }
+    : { uno: 'gasto', varios: 'gastos' };
+}
 
 /** Máximo de caracteres del motivo (como en el API). */
 export const MAXIMO_MOTIVO = 200;

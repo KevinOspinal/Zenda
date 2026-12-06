@@ -3,8 +3,9 @@
   el total), se compara en vivo con lo que debería haber y se cierra el turno. Si quedan
   pedidos sin cobrar, no se puede cerrar (regla del backend). Al terminar muestra el
   resultado: cuadra, sobra o falta.
-  En SuperZenda se cierra la caja de este equipo: dice cuál y de dónde sale lo que debería
-  haber (base + efectivo cobrado − retiros − egresos). No hay propinas.
+  En SuperZenda se cierra la caja de este equipo y dice cuál. No hay propinas.
+  Si salió efectivo del cajón (retiros, egresos o gastos, devoluciones), dice de dónde sale lo
+  que debería haber: base + efectivo cobrado − lo que salió.
 -->
 <script setup>
 const props = defineProps({
@@ -73,13 +74,36 @@ async function cerrar() {
   }
 }
 
+/** Retiros y gastos del turno que se cerró (para el resultado). */
+const sacadoEnElCierre = computed(() =>
+  cierre.value
+    ? sumar([cierre.value.resumen.retiros ?? 0, cierre.value.resumen.egresos ?? 0])
+    : aDecimal(0),
+);
+
 const resultado = computed(() =>
   cierre.value ? aparienciaDeArqueo(cierre.value.arqueo.diferencia) : null,
 );
 
-/** De dónde sale lo que debería haber en el cajón de un supermercado. */
+/** Retiros, egresos o gastos y devoluciones en efectivo del turno: lo que salió del cajón. */
+const salio = computed(() =>
+  resumen.value
+    ? sumar([
+        resumen.value.retiros ?? 0,
+        resumen.value.egresos ?? 0,
+        resumen.value.devoluciones?.efectivo ?? 0,
+      ])
+    : aDecimal(0),
+);
+const egresos = computed(() => nombreDelEgreso(sesion.tipoNegocio).varios);
+
+/**
+ * De dónde sale lo que debería haber en el cajón. En un supermercado siempre; en un
+ * restaurante, solo si salió efectivo (si no, es la base más lo cobrado).
+ */
 const deDondeSale = computed(() => {
-  if (!deSupermercado.value || !props.turno || !resumen.value) return '';
+  if (!props.turno || !resumen.value) return '';
+  if (!deSupermercado.value && !salio.value.greaterThan(0)) return '';
   const partes = [
     `Base ${formatearPesos(props.turno.montoInicial)}`,
     `+ ${formatearPesos(resumen.value.ventasPorMetodo.efectivo)} en efectivo`,
@@ -88,7 +112,7 @@ const deDondeSale = computed(() => {
     partes.push(`− ${formatearPesos(resumen.value.retiros ?? 0)} de retiros`);
   }
   if (aDecimal(resumen.value.egresos ?? 0).greaterThan(0)) {
-    partes.push(`− ${formatearPesos(resumen.value.egresos ?? 0)} de egresos`);
+    partes.push(`− ${formatearPesos(resumen.value.egresos ?? 0)} de ${egresos.value}`);
   }
   const devuelto = resumen.value.devoluciones?.efectivo ?? '0';
   if (aDecimal(devuelto).greaterThan(0)) {
@@ -172,6 +196,14 @@ const deDondeSale = computed(() => {
           <div v-else class="rounded-xl bg-elevated/60 p-3">
             <p class="text-sm text-muted">Propinas</p>
             <p class="cifra font-bold">{{ formatearPesos(cierre.resumen.propinas) }}</p>
+          </div>
+          <!-- Restaurante: los retiros y gastos del turno, solo si hubo. -->
+          <div
+            v-if="!deSupermercado && sacadoEnElCierre.greaterThan(0)"
+            class="col-span-2 rounded-xl bg-elevated/60 p-3"
+          >
+            <p class="text-sm text-muted">Retiros y gastos</p>
+            <p class="cifra font-bold">{{ formatearPesos(sacadoEnElCierre) }}</p>
           </div>
         </div>
       </div>

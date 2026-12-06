@@ -1,15 +1,18 @@
 // @ts-check
 // Pruebas de la caja con un backend simulado: abrir la caja, la pantalla con el turno (sus
 // tarjetas, la lista con filtros y cómo va el turno), el cobro completo con propina, efectivo
-// y cambio, qué pasa con la cocina si se cobra antes de enviar el pedido y qué pasa si la
-// señal falla al cobrar (nunca se cobra dos veces).
+// y cambio, qué pasa con la cocina si se cobra antes de enviar el pedido, qué pasa si la
+// señal falla al cobrar (nunca se cobra dos veces) y los retiros y gastos del cajón (sin PIN).
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
+import { flushPromises } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AbrirCaja from '~/components/caja/AbrirCaja.vue';
+import MovimientoDeCaja from '~/components/cajas/MovimientoDeCaja.vue';
 import ModalCobro from '~/components/caja/ModalCobro.vue';
 import PedidosDeCaja from '~/components/caja/PedidosDeCaja.vue';
 import ResumenTurno from '~/components/caja/ResumenTurno.vue';
 import PaginaCaja from '~/pages/caja/index.vue';
+import { useCajaStore } from '~/stores/caja.js';
 import { useSesionStore } from '~/stores/sesion.js';
 import { errorDeRed, errorDelApi, simularBackend } from './ayudantes.js';
 
@@ -492,5 +495,82 @@ describe('cobrado antes de ir a la cocina', () => {
     botonConTexto('Listo')?.click();
 
     await vi.waitFor(() => expect(modal.emitted('update:abierto')).toContainEqual([false]));
+  });
+});
+
+describe('retiros y gastos del cajón', () => {
+  const GASTO = {
+    id: 'g1',
+    tipo: 'egreso',
+    monto: '12000.00',
+    motivo: 'Pago del hielo',
+    creadoEn: new Date().toISOString(),
+    hechoPor: { id: 'c1', nombre: 'Camilo' },
+    autorizadoPor: { id: 'c1', nombre: 'Camilo' },
+  };
+  const RETIRO = { ...GASTO, id: 'r1', tipo: 'retiro', monto: '50000.00', motivo: null };
+
+  it('el cajero registra un gasto sin PIN, y sale el comprobante', async () => {
+    window.print = vi.fn();
+    const caja = useCajaStore();
+    caja.turno = structuredClone({ ...TURNO, movimientos: [] });
+    caja.estadoTurno = 'listo';
+    simularBackend(fetchFalso, {
+      'POST /caja/movimientos': () => GASTO,
+      'GET /caja/actual': () => TURNO,
+    });
+    const modal = await mountSuspended(MovimientoDeCaja, {
+      props: { tipo: 'egreso', abierto: false },
+    });
+    await modal.setProps({ abierto: true });
+    await flushPromises();
+    const ventana = () => document.querySelector('[role="dialog"]');
+
+    expect(ventana()?.textContent).toContain('Pagar un gasto con la caja');
+    expect(ventana()?.textContent).toContain('Queda en el cierre de caja a tu nombre.');
+    escribir(
+      /** @type {HTMLInputElement} */ (ventana()?.querySelector('input[aria-label="Cuánto"]')),
+      '12000',
+    );
+    escribir(
+      /** @type {HTMLInputElement} */ (
+        ventana()?.querySelector('input[placeholder="Pago del hielo"]')
+      ),
+      'Pago del hielo',
+    );
+    await flushPromises();
+    botonConTexto('Registrar el gasto')?.click();
+    await flushPromises();
+
+    const [, opciones] = fetchFalso.mock.calls.find(([ruta]) => ruta === '/caja/movimientos') ?? [];
+    // Sin caja (el restaurante tiene una sola) y sin PIN.
+    expect(opciones?.body).toEqual({ tipo: 'egreso', monto: '12000', motivo: 'Pago del hielo' });
+    expect(modal.emitted('registrado')).toHaveLength(1);
+    expect(window.print).toHaveBeenCalledOnce();
+    modal.unmount();
+  });
+
+  it('la caja dice cuánto salió del cajón, en qué y quién lo sacó', async () => {
+    simularBackend(fetchFalso, {
+      'GET /caja/actual': () => ({
+        ...TURNO,
+        resumen: {
+          ...TURNO.resumen,
+          retiros: '50000.00',
+          egresos: '12000.00',
+          efectivoEsperado: '68000.00',
+        },
+        movimientos: [GASTO, RETIRO],
+      }),
+      'GET /pedidos': () => [PEDIDO],
+    });
+
+    const pagina = await mountSuspended(PaginaCaja);
+
+    await vi.waitFor(() => expect(pagina.text()).toContain('Efectivo que salió del cajón'));
+    expect(pagina.text()).toContain('1 retiro y 1 gasto en el turno.');
+    expect(pagina.text()).toMatch(/Gasto\s+· Pago del hielo/);
+    expect(pagina.text()).toContain(`Base + cobrado − ${pesos('62.000')} sacados`);
+    expect(pagina.findAll('button').some((boton) => boton.text() === 'Efectivo')).toBe(true);
   });
 });
