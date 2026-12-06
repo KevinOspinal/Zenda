@@ -1,8 +1,9 @@
 // @ts-check
-// Rutas de las promociones (SuperZenda). Se montan en /promociones y van con el módulo de
-// promociones del plan.
-// - La gerencia las crea, cambia y borra; el supervisor también las ve.
-// - La caja (también el cajero) trae las de hoy para mostrar el total con ellas.
+// Rutas de las promociones. Se montan en /promociones y van con el módulo de promociones del
+// plan (planes Pro, Super y Super Pro).
+// - La gerencia las crea, cambia y borra; el supervisor (SuperZenda) también las ve.
+// - La caja rápida de SuperZenda (también el cajero) trae las de hoy para mostrar el total con
+//   ellas. En un restaurante no hace falta: el API calcula el pedido con sus promociones.
 import { Router } from 'express';
 import { esquemaParamsId } from '../../lib/esquemas.js';
 import { autenticar, permitirRoles } from '../../middlewares/auth.js';
@@ -17,10 +18,15 @@ const SUPERVISAN = /** @type {const} */ ([...GERENCIA, 'supervisor']);
 const EN_LA_CAJA = /** @type {const} */ ([...SUPERVISAN, 'cajero']);
 
 export const rutasPromociones = Router();
-rutasPromociones.use(autenticar, exigirNicho('supermercado'), exigirModulo('promociones'));
+rutasPromociones.use(autenticar, exigirModulo('promociones'));
 
 rutasPromociones.get('/', permitirRoles(...SUPERVISAN), controlador.listar);
-rutasPromociones.get('/hoy', permitirRoles(...EN_LA_CAJA), controlador.deHoy);
+rutasPromociones.get(
+  '/hoy',
+  exigirNicho('supermercado'),
+  permitirRoles(...EN_LA_CAJA),
+  controlador.deHoy,
+);
 rutasPromociones.post(
   '/',
   permitirRoles(...GERENCIA),

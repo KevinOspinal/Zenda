@@ -1,8 +1,9 @@
 // @ts-check
 // Pruebas de las promociones de SuperZenda: el cálculo de cada tipo (y que gana la que más
 // descuenta), crearlas y su estado según las fechas, que la caja las aplique sola al vender
-// (también con IVA), los reportes con el descuento, permisos por rol y que no existan en un
-// restaurante ni sin el módulo.
+// (también con IVA), los reportes con el descuento, permisos por rol, que no existan sin el
+// módulo y que la lista de la caja rápida (/promociones/hoy) sea solo de SuperZenda. Las de los
+// restaurantes están en promocionesRestaurante.test.js.
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -346,8 +347,9 @@ describe('dónde existen', () => {
     expect(res.status).toBe(204);
   });
 
-  it('no en un restaurante ni sin el módulo', async () => {
-    const enRestaurante = await llamar('get', '/promociones', restaurante.encabezados.dueno);
+  // Las de los restaurantes se prueban en promocionesRestaurante.test.js.
+  it('no sin el módulo; un restaurante no trae la lista de la caja rápida', async () => {
+    const enRestaurante = await llamar('get', '/promociones/hoy', restaurante.encabezados.dueno);
     expect(enRestaurante.body.error.code).toBe('NO_DISPONIBLE_EN_ESTE_NEGOCIO');
     const sinModulo = await llamar('get', '/promociones', superEsencial.encabezados.dueno);
     expect(sinModulo.body.error.code).toBe('MODULO_NO_INCLUIDO');

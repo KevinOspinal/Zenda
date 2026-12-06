@@ -1026,8 +1026,9 @@ model ItemPedido {
   // Lo que le costaba al negocio una unidad al venderla (el costo del producto en ese
   // momento), para el margen. Null si el producto no tenía costo.
   costoUnitario     Decimal?     @map("costo_unitario") @db.Decimal(14, 2)
-  // Promoción de SuperZenda (ver promociones/calculoPromociones.js): lo que se descontó de la
-  // línea, con impuesto incluido, y cuál promoción fue. La línea vale precio × cantidad − descuento.
+  // Promoción (ver promociones/calculoPromociones.js): lo que se descontó de la línea, con
+  // impuesto incluido, y cuál promoción fue. La línea vale precio × cantidad − descuento. En un
+  // restaurante se recalcula con todo el pedido cada vez que cambian sus platos, hasta cobrarlo.
   descuento         Decimal      @default(0) @db.Decimal(14, 2)
   promocionId       String?      @map("promocion_id") @db.Uuid
   estadoCocina      EstadoCocina @default(pendiente) @map("estado_cocina")
@@ -1283,6 +1284,13 @@ model Promocion {
   // Días en que rige (hora de Colombia), los dos incluidos. Sin fecha: desde ya o sin fin.
   desde           DateTime?     @db.Date
   hasta           DateTime?     @db.Date
+  // Solo restaurantes (Zenda): días de la semana (0 = domingo ... 6 = sábado) y franja horaria
+  // (la hora feliz) en que rige, según la hora en que se pidió cada plato. Sin días: todos. Sin
+  // franja: todo el día. La franja incluye su hora de inicio y no la de fin; si termina antes de
+  // empezar, pasa la medianoche (de 10:00 p. m. a 2:00 a. m.).
+  diasSemana      Int[]         @default([]) @map("dias_semana") @db.SmallInt
+  horaDesde       DateTime?     @map("hora_desde") @db.Time(0)
+  horaHasta       DateTime?     @map("hora_hasta") @db.Time(0)
   activa          Boolean       @default(true)
   creadoEn        DateTime      @default(now()) @map("creado_en") @db.Timestamptz(6)
   actualizadoEn   DateTime      @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(6)

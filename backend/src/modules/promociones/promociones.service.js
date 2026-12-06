@@ -1,14 +1,19 @@
 // @ts-check
-// Promociones de SuperZenda: la gerencia las crea por producto (descuento %, lleve N pague M o
-// precio por cantidad), con fechas opcionales, y la caja las aplica sola al vender (ver
-// aplicarPromociones y calculoPromociones.js). Crearlas, cambiarlas y borrarlas queda en la
-// auditoría. Borrar una no cambia las ventas que ya la usaron.
+// Promociones: la gerencia las crea por producto (descuento %, lleve N pague M o precio por
+// cantidad), con fechas opcionales, y se aplican solas. Crearlas, cambiarlas y borrarlas queda en
+// la auditoría. Borrar una no cambia las ventas que ya la usaron.
+// - SuperZenda: la caja las aplica al vender (aplicarPromociones y calculoPromociones.js).
+// - Zenda (restaurantes): también pueden tener días de la semana y franja horaria (la hora
+//   feliz), y se calculan con todo el pedido cada vez que cambian sus platos, hasta cobrarlo
+//   (aplicarPromocionesAlPedido y calculoDelRestaurante.js).
 import { ACCIONES, registrarAuditoria } from '../../lib/auditoria.js';
-import { aDecimal } from '../../lib/dinero.js';
+import { aDecimal, sumar } from '../../lib/dinero.js';
 import { AppError } from '../../lib/errors.js';
 import { hoyEnColombia } from '../../lib/fechas.js';
 import { conNegocio } from '../../lib/negocio.js';
+import { errorNoDisponibleEnElNicho, tipoDelNegocio } from '../negocios/nichoDelNegocio.js';
 import { mejorPromocion } from './calculoPromociones.js';
+import { descuentosDelPedido } from './calculoDelRestaurante.js';
 
 /** @typedef {import('../../lib/tokens.js').DatosSesion} DatosSesion */
 /** @typedef {import('../../lib/negocio.js').TransaccionPrisma} TransaccionPrisma */
@@ -53,6 +58,7 @@ export function listarPromociones(sesion) {
  */
 export function crearPromocion(sesion, datos) {
   return conNegocio(sesion.tenantId, async (tx) => {
+    await exigirHorarioDelNicho(tx, sesion.tenantId, datos);
     await exigirProducto(tx, datos.productoId);
     const promocion = await tx.promocion.create({
       data: { tenantId: sesion.tenantId, ...paraGuardar(datos) },
@@ -78,6 +84,7 @@ export function crearPromocion(sesion, datos) {
 export function actualizarPromocion(sesion, id, datos) {
   return conNegocio(sesion.tenantId, async (tx) => {
     await exigirPromocion(tx, id);
+    await exigirHorarioDelNicho(tx, sesion.tenantId, datos);
     await exigirProducto(tx, datos.productoId);
     const promocion = await tx.promocion.update({
       where: { id },
@@ -174,7 +181,90 @@ export async function aplicarPromociones(tx, filas, productos) {
   }
 }
 
+// ───────────────────────────── En un pedido de restaurante ─────────────────────────────
+
+/**
+ * Recalcula las promociones de un pedido de restaurante con todos sus platos (ver
+ * calculoDelRestaurante.js) y guarda en cada ítem su descuento y su promoción. Se llama antes de
+ * recalcular los totales, mientras el pedido no se ha cobrado. Sin el módulo, los descuentos que
+ * hubiera se quitan.
+ * @param {TransaccionPrisma} tx
+ * @param {string} pedidoId
+ * @param {{ conModulo: boolean }} opciones
+ */
+export async function aplicarPromocionesAlPedido(tx, pedidoId, { conModulo }) {
+  const items = await tx.itemPedido.findMany({
+    where: { pedidoId },
+    select: {
+      id: true,
+      productoId: true,
+      cantidad: true,
+      precioUnitario: true,
+      creadoEn: true,
+      descuento: true,
+      promocionId: true,
+      opciones: { select: { precioExtra: true } },
+    },
+  });
+  const promociones =
+    conModulo && items.length
+      ? await tx.promocion.findMany({
+          where: { activa: true, productoId: { in: [...new Set(items.map((i) => i.productoId))] } },
+          select: {
+            ...PARA_LA_CAJA,
+            desde: true,
+            hasta: true,
+            diasSemana: true,
+            horaDesde: true,
+            horaHasta: true,
+          },
+        })
+      : [];
+  const descuentos = descuentosDelPedido(
+    promociones,
+    items.map((item) => ({
+      ...item,
+      // El precio del menú: el del ítem sin lo que suman sus adiciones.
+      precioDelPlato: aDecimal(item.precioUnitario).minus(
+        sumar(item.opciones.map((opcion) => opcion.precioExtra)),
+      ),
+    })),
+  );
+
+  // Solo se guardan los ítems cuyo descuento cambió.
+  for (const item of items) {
+    const nuevo = descuentos.get(item.id);
+    const descuento = nuevo?.descuento ?? aDecimal(0);
+    const promocionId = nuevo?.promocionId ?? null;
+    if (!aDecimal(item.descuento).equals(descuento) || item.promocionId !== promocionId) {
+      await tx.itemPedido.update({ where: { id: item.id }, data: { descuento, promocionId } });
+    }
+  }
+}
+
 // ───────────────────────────── Funciones internas ─────────────────────────────
+
+/**
+ * Los días de la semana y la franja horaria son de los restaurantes: en SuperZenda la caja
+ * calcula las promociones sola (también sin conexión) con las del día.
+ * @param {TransaccionPrisma} tx
+ * @param {string} tenantId
+ * @param {DatosPromocion} datos
+ * @throws {AppError} 403 NO_DISPONIBLE_EN_ESTE_NEGOCIO.
+ */
+async function exigirHorarioDelNicho(tx, tenantId, datos) {
+  const conHorario = Boolean(datos.diasSemana?.length || datos.horaDesde || datos.horaHasta);
+  if (conHorario && (await tipoDelNegocio(tx, tenantId)) === 'supermercado') {
+    throw errorNoDisponibleEnElNicho('supermercado', 'Elegir días y horas de una promoción');
+  }
+}
+
+/** Una hora HH:MM como la guarda Prisma (un TIME es un Date del 1 de enero de 1970, en UTC). */
+const comoHora = (/** @type {string | null | undefined} */ hora) =>
+  hora ? new Date(`1970-01-01T${hora}:00Z`) : null;
+/** Y al revés: el TIME de Prisma como HH:MM. */
+const horaComoTexto = (/** @type {Date | null} */ hora) =>
+  hora?.toISOString().slice(11, 16) ?? null;
 
 /**
  * Las promociones activas cuyo rango de fechas incluye hoy (hora de Colombia).
@@ -214,6 +304,10 @@ function paraGuardar(datos) {
     precioPromocion: datos.tipo === 'precio_por_cantidad' ? datos.precioPromocion : null,
     desde: comoFecha(datos.desde),
     hasta: comoFecha(datos.hasta),
+    // Los días, sin repetir y en orden (0 = domingo).
+    diasSemana: [...new Set(datos.diasSemana ?? [])].sort((a, b) => a - b),
+    horaDesde: comoHora(datos.horaDesde),
+    horaHasta: comoHora(datos.horaHasta),
     activa: datos.activa ?? true,
   };
 }
@@ -242,6 +336,8 @@ function presentar(promocion, hoy) {
     precioPromocion: promocion.precioPromocion?.toFixed(2) ?? null,
     desde,
     hasta,
+    horaDesde: horaComoTexto(promocion.horaDesde),
+    horaHasta: horaComoTexto(promocion.horaHasta),
     estado,
     producto: { ...promocion.producto, precio: promocion.producto.precio.toFixed(2) },
   };

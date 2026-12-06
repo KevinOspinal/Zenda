@@ -226,7 +226,8 @@ describe('la app sabe de qué tipo es el negocio', () => {
     ]);
     expect(claves(delRestaurante.body.planes)).toEqual(['esencial', 'restaurante', 'pro']);
     expect(claves(delRestaurante.body.modulos)).toContain('avisos_mesero');
-    expect(claves(delRestaurante.body.modulos)).not.toContain('promociones');
+    // Las promociones y el Excel son de los dos tipos de negocio.
+    expect(claves(delRestaurante.body.modulos)).toContain('promociones');
   });
 });
 

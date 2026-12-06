@@ -23,7 +23,7 @@
 // producto o cliente que llega en la petición se busca primero dentro del negocio activo.
 import { Prisma } from '@prisma/client';
 import { ACCIONES, registrarAuditoria } from '../../lib/auditoria.js';
-import { aDecimal, formatearPesos, sumar } from '../../lib/dinero.js';
+import { aDecimal, formatearPesos, redondearMonto, sumar } from '../../lib/dinero.js';
 import { AppError } from '../../lib/errors.js';
 import { ZONA_HORARIA } from '../../lib/fechas.js';
 import { conNegocio } from '../../lib/negocio.js';
@@ -44,7 +44,10 @@ import {
   gruposParaPedir,
   revisarOpcionesElegidas,
 } from '../opciones/opcionesDeProductos.js';
-import { aplicarPromociones } from '../promociones/promociones.service.js';
+import {
+  aplicarPromociones,
+  aplicarPromocionesAlPedido,
+} from '../promociones/promociones.service.js';
 import { puntosDeLaVenta, revertirPuntosDeLaVenta } from '../puntos/puntos.service.js';
 import { calcularLinea, calcularTotalesPedido, obtenerTasaImpuesto } from './calculoImpuestos.js';
 import { calcularPropinaSugerida } from './propina.js';
@@ -138,7 +141,7 @@ const DETALLE_PEDIDO = /** @type {const} */ ({
     orderBy: [{ creadoEn: 'asc' }, { id: 'asc' }],
     include: {
       producto: { select: { nombre: true } },
-      // La promoción que le hizo el descuento (SuperZenda), si tuvo.
+      // La promoción que le hizo el descuento, si tuvo.
       promocion: { select: { nombre: true } },
       // Las opciones elegidas (término, adiciones...), como se vendieron.
       opciones: {
@@ -591,6 +594,8 @@ export function dividirPedido(sesion, pedidoId, { items }) {
             costoUnitario: item.costoUnitario,
             estadoCocina: item.estadoCocina,
             notas: item.notas,
+            // La misma hora en que se pidió: de ella depende la hora feliz de las promociones.
+            creadoEn: item.creadoEn,
             // Las unidades que pasan llevan las mismas opciones, con el mismo precio.
             opciones: {
               create: item.opciones.map(({ id: _id, itemId: _itemId, ...opcion }) => opcion),
@@ -1413,40 +1418,55 @@ async function agregarItemsDeLaVenta(tx, tenantId, pedidoId, items) {
  * Líneas de impuesto de un ítem: el plato con su impuesto y cada opción con precio con el
  * suyo (por ejemplo, la hamburguesa con INC y una adición que el negocio marcó sin impuesto).
  * El precio del plato es el del ítem menos lo que suman sus opciones.
- * ⚠️ Pendiente de validar con un contador: cómo van las adiciones en la factura electrónica.
+ * ⚠️ Pendiente de validar con un contador: cómo van las adiciones y los descuentos de las
+ * promociones en la factura electrónica.
  * @param {{ precioUnitario: Prisma.Decimal, cantidad: Prisma.Decimal, tasaImpuesto: Prisma.Decimal,
- *   opciones: { precioExtra: Prisma.Decimal, tasaImpuesto: Prisma.Decimal }[] }} item
+ *   descuento?: Prisma.Decimal, opciones: { precioExtra: Prisma.Decimal, tasaImpuesto: Prisma.Decimal }[] }} item
  */
 function lineasDelItem(item) {
-  // Con promoción (SuperZenda, sin opciones): la línea vale lo que paga el cliente, y de ahí
-  // salen la base y el impuesto.
-  if (aDecimal(item.descuento ?? 0).greaterThan(0)) {
-    return [
-      calcularLinea({
-        precioConImpuesto: aDecimal(item.precioUnitario).times(item.cantidad).minus(item.descuento),
-        cantidad: 1,
-        tasaImpuesto: item.tasaImpuesto,
-      }),
-    ];
-  }
+  // 1. Las partes del ítem, cada una con su impuesto: el plato y cada opción con precio.
   const conPrecio = item.opciones.filter((opcion) => opcion.precioExtra.greaterThan(0));
   const precioDelPlato = aDecimal(item.precioUnitario).minus(
     sumar(conPrecio.map((opcion) => opcion.precioExtra)),
   );
-  return [
-    calcularLinea({
-      precioConImpuesto: precioDelPlato,
-      cantidad: item.cantidad,
-      tasaImpuesto: item.tasaImpuesto,
-    }),
-    ...conPrecio.map((opcion) =>
-      calcularLinea({
-        precioConImpuesto: opcion.precioExtra,
-        cantidad: item.cantidad,
-        tasaImpuesto: opcion.tasaImpuesto,
-      }),
-    ),
+  const partes = [
+    { precio: precioDelPlato, tasaImpuesto: item.tasaImpuesto },
+    ...conPrecio.map((opcion) => ({
+      precio: aDecimal(opcion.precioExtra),
+      tasaImpuesto: opcion.tasaImpuesto,
+    })),
   ];
+
+  // 2. Sin promoción: cada parte por la cantidad, con el precio del menú.
+  const descuento = aDecimal(item.descuento ?? 0);
+  if (!descuento.greaterThan(0)) {
+    return partes.map((parte) =>
+      calcularLinea({
+        precioConImpuesto: parte.precio,
+        cantidad: item.cantidad,
+        tasaImpuesto: parte.tasaImpuesto,
+      }),
+    );
+  }
+
+  // 3. Con promoción: el descuento se reparte entre las partes según lo que vale cada una, y cada
+  //    parte vale lo que paga el cliente por ella (de ahí salen su base y su impuesto). Lo que
+  //    sobre o falte por redondear los centavos lo absorbe la parte que más vale.
+  const valores = partes.map((parte) => parte.precio.times(item.cantidad));
+  const total = sumar(valores);
+  const mayor = valores.reduce(
+    (elegida, valor, i) => (valor.greaterThan(valores[elegida]) ? i : elegida),
+    0,
+  );
+  const suyas = valores.map((valor) => redondearMonto(descuento.times(valor).dividedBy(total)));
+  suyas[mayor] = suyas[mayor].plus(descuento.minus(sumar(suyas)));
+  return partes.map((parte, i) =>
+    calcularLinea({
+      precioConImpuesto: valores[i].minus(suyas[i]),
+      cantidad: 1,
+      tasaImpuesto: parte.tasaImpuesto,
+    }),
+  );
 }
 
 /**
@@ -1456,11 +1476,19 @@ function lineasDelItem(item) {
  * @param {string} pedidoId
  */
 async function recalcularTotales(tx, pedidoId) {
-  const items = await tx.itemPedido.findMany({ where: { pedidoId }, include: { opciones: true } });
-  const { valorDomicilio } = await tx.pedido.findUniqueOrThrow({
+  const { valorDomicilio, estado, tenantId } = await tx.pedido.findUniqueOrThrow({
     where: { id: pedidoId },
-    select: { valorDomicilio: true },
+    select: { valorDomicilio: true, estado: true, tenantId: true },
   });
+  // En un restaurante, mientras no se cobre, las promociones se calculan con todos sus platos
+  // (un 2x1 vale entre rondas y en cada cuenta dividida). En SuperZenda las aplica la caja.
+  const sinCobrar = ESTADOS_ABIERTOS.some((abierto) => abierto === estado);
+  if (sinCobrar && (await tipoDelNegocio(tx, tenantId)) === 'restaurante') {
+    await aplicarPromocionesAlPedido(tx, pedidoId, {
+      conModulo: await tieneModulo(tx, tenantId, 'promociones'),
+    });
+  }
+  const items = await tx.itemPedido.findMany({ where: { pedidoId }, include: { opciones: true } });
   const lineas = items.flatMap(lineasDelItem);
   // El domicilio suma como una línea más, por ahora sin impuesto: el contador debe confirmar
   // cuál lleva. Así subtotal + impuestos + ajuste sigue dando el total.
