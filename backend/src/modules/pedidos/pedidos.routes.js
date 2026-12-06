@@ -115,6 +115,14 @@ rutasPedidos.post(
   validar({ params: esquemaParamsId, body: esquemaDividir }),
   controlador.dividir,
 );
+// La vista previa de dividir (con las promociones de cada cuenta): no cambia nada.
+rutasPedidos.post(
+  '/:id/dividir/simular',
+  soloRestaurantes,
+  atienden,
+  validar({ params: esquemaParamsId, body: esquemaDividir }),
+  controlador.simularDivision,
+);
 
 rutasPedidos.post(
   '/:id/cobrar',

@@ -2,7 +2,7 @@
 // Pruebas de las promociones de SuperZenda: el cálculo de cada tipo (y que gana la que más
 // descuenta), crearlas y su estado según las fechas, que la caja las aplique sola al vender
 // (también con IVA), los reportes con el descuento, permisos por rol, que no existan sin el
-// módulo y que la lista de la caja rápida (/promociones/hoy) sea solo de SuperZenda. Las de los
+// módulo, y la lista de hoy (/promociones/hoy) de la caja rápida, sin días ni franja. Las de los
 // restaurantes están en promocionesRestaurante.test.js.
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
@@ -247,6 +247,8 @@ describe('crear promociones', () => {
     const res = await llamar('get', '/promociones/hoy', superAhorro.encabezados.cajero);
     expect(res.status).toBe(200);
     expect(res.body.map((/** @type {any} */ p) => p.nombre)).toEqual(['Gaseosa 3×2']);
+    // En SuperZenda rigen todo el día, todos los días.
+    expect(res.body[0]).toMatchObject({ diasSemana: [], horaDesde: null, horaHasta: null });
   });
 });
 
@@ -348,9 +350,10 @@ describe('dónde existen', () => {
   });
 
   // Las de los restaurantes se prueban en promocionesRestaurante.test.js.
-  it('no sin el módulo; un restaurante no trae la lista de la caja rápida', async () => {
-    const enRestaurante = await llamar('get', '/promociones/hoy', restaurante.encabezados.dueno);
-    expect(enRestaurante.body.error.code).toBe('NO_DISPONIBLE_EN_ESTE_NEGOCIO');
+  it('no sin el módulo; en un restaurante la lista de hoy es la del menú del mesero', async () => {
+    const enRestaurante = await llamar('get', '/promociones/hoy', restaurante.encabezados.mesero);
+    expect(enRestaurante.status).toBe(200);
+    expect(enRestaurante.body).toEqual([]);
     const sinModulo = await llamar('get', '/promociones', superEsencial.encabezados.dueno);
     expect(sinModulo.body.error.code).toBe('MODULO_NO_INCLUIDO');
   });

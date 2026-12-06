@@ -307,6 +307,50 @@ ${REGLAS_REPORTES}`,
     }),
   },
 
+  '/reportes/promociones': {
+    get: operacion({
+      etiqueta: 'Reportes',
+      resumen: 'Lo descontado con las promociones',
+      roles: [...VEN_REPORTES],
+      modulo: 'promociones',
+      descripcion: `
+Cuánto se descontó con cada promoción en el periodo (\`descuento\`) y en cuántas cuentas se
+usó (\`cuentas\`: pedidos o ventas), de la que más descontó a la que menos. Arriba, el total
+descontado y las cuentas que tuvieron alguna promoción (una cuenta con dos cuenta una vez).
+- Sirve para saber si una promoción le sirve al negocio (la hora feliz, un 2x1).
+- Las ventas de los demás reportes **ya traen restado** el descuento: este es el detalle, no se
+  resta otra vez.
+- Una promoción que se borró sigue contando como "Promoción borrada", con su producto.
+- Lo devuelto después no cambia lo que se descontó al vender.
+${REGLAS_REPORTES}`,
+      parametros: parametrosRango,
+      respuestas: {
+        200: respuesta('Lo descontado con cada promoción.', {
+          rango: RANGO,
+          total: '52000.00',
+          cuentas: 9,
+          promociones: [
+            {
+              promocionId: 'b7c8d9e0-f1a2-4b3c-8d4e-5f6a7b8c9d0e',
+              nombre: 'Cerveza 2x1',
+              producto: 'Cerveza',
+              cuentas: 6,
+              descuento: '48000.00',
+            },
+            {
+              promocionId: 'c8d9e0f1-a2b3-4c4d-9e5f-6a7b8c9d0e1f',
+              nombre: 'Hora feliz',
+              producto: 'Hamburguesa de la casa',
+              cuentas: 1,
+              descuento: '4000.00',
+            },
+          ],
+        }),
+      },
+      errores: ['400'],
+    }),
+  },
+
   '/reportes/por-metodo-pago': {
     get: operacion({
       etiqueta: 'Reportes',

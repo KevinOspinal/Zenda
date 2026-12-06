@@ -1,11 +1,13 @@
 // @ts-check
 // El informe del periodo en Excel de SuperZenda (GET /reportes/excel): un libro con un resumen
-// (tarjetas con las cifras, ventas por categoría y el contenido) y seis hojas de detalle.
+// (tarjetas con las cifras, ventas por categoría y el contenido) y seis hojas de detalle, más la
+// de promociones si el plan las trae o si se usó alguna.
 //
 // El resumen no copia cifras: las lee con fórmulas de las otras hojas. Así, si el dueño corrige
 // algo en el detalle, el resumen se pone al día solo.
 import ExcelJS from 'exceljs';
 import { COLOR, FORMATO, hojaNueva } from './estiloDelExcel.js';
+import { DESCRIPCION_PROMOCIONES, HOJA_PROMOCIONES, hojaPromociones } from './hojaPromociones.js';
 import {
   HOJAS,
   hojaCierres,
@@ -64,6 +66,7 @@ export async function crearInformeExcel(datos) {
     pagos: hojaMediosDePago(libro, datos, textos),
     movimientos: hojaMovimientos(libro, datos, textos),
   };
+  if (datos.promociones) hojaPromociones(libro, datos.promociones, textos);
   llenarResumen(resumen, datos, posiciones, periodo);
 
   return Buffer.from(await libro.xlsx.writeBuffer());
@@ -86,7 +89,11 @@ function llenarResumen(hoja, datos, posiciones, periodo) {
 
   // 3. Ventas por categoría (suman los productos y el margen) y 4. el contenido del libro.
   const filaTotal = ventasPorCategoria(hoja, datos, posiciones, 16);
-  contenidoDelLibro(hoja, filaTotal + 2, CONTENIDO);
+  contenidoDelLibro(
+    hoja,
+    filaTotal + 2,
+    datos.promociones ? [...CONTENIDO, [HOJA_PROMOCIONES, DESCRIPCION_PROMOCIONES]] : CONTENIDO,
+  );
 }
 
 /**

@@ -16,7 +16,9 @@ import { aDecimal, redondearMonto } from '../../../lib/dinero.js';
 import { ZONA_HORARIA, diasEnRango, rangoDeDias, sumarDias } from '../../../lib/fechas.js';
 import { ACCIONES } from '../../../lib/auditoria.js';
 import { conNegocio } from '../../../lib/negocio.js';
+import { tieneModulo } from '../../negocios/modulosDelNegocio.js';
 import { obtenerMargen } from '../margen.service.js';
+import { obtenerPromocionesDelPeriodo } from '../promocionesDelPeriodo.service.js';
 import { obtenerVentasPorProducto } from '../reportes.service.js';
 
 /** @typedef {import('../../../lib/tokens.js').DatosSesion} DatosSesion */
@@ -77,10 +79,12 @@ export function cantidadConUnidad(cantidad, unidad) {
  * @param {Rango} rango
  */
 export async function obtenerDatosDelInforme(sesion, rango) {
-  // Los productos y el margen, con los mismos servicios del tablero (cada uno en su transacción).
-  const [vendidos, margen] = await Promise.all([
+  // Los productos, el margen y las promociones, con los mismos servicios del tablero (cada uno en
+  // su transacción).
+  const [vendidos, margen, promociones] = await Promise.all([
     obtenerVentasPorProducto(sesion, rango),
     obtenerMargen(sesion, rango),
+    obtenerPromocionesDelPeriodo(sesion, rango),
   ]);
 
   return conNegocio(sesion.tenantId, async (tx) => {
@@ -93,6 +97,9 @@ export async function obtenerDatosDelInforme(sesion, rango) {
       tx.usuario.findUnique({ where: { id: sesion.usuarioId }, select: { nombre: true } }),
     ]);
     const filtro = { tenantId: sesion.tenantId, inicio, fin };
+    // La hoja de promociones va si el plan las trae o si se usó alguna en el periodo.
+    const conPromociones =
+      promociones.promociones.length > 0 || (await tieneModulo(tx, sesion.tenantId, 'promociones'));
 
     return {
       negocio,
@@ -107,6 +114,7 @@ export async function obtenerDatosDelInforme(sesion, rango) {
       },
       cierres: await cierresDeCaja(tx, filtro),
       movimientos: await devolucionesAnulacionesYMermas(tx, filtro),
+      promociones: conPromociones ? promociones : null,
     };
   });
 }

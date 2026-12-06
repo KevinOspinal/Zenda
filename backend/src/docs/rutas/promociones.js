@@ -9,6 +9,8 @@ import { ID } from '../ejemplos.js';
 const GERENCIA = /** @type {const} */ (['administrador_zenda', 'dueno', 'administrador']);
 const SUPERVISAN = /** @type {const} */ ([...GERENCIA, 'supervisor']);
 const EN_LA_CAJA = /** @type {const} */ ([...SUPERVISAN, 'cajero']);
+/** Quienes venden: la caja y, en un restaurante, el mesero que toma el pedido. */
+const VENDEN = /** @type {const} */ ([...EN_LA_CAJA, 'mesero']);
 
 const PARA_LA_CAJA = {
   id: ID.pedido,
@@ -20,14 +22,14 @@ const PARA_LA_CAJA = {
   pague: 2,
   cantidadMinima: null,
   precioPromocion: null,
-};
-const PROMOCION = {
-  ...PARA_LA_CAJA,
   desde: '2026-12-01',
   hasta: '2026-12-31',
   diasSemana: [],
   horaDesde: null,
   horaHasta: null,
+};
+const PROMOCION = {
+  ...PARA_LA_CAJA,
   activa: true,
   estado: 'vigente',
   producto: { id: ID.gaseosa, nombre: 'Gaseosa cola 1.5 L', precio: '4100.00', unidad: 'unidad' },
@@ -90,14 +92,34 @@ De la más reciente a la más antigua, con su producto y su \`estado\` de hoy: \
   '/promociones/hoy': {
     get: operacion({
       etiqueta: 'Promociones',
-      resumen: 'Las promociones de hoy (para la caja)',
-      roles: [...EN_LA_CAJA],
-      nicho: 'supermercado',
+      resumen: 'Las promociones de hoy (para la caja y el menú)',
+      roles: [...VENDEN],
       modulo: 'promociones',
       descripcion: `
-Las activas que rigen hoy, con lo necesario para mostrar el total en la caja. Al cobrar
-(POST /ventas) el API las aplica de nuevo: si el total no coincide responde 409 \`TOTAL_CAMBIO\`.`,
-      respuestas: { 200: respuesta('Las promociones de hoy.', [PARA_LA_CAJA]) },
+Las activas cuyas fechas incluyen hoy, con lo necesario para mostrarlas al vender.
+- **SuperZenda:** la caja muestra el total con ellas. Al cobrar (POST /ventas) el API las aplica
+  de nuevo: si el total no coincide responde 409 \`TOTAL_CAMBIO\`. Van sin días ni franja.
+- **Restaurantes:** el menú para tomar pedidos (también el mesero) las muestra en cada plato.
+  Traen sus días (\`diasSemana\`, 0 = domingo; vacío, todos) y su franja (\`horaDesde\` y
+  \`horaHasta\`, la hora feliz) para que la pantalla sepa si ya empezó o ya pasó. El descuento de
+  cada pedido lo calcula el API.`,
+      respuestas: {
+        200: respuesta('Las promociones de hoy.', [
+          PARA_LA_CAJA,
+          {
+            ...PARA_LA_CAJA,
+            id: 'd9e0f1a2-b3c4-4d5e-8f6a-7b8c9d0e1f2a',
+            nombre: 'Hora feliz',
+            tipo: 'descuento',
+            porcentaje: '20.00',
+            lleve: null,
+            pague: null,
+            diasSemana: [5, 6],
+            horaDesde: '17:00',
+            horaHasta: '19:00',
+          },
+        ]),
+      },
       errores: [],
     }),
   },

@@ -3,13 +3,17 @@
 // - El cálculo sin base de datos: la hora feliz, los días, el 2x1 con la unidad más barata y el
 //   descuento con adiciones.
 // - En los pedidos: el 2x1 entre rondas, quitar un plato, dividir la cuenta (cada una se calcula
-//   sola), el descuento repartido entre el plato y sus adiciones según su impuesto, el cobro y la
-//   hora en que se pidió cada plato.
+//   sola) y su vista previa, el descuento repartido entre el plato y sus adiciones según su
+//   impuesto, el cobro y la hora en que se pidió cada plato.
+// - El menú del mesero: las de hoy con sus días y su franja.
+// - Los reportes: cuánto se descontó con cada una, también en el Excel.
 // - Quién las tiene: el plan Pro sí y el plan Restaurante no; en SuperZenda no hay hora feliz.
+import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { prisma } from '../src/lib/db.js';
+import { hoyEnColombia } from '../src/lib/fechas.js';
 import { conNegocio } from '../src/lib/negocio.js';
 import {
   descuentosDeLaPromocion,
@@ -357,6 +361,87 @@ describe('promociones en los pedidos de un restaurante', () => {
     );
     expect(nuevo.creadoEn.getTime()).toBe(original.creadoEn.getTime());
   });
+
+  it('la vista previa de dividir: cada cuenta con sus promociones, sin cambiar nada', async () => {
+    const pedido = await pedidoEnMesa([{ productoId: ids.corona, cantidad: 4 }]);
+    // Cuatro Coronas: dos gratis.
+    expect(pedido.total).toBe('18000');
+    const simular = (/** @type {string} */ cantidad) =>
+      llamar('post', `/pedidos/${pedido.id}/dividir/simular`, laFonda.encabezados.mesero, {
+        items: [{ itemId: pedido.items[0].id, cantidad }],
+      });
+
+    const dosYDos = await simular('2');
+    const tresYUna = await simular('1');
+    const todas = await simular('4');
+
+    // Dos y dos: un 2x1 en cada cuenta.
+    expect(dosYDos.status).toBe(200);
+    expect(dosYDos.body).toEqual({
+      original: { total: '9000', ahorro: '9000.00' },
+      nuevo: { total: '9000', ahorro: '9000.00' },
+    });
+    // Tres y una: el 2x1 queda en la original; la que pasa sola paga completa.
+    expect(tresYUna.body).toEqual({
+      original: { total: '18000', ahorro: '9000.00' },
+      nuevo: { total: '9000', ahorro: '0.00' },
+    });
+    // Las mismas reglas de dividir: la original no puede quedar vacía.
+    expect(todas.status).toBe(422);
+    expect(todas.body.error.code).toBe('DIVISION_INVALIDA');
+    // El pedido sigue como estaba.
+    const despues = await llamar('get', `/pedidos/${pedido.id}`, laFonda.encabezados.mesero);
+    expect(despues.body.total).toBe('18000');
+    expect(despues.body.items).toHaveLength(1);
+  });
+
+  it('los reportes dicen cuánto se descontó con cada promoción, también en el Excel', async () => {
+    const hoy = hoyEnColombia();
+    // Hasta aquí se cobró un solo pedido con promoción: el del 2x1 entre rondas.
+    const reporte = await llamar(
+      'get',
+      `/reportes/promociones?desde=${hoy}&hasta=${hoy}`,
+      laFonda.encabezados.dueno,
+    );
+
+    expect(reporte.status).toBe(200);
+    expect(reporte.body).toMatchObject({
+      total: '9000.00',
+      cuentas: 1,
+      promociones: [
+        {
+          promocionId: promocion,
+          nombre: 'Corona 2x1',
+          producto: 'Corona',
+          cuentas: 1,
+          descuento: '9000.00',
+        },
+      ],
+    });
+
+    const excel = await request(app)
+      .get(`/reportes/excel?desde=${hoy}&hasta=${hoy}`)
+      .set('Authorization', laFonda.encabezados.dueno)
+      .buffer(true)
+      .parse((respuesta, listo) => {
+        /** @type {Buffer[]} */
+        const partes = [];
+        respuesta.on('data', (parte) => partes.push(parte));
+        respuesta.on('end', () => listo(null, Buffer.concat(partes)));
+      });
+    const libro = new ExcelJS.Workbook();
+    await libro.xlsx.load(excel.body);
+    const hoja = /** @type {ExcelJS.Worksheet} */ (libro.getWorksheet('Promociones'));
+    expect(hoja.getRow(6).values).toEqual([
+      undefined,
+      'Corona 2x1',
+      'Corona',
+      1,
+      9000,
+      { formula: 'IF(C6=0,0,D6/C6)' },
+    ]);
+    expect(hoja.getCell('D7').value).toEqual({ formula: 'SUM(D6:D6)' });
+  });
 });
 
 describe('el descuento con adiciones y la hora feliz', () => {
@@ -463,24 +548,58 @@ describe('quién tiene las promociones de los restaurantes', () => {
     expect([sinFin.status, igual.status, malEscrita.status]).toEqual([400, 400, 400]);
   });
 
-  it('el cajero y el mesero no las manejan; la lista de la caja rápida es de SuperZenda', async () => {
+  it('el cajero y el mesero no las manejan; la cocina no ve las de hoy', async () => {
     const cajero = await llamar('get', '/promociones', laFonda.encabezados.cajero);
     const mesero = await llamar('post', '/promociones', laFonda.encabezados.mesero, {});
-    const deHoy = await llamar('get', '/promociones/hoy', laFonda.encabezados.dueno);
+    const cocina = await llamar('get', '/promociones/hoy', laFonda.encabezados.cocina);
 
     expect(cajero.status).toBe(403);
     expect(mesero.status).toBe(403);
-    expect(deHoy.status).toBe(403);
-    expect(deHoy.body.error.code).toBe('NO_DISPONIBLE_EN_ESTE_NEGOCIO');
+    expect(cocina.status).toBe(403);
+  });
+
+  it('el mesero trae las de hoy con sus días y su franja, para mostrarlas en el menú', async () => {
+    const horaFeliz = {
+      productoId: ids.hamburguesa,
+      nombre: 'Hora feliz del menú',
+      tipo: 'descuento',
+      porcentaje: '20',
+      diasSemana: [5, 6],
+      horaDesde: '17:00',
+      horaHasta: '19:00',
+    };
+    const id = await crearPromocion(horaFeliz);
+
+    const res = await llamar('get', '/promociones/hoy', laFonda.encabezados.mesero);
+
+    expect(res.status).toBe(200);
+    expect(res.body.find((/** @type {any} */ p) => p.id === id)).toMatchObject({
+      productoId: ids.hamburguesa,
+      tipo: 'descuento',
+      porcentaje: '20.00',
+      desde: null,
+      hasta: null,
+      diasSemana: [5, 6],
+      horaDesde: '17:00',
+      horaHasta: '19:00',
+    });
+    await pausar(id, horaFeliz);
   });
 
   it('el plan Restaurante no las trae', async () => {
     const enRestaurante = await crearNegocioDePrueba('634000002', { plan: 'restaurante' });
 
     const res = await llamar('get', '/promociones', enRestaurante.encabezados.dueno);
+    const reporte = await llamar(
+      'get',
+      '/reportes/promociones?desde=2026-12-01&hasta=2026-12-01',
+      enRestaurante.encabezados.dueno,
+    );
 
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('MODULO_NO_INCLUIDO');
+    expect(reporte.status).toBe(403);
+    expect(reporte.body.error.code).toBe('MODULO_NO_INCLUIDO');
   });
 
   it('en SuperZenda no hay hora feliz ni días de la semana', async () => {

@@ -28,6 +28,7 @@ const NOMBRES_DE_HOJAS = [
   'Cierres de caja',
   'Medios de pago',
   'Devoluciones y mermas',
+  'Promociones',
 ];
 
 /** @type {import('./ayudantes.js').NegocioDePrueba} */
@@ -266,7 +267,7 @@ describe('el informe del día', () => {
     libro = await abrirLibro(res.body);
   });
 
-  it('trae las siete hojas, con el resumen primero', () => {
+  it('trae las ocho hojas, con el resumen primero (y las promociones, que trae el plan)', () => {
     expect(libro.worksheets.map((h) => h.name)).toEqual(NOMBRES_DE_HOJAS);
   });
 

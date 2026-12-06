@@ -2,12 +2,13 @@
 // El informe del periodo en Excel de Zenda (GET /reportes/excel en un restaurante o cafetería):
 // un libro con un resumen (tarjetas con las cifras, ventas por categoría y el contenido) y las
 // hojas de detalle pensadas para un restaurante: platos, opciones, meseros y propinas,
-// domicilios, cierres de caja, medios de pago, y anulaciones, mermas y gastos.
+// domicilios, cierres de caja, medios de pago, anulaciones, mermas y gastos, y promociones.
 //
 // Como en el de SuperZenda (informeExcel.js), el resumen no copia cifras: las lee con fórmulas de
 // las otras hojas. Así, si el dueño corrige algo en el detalle, el resumen se pone al día solo.
 import ExcelJS from 'exceljs';
 import { COLOR, FORMATO, hojaNueva } from './estiloDelExcel.js';
+import { DESCRIPCION_PROMOCIONES, HOJA_PROMOCIONES, hojaPromociones } from './hojaPromociones.js';
 import {
   HOJAS,
   hojaCierres,
@@ -74,13 +75,21 @@ export async function crearInformeDelRestaurante(datos) {
   const cierres = hojaCierres(libro, datos, textos);
   hojaMediosDePago(libro, datos, textos);
   const movimientos = hojaMovimientos(libro, datos, textos);
+  if (datos.promociones) hojaPromociones(libro, datos.promociones, textos);
 
   // 1. La franja índigo, 2. las tarjetas, 3. ventas por categoría y 4. el contenido del libro.
   const posiciones = { dias, platos, cierres, movimientos };
   franjaDelResumen(resumen, { ...datos, periodo });
   dibujarTarjetas(resumen, tarjetas(datos, posiciones));
   const filaTotal = ventasPorCategoria(resumen, datos, posiciones, 16);
-  contenidoDelLibro(resumen, filaTotal + 2, contenido(Boolean(datos.domicilios)));
+  contenidoDelLibro(
+    resumen,
+    filaTotal + 2,
+    contenido({
+      conDomicilios: Boolean(datos.domicilios),
+      conPromociones: Boolean(datos.promociones),
+    }),
+  );
 
   return Buffer.from(await libro.xlsx.writeBuffer());
 }
@@ -208,11 +217,12 @@ function ventasPorCategoria(hoja, datos, { platos }, filaTitulo) {
 }
 
 /**
- * Qué trae el libro: [hoja, descripción]. La hoja de domicilios va solo si está en el libro.
- * @param {boolean} conDomicilios
+ * Qué trae el libro: [hoja, descripción]. Las hojas de domicilios y de promociones van solo si
+ * están en el libro.
+ * @param {{ conDomicilios: boolean, conPromociones: boolean }} hojas
  * @returns {[string, string][]}
  */
-function contenido(conDomicilios) {
+function contenido({ conDomicilios, conPromociones }) {
   return [
     [HOJAS.dias, 'Pedidos, ventas, base, impuesto, propinas y ticket promedio de cada día.'],
     [HOJAS.platos, 'Del más vendido al menos vendido, con su participación y su clase ABC.'],
@@ -226,5 +236,8 @@ function contenido(conDomicilios) {
     [HOJAS.cierres, 'El arqueo de cada turno de caja: faltantes y sobrantes.'],
     [HOJAS.pagos, 'Efectivo, tarjeta y transferencia de cada día, para cuadrar con el banco.'],
     [HOJAS.movimientos, 'Pedidos anulados, mermas, retiros y gastos de caja, con quién los hizo.'],
+    ...(conPromociones
+      ? /** @type {[string, string][]} */ ([[HOJA_PROMOCIONES, DESCRIPCION_PROMOCIONES]])
+      : []),
   ];
 }

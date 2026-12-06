@@ -24,6 +24,7 @@ const NOMBRES_DE_HOJAS = [
   'Cierres de caja',
   'Medios de pago',
   'Anulaciones, mermas y gastos',
+  'Promociones',
 ];
 
 /** @type {import('./ayudantes.js').NegocioDePrueba} */
@@ -458,11 +459,11 @@ describe('el informe del día de un restaurante', () => {
 });
 
 describe('quién descarga el informe de un restaurante', () => {
-  it('sin domicilios ni ventas: sin la hoja de domicilios y con las tablas vacías', async () => {
+  it('sin domicilios, promociones ni ventas: sin esas hojas y con las tablas vacías', async () => {
     const sinDomicilios = await crearNegocioDePrueba('633000002');
     await prisma.tenant.update({
       where: { id: sinDomicilios.tenantId },
-      data: { modulosQuitados: ['domicilios'] },
+      data: { modulosQuitados: ['domicilios', 'promociones'] },
     });
 
     const res = await descargarInforme(
@@ -473,7 +474,7 @@ describe('quién descarga el informe de un restaurante', () => {
     expect(res.status).toBe(200);
     const libro = await abrirLibro(res.body);
     expect(libro.worksheets.map((h) => h.name)).toEqual(
-      NOMBRES_DE_HOJAS.filter((nombre) => nombre !== 'Domicilios'),
+      NOMBRES_DE_HOJAS.filter((nombre) => !['Domicilios', 'Promociones'].includes(nombre)),
     );
     // 29 días: de la fila 6 a la 34, y los totales en la 35.
     expect(libro.getWorksheet('Ventas por día')?.getCell('A35').value).toBe('Total');

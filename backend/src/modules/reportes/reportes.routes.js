@@ -1,7 +1,8 @@
 // @ts-check
 // Rutas de los reportes de ventas. Solo las ven el administrador de Zenda, el dueño y el
 // administrador, y solo si el plan del negocio trae el tablero del dueño. El margen es de
-// SuperZenda (sale del costo de las compras). El informe en Excel necesita el módulo
+// SuperZenda (sale del costo de las compras). Lo descontado con las promociones va con el módulo
+// de promociones (planes Pro, Super y Super Pro). El informe en Excel necesita el módulo
 // reportes_excel (planes Pro, Super y Super Pro) y cada tipo de negocio tiene su libro: el de
 // un restaurante trae meseros, propinas y domicilios; el de un supermercado, margen y
 // devoluciones.
@@ -20,6 +21,7 @@ import { obtenerDatosDelRestaurante } from './excel/datosDelRestaurante.js';
 import { crearInformeDelRestaurante } from './excel/informeDelRestaurante.js';
 import { crearInformeExcel, nombreDelInforme } from './excel/informeExcel.js';
 import { obtenerMargen } from './margen.service.js';
+import { obtenerPromocionesDelPeriodo } from './promocionesDelPeriodo.service.js';
 import { esquemaRangoReporte } from './reportes.schemas.js';
 import * as servicio from './reportes.service.js';
 
@@ -56,6 +58,11 @@ rutasReportes.get('/por-opcion', validarRango, async (_req, res) => {
 // GET /reportes/margen
 rutasReportes.get('/margen', exigirNicho('supermercado'), validarRango, async (_req, res) => {
   res.json(await obtenerMargen(obtenerSesion(res), res.locals.entrada.query));
+});
+
+// GET /reportes/promociones: cuánto se descontó con cada promoción y en cuántas cuentas.
+rutasReportes.get('/promociones', exigirModulo('promociones'), validarRango, async (_req, res) => {
+  res.json(await obtenerPromocionesDelPeriodo(obtenerSesion(res), res.locals.entrada.query));
 });
 
 // GET /reportes/excel: el informe del periodo en un libro de Excel (el de su tipo de negocio).

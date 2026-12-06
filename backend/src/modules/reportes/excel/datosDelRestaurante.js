@@ -15,6 +15,7 @@ import { rangoDeDias } from '../../../lib/fechas.js';
 import { ACCIONES } from '../../../lib/auditoria.js';
 import { conNegocio } from '../../../lib/negocio.js';
 import { tieneModulo } from '../../negocios/modulosDelNegocio.js';
+import { obtenerPromocionesDelPeriodo } from '../promocionesDelPeriodo.service.js';
 import { obtenerVentasPorOpcion, obtenerVentasPorProducto } from '../reportes.service.js';
 import {
   CAUSAS_MERMA,
@@ -48,10 +49,12 @@ import {
  * @param {Rango} rango
  */
 export async function obtenerDatosDelRestaurante(sesion, rango) {
-  // Los platos y las opciones, con los mismos servicios del tablero (cada uno en su transacción).
-  const [vendidos, opciones] = await Promise.all([
+  // Los platos, las opciones y las promociones, con los mismos servicios del tablero (cada uno en
+  // su transacción).
+  const [vendidos, opciones, promociones] = await Promise.all([
     obtenerVentasPorProducto(sesion, rango),
     obtenerVentasPorOpcion(sesion, rango),
+    obtenerPromocionesDelPeriodo(sesion, rango),
   ]);
 
   return conNegocio(sesion.tenantId, async (tx) => {
@@ -69,6 +72,9 @@ export async function obtenerDatosDelRestaurante(sesion, rango) {
     const domicilios = await entregasPorDomiciliario(tx, filtro);
     const conDomicilios =
       domicilios.length > 0 || (await tieneModulo(tx, sesion.tenantId, 'domicilios'));
+    // La de promociones, igual: si el plan las trae o si se usó alguna.
+    const conPromociones =
+      promociones.promociones.length > 0 || (await tieneModulo(tx, sesion.tenantId, 'promociones'));
 
     return {
       negocio,
@@ -80,6 +86,7 @@ export async function obtenerDatosDelRestaurante(sesion, rango) {
       opciones: opciones.opciones,
       meseros: await ventasPorMesero(tx, filtro),
       domicilios: conDomicilios ? domicilios : null,
+      promociones: conPromociones ? promociones : null,
       cierres: await cierresDeCaja(tx, filtro),
       movimientos: await anulacionesMermasYGastos(tx, filtro),
     };

@@ -115,6 +115,15 @@ export async function dividir(_req, res) {
 }
 
 /**
+ * POST /pedidos/:id/dividir/simular → 200 con el total y el ahorro de cada cuenta (no cambia nada).
+ * @type {import('express').RequestHandler}
+ */
+export async function simularDivision(_req, res) {
+  const { params, body } = res.locals.entrada;
+  res.json(await servicio.simularDivision(obtenerSesion(res), params.id, body));
+}
+
+/**
  * POST /pedidos/:id/cobrar
  * @type {import('express').RequestHandler}
  */

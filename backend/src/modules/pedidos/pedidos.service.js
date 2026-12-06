@@ -47,6 +47,7 @@ import {
 import {
   aplicarPromociones,
   aplicarPromocionesAlPedido,
+  descuentosDeLosPlatos,
 } from '../promociones/promociones.service.js';
 import { puntosDeLaVenta, revertirPuntosDeLaVenta } from '../puntos/puntos.service.js';
 import { calcularLinea, calcularTotalesPedido, obtenerTasaImpuesto } from './calculoImpuestos.js';
@@ -518,44 +519,8 @@ export function enviarACocina(sesion, pedidoId) {
  */
 export function dividirPedido(sesion, pedidoId, { items }) {
   return conNegocio(sesion.tenantId, async (tx) => {
-    // 1. El pedido debe estar abierto. Un domicilio no se divide: tiene una sola entrega.
-    const original = await buscarPedidoAbierto(tx, pedidoId);
-    if (original.tipo === 'domicilio') {
-      throw new AppError(409, 'DOMICILIO_NO_SE_DIVIDE', 'Un domicilio se cobra completo');
-    }
-    const itemsDelPedido = await tx.itemPedido.findMany({
-      where: { pedidoId },
-      include: { opciones: true },
-    });
-
-    // 2. Validar cada ítem y las unidades que se mueven.
-    const movimientos = items.map(({ itemId, cantidad }) => {
-      const item = itemsDelPedido.find((i) => i.id === itemId);
-      if (!item) {
-        throw new AppError(404, 'ITEM_NO_ENCONTRADO', 'El ítem no existe en este pedido');
-      }
-      if (aDecimal(cantidad).greaterThan(item.cantidad)) {
-        throw new AppError(
-          422,
-          'DIVISION_INVALIDA',
-          `El ítem tiene ${item.cantidad} unidad(es); no se pueden pasar ${cantidad}`,
-        );
-      }
-      return { item, cantidad: aDecimal(cantidad) };
-    });
-
-    // 3. La cuenta original no puede quedar vacía: eso no es dividir, es cambiar de cuenta.
-    const quedaAlgo = itemsDelPedido.some((item) => {
-      const movimiento = movimientos.find((m) => m.item.id === item.id);
-      return !movimiento || movimiento.cantidad.lessThan(item.cantidad);
-    });
-    if (!quedaAlgo) {
-      throw new AppError(
-        422,
-        'DIVISION_INVALIDA',
-        'La cuenta original debe conservar al menos un producto',
-      );
-    }
+    // 1 a 3. El pedido abierto, cada ítem y sus unidades, y que la original conserve algo.
+    const { original, movimientos } = await revisarDivision(tx, pedidoId, items);
 
     // 4. Crear la cuenta nueva en la misma mesa, turno y estado.
     const nuevo = await tx.pedido.create({
@@ -614,6 +579,118 @@ export function dividirPedido(sesion, pedidoId, { items }) {
       nuevo: await cargarPedido(tx, nuevo.id, sesion),
     };
   });
+}
+
+/**
+ * La vista previa de dividir la cuenta: el total y el ahorro con promociones que tendría cada
+ * cuenta, sin dividir nada. Las promociones se calculan con los platos de cada cuenta, como al
+ * dividir (un 2x1 vale solo si las dos unidades quedan en la misma), con las mismas reglas.
+ * @param {DatosSesion} sesion
+ * @param {string} pedidoId
+ * @param {{ items: { itemId: string, cantidad: string }[] }} datos Lo mismo que para dividir.
+ * @returns {Promise<{ original: CuentaSimulada, nuevo: CuentaSimulada }>}
+ * @throws {AppError} Los mismos errores que dividirPedido.
+ */
+export function simularDivision(sesion, pedidoId, { items }) {
+  return conNegocio(sesion.tenantId, async (tx) => {
+    const { itemsDelPedido, movimientos } = await revisarDivision(tx, pedidoId, items);
+
+    // Las dos cuentas como quedarían: lo que se queda en la original y lo que pasa a la nueva.
+    /** @type {typeof itemsDelPedido} */
+    const quedan = [];
+    /** @type {typeof itemsDelPedido} */
+    const pasan = [];
+    for (const item of itemsDelPedido) {
+      const movidas = movimientos.find((m) => m.item.id === item.id)?.cantidad ?? aDecimal(0);
+      const restan = aDecimal(item.cantidad).minus(movidas);
+      if (restan.greaterThan(0)) quedan.push({ ...item, cantidad: new Prisma.Decimal(restan) });
+      if (movidas.greaterThan(0)) {
+        pasan.push({ ...item, id: `${item.id}:nueva`, cantidad: new Prisma.Decimal(movidas) });
+      }
+    }
+
+    const conModulo = await tieneModulo(tx, sesion.tenantId, 'promociones');
+    return {
+      original: await cuentaSimulada(tx, quedan, conModulo),
+      nuevo: await cuentaSimulada(tx, pasan, conModulo),
+    };
+  });
+}
+
+/**
+ * Lo que muestra la vista previa de una cuenta dividida.
+ * @typedef {{ total: string, ahorro: string }} CuentaSimulada
+ */
+
+/**
+ * El total y el ahorro con promociones de unos ítems como si fueran una cuenta.
+ * @param {TransaccionPrisma} tx
+ * @param {Awaited<ReturnType<typeof revisarDivision>>['itemsDelPedido']} items
+ * @param {boolean} conModulo
+ * @returns {Promise<CuentaSimulada>}
+ */
+async function cuentaSimulada(tx, items, conModulo) {
+  const descuentos = await descuentosDeLosPlatos(tx, items, { conModulo });
+  const conDescuento = items.map((item) => ({
+    ...item,
+    descuento: new Prisma.Decimal(descuentos.get(item.id)?.descuento ?? 0),
+  }));
+  const totales = calcularTotalesPedido(conDescuento.flatMap(lineasDelItem));
+  return {
+    total: aDecimal(totales.total).toString(),
+    ahorro: sumar(conDescuento.map((item) => item.descuento)).toFixed(2),
+  };
+}
+
+/**
+ * Revisa una división de la cuenta antes de hacerla (o de mostrarla):
+ * 1. El pedido debe estar abierto, y un domicilio no se divide (tiene una sola entrega).
+ * 2. Cada ítem es del pedido y no se pasan más unidades de las que tiene.
+ * 3. La cuenta original no puede quedar vacía: eso no es dividir, es cambiar de cuenta.
+ * @param {TransaccionPrisma} tx
+ * @param {string} pedidoId
+ * @param {{ itemId: string, cantidad: string }[]} items
+ */
+async function revisarDivision(tx, pedidoId, items) {
+  // 1. El pedido abierto.
+  const original = await buscarPedidoAbierto(tx, pedidoId);
+  if (original.tipo === 'domicilio') {
+    throw new AppError(409, 'DOMICILIO_NO_SE_DIVIDE', 'Un domicilio se cobra completo');
+  }
+  const itemsDelPedido = await tx.itemPedido.findMany({
+    where: { pedidoId },
+    include: { opciones: true },
+  });
+
+  // 2. Cada ítem y las unidades que se mueven.
+  const movimientos = items.map(({ itemId, cantidad }) => {
+    const item = itemsDelPedido.find((i) => i.id === itemId);
+    if (!item) {
+      throw new AppError(404, 'ITEM_NO_ENCONTRADO', 'El ítem no existe en este pedido');
+    }
+    if (aDecimal(cantidad).greaterThan(item.cantidad)) {
+      throw new AppError(
+        422,
+        'DIVISION_INVALIDA',
+        `El ítem tiene ${item.cantidad} unidad(es); no se pueden pasar ${cantidad}`,
+      );
+    }
+    return { item, cantidad: aDecimal(cantidad) };
+  });
+
+  // 3. Que la original conserve algo.
+  const quedaAlgo = itemsDelPedido.some((item) => {
+    const movimiento = movimientos.find((m) => m.item.id === item.id);
+    return !movimiento || movimiento.cantidad.lessThan(item.cantidad);
+  });
+  if (!quedaAlgo) {
+    throw new AppError(
+      422,
+      'DIVISION_INVALIDA',
+      'La cuenta original debe conservar al menos un producto',
+    );
+  }
+  return { original, itemsDelPedido, movimientos };
 }
 
 // ───────────────────────────── Cobrar y anular ─────────────────────────────

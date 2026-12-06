@@ -531,6 +531,41 @@ propia factura**.
     }),
   },
 
+  '/pedidos/{id}/dividir/simular': {
+    post: operacion({
+      etiqueta: 'Pedidos',
+      resumen: 'Ver cómo quedaría la cuenta dividida',
+      roles: ATIENDEN,
+      nicho: 'restaurante',
+      descripcion: `
+La vista previa de **dividir la cuenta**, sin dividir nada: el total y el ahorro con
+promociones que tendría cada cuenta. Recibe lo mismo que dividir y revisa las mismas reglas
+(responde los mismos errores).
+
+Sirve cuando el pedido tiene **promociones**: al dividir, cada cuenta las calcula con sus
+propios platos. Por ejemplo, en un 2x1 de cerveza, si cada cerveza queda en una cuenta, ninguna
+sale gratis.
+
+No cambia el pedido ni avisa en tiempo real.`,
+      parametros: idPedido,
+      cuerpo: cuerpo(esquemaDividir, {
+        ejemplo: { items: [{ itemId: ID.itemHamburguesa, cantidad: 1 }] },
+        descripciones: {
+          items: 'Ítems que pasarían a la cuenta nueva, como en dividir.',
+          'items.itemId': 'Id del ítem (está en la lista `items` del pedido).',
+          'items.cantidad': 'Unidades que pasarían a la cuenta nueva.',
+        },
+      }),
+      respuestas: {
+        200: respuesta('Cómo quedarían las dos cuentas.', {
+          original: { total: '12000', ahorro: '0.00' },
+          nuevo: { total: '16000', ahorro: '0.00' },
+        }),
+      },
+      errores: ['400', '404', '409', '422'],
+    }),
+  },
+
   '/pedidos/{id}/cobrar': {
     post: operacion({
       etiqueta: 'Pedidos',

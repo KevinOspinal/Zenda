@@ -32,6 +32,16 @@ const PARA_LA_CAJA = /** @type {const} */ ({
   precioPromocion: true,
 });
 
+/** Y lo que necesita en un restaurante: también sus fechas, sus días y su franja. */
+const CON_HORARIO = /** @type {const} */ ({
+  ...PARA_LA_CAJA,
+  desde: true,
+  hasta: true,
+  diasSemana: true,
+  horaDesde: true,
+  horaHasta: true,
+});
+
 // ───────────────────────────── Para la gerencia ─────────────────────────────
 
 /**
@@ -127,16 +137,23 @@ export function eliminarPromocion(sesion, id) {
 // ───────────────────────────── En la caja ─────────────────────────────
 
 /**
- * Las promociones que rigen hoy, para que la caja muestre el total con ellas.
+ * Las promociones que rigen hoy (por sus fechas), para que la caja de SuperZenda muestre el total
+ * con ellas y el menú de un restaurante las muestre en cada plato. Traen sus días y su franja: en
+ * un restaurante, la pantalla decide si la hora feliz ya empezó o ya pasó (en SuperZenda van sin
+ * días ni franja). El descuento de un pedido lo sigue calculando el API.
  * @param {DatosSesion} sesion
  */
 export function promocionesDeHoy(sesion) {
   return conNegocio(sesion.tenantId, async (tx) =>
-    (await vigentes(tx)).map((promocion) => ({
+    (await vigentes(tx, undefined, CON_HORARIO)).map((promocion) => ({
       ...promocion,
       porcentaje: promocion.porcentaje?.toFixed(2) ?? null,
       cantidadMinima: promocion.cantidadMinima?.toString() ?? null,
       precioPromocion: promocion.precioPromocion?.toFixed(2) ?? null,
+      desde: promocion.desde?.toISOString().slice(0, 10) ?? null,
+      hasta: promocion.hasta?.toISOString().slice(0, 10) ?? null,
+      horaDesde: horaComoTexto(promocion.horaDesde),
+      horaHasta: horaComoTexto(promocion.horaHasta),
     })),
   );
 }
@@ -206,30 +223,7 @@ export async function aplicarPromocionesAlPedido(tx, pedidoId, { conModulo }) {
       opciones: { select: { precioExtra: true } },
     },
   });
-  const promociones =
-    conModulo && items.length
-      ? await tx.promocion.findMany({
-          where: { activa: true, productoId: { in: [...new Set(items.map((i) => i.productoId))] } },
-          select: {
-            ...PARA_LA_CAJA,
-            desde: true,
-            hasta: true,
-            diasSemana: true,
-            horaDesde: true,
-            horaHasta: true,
-          },
-        })
-      : [];
-  const descuentos = descuentosDelPedido(
-    promociones,
-    items.map((item) => ({
-      ...item,
-      // El precio del menú: el del ítem sin lo que suman sus adiciones.
-      precioDelPlato: aDecimal(item.precioUnitario).minus(
-        sumar(item.opciones.map((opcion) => opcion.precioExtra)),
-      ),
-    })),
-  );
+  const descuentos = await descuentosDeLosPlatos(tx, items, { conModulo });
 
   // Solo se guardan los ítems cuyo descuento cambió.
   for (const item of items) {
@@ -240,6 +234,37 @@ export async function aplicarPromocionesAlPedido(tx, pedidoId, { conModulo }) {
       await tx.itemPedido.update({ where: { id: item.id }, data: { descuento, promocionId } });
     }
   }
+}
+
+/**
+ * Los descuentos que tendrían unos platos de restaurante si fueran un pedido, sin guardar nada:
+ * los usa el pedido al recalcularse y la vista previa de dividir la cuenta (cada cuenta sola).
+ * @param {TransaccionPrisma} tx
+ * @param {{ id: string, productoId: string, cantidad: any, precioUnitario: any, creadoEn: Date,
+ *   opciones: { precioExtra: any }[] }[]} platos
+ * @param {{ conModulo: boolean }} opciones Sin el módulo de promociones no hay descuentos.
+ */
+export async function descuentosDeLosPlatos(tx, platos, { conModulo }) {
+  const promociones =
+    conModulo && platos.length
+      ? await tx.promocion.findMany({
+          where: {
+            activa: true,
+            productoId: { in: [...new Set(platos.map((plato) => plato.productoId))] },
+          },
+          select: CON_HORARIO,
+        })
+      : [];
+  return descuentosDelPedido(
+    promociones,
+    platos.map((plato) => ({
+      ...plato,
+      // El precio del menú: el del ítem sin lo que suman sus adiciones.
+      precioDelPlato: aDecimal(plato.precioUnitario).minus(
+        sumar(plato.opciones.map((opcion) => opcion.precioExtra)),
+      ),
+    })),
+  );
 }
 
 // ───────────────────────────── Funciones internas ─────────────────────────────
@@ -268,10 +293,12 @@ const horaComoTexto = (/** @type {Date | null} */ hora) =>
 
 /**
  * Las promociones activas cuyo rango de fechas incluye hoy (hora de Colombia).
+ * @template {typeof PARA_LA_CAJA} T
  * @param {TransaccionPrisma} tx
  * @param {string[]} [productoIds] Solo las de estos productos.
+ * @param {T} [campos] Lo que se trae de cada una (lo de la caja si no se dice).
  */
-function vigentes(tx, productoIds) {
+function vigentes(tx, productoIds, campos) {
   const hoy = new Date(`${hoyEnColombia()}T00:00:00Z`);
   return tx.promocion.findMany({
     where: {
@@ -282,7 +309,7 @@ function vigentes(tx, productoIds) {
         { OR: [{ hasta: null }, { hasta: { gte: hoy } }] },
       ],
     },
-    select: PARA_LA_CAJA,
+    select: /** @type {T} */ (campos ?? PARA_LA_CAJA),
   });
 }
 
