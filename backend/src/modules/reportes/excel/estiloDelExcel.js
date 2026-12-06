@@ -96,7 +96,8 @@ export function letra(numero) {
 
 /**
  * Una hoja con el formato común: sin cuadrícula, encabezado fijo al bajar, carta ajustada al
- * ancho de la página y pie con el negocio y el número de página.
+ * ancho de la página y pie con el negocio, el producto (`libro.creator`, que se fija antes de
+ * crear las hojas: SuperZenda o Zenda) y el número de página.
  * @param {Libro} libro
  * @param {string} nombre
  * @param {{ negocio: string, filaEncabezado?: number, vertical?: boolean, color?: string }} opciones
@@ -120,7 +121,8 @@ export function hojaNueva(libro, nombre, { negocio, filaEncabezado = 5, vertical
     },
     headerFooter: {
       // Los "&" del nombre del negocio se doblan: en el pie, "&" es un código de Excel.
-      oddFooter: `&L&"Arial"&8${negocio.replaceAll('&', '&&')} · Informe hecho con SuperZenda&R&"Arial"&8Página &P de &N`,
+      // El producto es el creador del libro: SuperZenda o Zenda.
+      oddFooter: `&L&"Arial"&8${negocio.replaceAll('&', '&&')} · Informe hecho con ${libro.creator}&R&"Arial"&8Página &P de &N`,
     },
   });
 }
