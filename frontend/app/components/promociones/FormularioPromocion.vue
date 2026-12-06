@@ -219,13 +219,29 @@ async function guardar() {
         </div>
       </UFormField>
 
-      <div class="space-y-2">
+      <div class="space-y-2" role="group" aria-labelledby="titulo-hora-feliz">
+        <div class="flex items-baseline justify-between gap-2 text-sm">
+          <p id="titulo-hora-feliz" class="font-medium text-default">Hora feliz</p>
+          <span class="text-muted">Opcional</span>
+        </div>
         <div class="grid grid-cols-2 gap-4">
-          <UFormField label="Hora feliz desde" hint="Opcional">
-            <UInput v-model="formulario.horaDesde" type="time" size="lg" class="w-full" />
+          <UFormField label="Desde">
+            <UInput
+              v-model="formulario.horaDesde"
+              type="time"
+              size="lg"
+              class="w-full"
+              aria-label="Hora feliz desde"
+            />
           </UFormField>
           <UFormField label="Hasta">
-            <UInput v-model="formulario.horaHasta" type="time" size="lg" class="w-full" />
+            <UInput
+              v-model="formulario.horaHasta"
+              type="time"
+              size="lg"
+              class="w-full"
+              aria-label="Hora feliz hasta"
+            />
           </UFormField>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
