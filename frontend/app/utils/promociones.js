@@ -9,6 +9,9 @@
 //   (la hora feliz).
 // - Cómo se lee cada promoción ("Lleve 3 pague 2", "Viernes, de 5:00 p. m. a 7:00 p. m.") y su
 //   estado, y el formulario de la gerencia.
+// - El menú del mesero: qué promociones rigen ahora en cada plato ("2x1 hasta 7:00 p. m.") y lo
+//   que le falta a la mesa para completarlas ("Con 1 más, 1 sale gratis"). Es solo para verlas:
+//   el descuento lo sigue calculando el backend.
 // Se prueban en tests/unit/promociones.test.js.
 import { Decimal, aDecimal, formatearPesos, sumar } from './dinero.js';
 import { formatearHora } from './fechas.js';
@@ -26,6 +29,11 @@ import { formatearExistencias, precioConUnidad } from './productos.js';
  * @property {number | null} pague
  * @property {string | null} cantidadMinima
  * @property {string | null} precioPromocion
+ * @property {string | null} [desde] AAAA-MM-DD o null.
+ * @property {string | null} [hasta]
+ * @property {number[]} [diasSemana] Restaurantes: 0 = domingo; vacío, todos.
+ * @property {string | null} [horaDesde] Restaurantes: HH:MM en hora de Colombia, o null.
+ * @property {string | null} [horaHasta]
  */
 
 /**
@@ -442,4 +450,120 @@ export function ejemploDeLaPromocion(formulario) {
     sinPromocion,
     conPromocion: valorConDescuento({ precio: producto.precio, cantidad }, descuento),
   };
+}
+
+// ───────────────────────────── En el menú del mesero (restaurantes) ─────────────────────────────
+
+/** Colombia está en UTC−5 todo el año. */
+const DESFASE_COLOMBIA_MS = 5 * 60 * 60 * 1000;
+
+/** @param {string} hora HH:MM */
+const minutoDeLaHora = (hora) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
+
+/**
+ * Indica si una promoción rige en un momento, con las mismas reglas del backend
+ * (calculoDelRestaurante.js): sus fechas, su día de la semana y su franja, en hora de Colombia.
+ * Incluye la hora de inicio y no la de fin. Una franja que pasa la medianoche (de 10:00 p. m. a
+ * 2:00 a. m.) es del día en que empieza: el sábado a la 1:00 a. m. todavía es la del viernes.
+ * @param {Pick<PromocionDeHoy, 'desde' | 'hasta' | 'diasSemana' | 'horaDesde' | 'horaHasta'>} promocion
+ * @param {Date | string} momento
+ */
+export function rigeEn(promocion, momento) {
+  const pared = new Date(new Date(momento).getTime() - DESFASE_COLOMBIA_MS);
+  const dia = pared.toISOString().slice(0, 10);
+  const diaSemana = pared.getUTCDay();
+  const minuto = pared.getUTCHours() * 60 + pared.getUTCMinutes();
+  if (promocion.desde && dia < promocion.desde) return false;
+  if (promocion.hasta && dia > promocion.hasta) return false;
+
+  let diaDeLaFranja = diaSemana;
+  if (promocion.horaDesde && promocion.horaHasta) {
+    const desde = minutoDeLaHora(promocion.horaDesde);
+    const hasta = minutoDeLaHora(promocion.horaHasta);
+    const pasaLaMedianoche = desde > hasta;
+    const dentro = pasaLaMedianoche
+      ? minuto >= desde || minuto < hasta
+      : minuto >= desde && minuto < hasta;
+    if (!dentro) return false;
+    if (pasaLaMedianoche && minuto < hasta) diaDeLaFranja = (diaSemana + 6) % 7;
+  }
+  const dias = promocion.diasSemana ?? [];
+  return !dias.length || dias.includes(diaDeLaFranja);
+}
+
+/**
+ * Cómo se lee una promoción en la tarjeta de un plato, corto: "2x1", "20 % menos",
+ * "2 o más a $ 18.000 c/u", y hasta qué hora rige si tiene franja ("2x1 hasta 7:00 p. m.").
+ * @param {PromocionDeHoy} promocion
+ */
+export function etiquetaEnElMenu(promocion) {
+  const que =
+    promocion.tipo === 'lleve_pague'
+      ? `${promocion.lleve}x${promocion.pague}`
+      : promocion.tipo === 'precio_por_cantidad'
+        ? `${aDecimal(promocion.cantidadMinima ?? 0).toString()} o más a ${formatearPesos(promocion.precioPromocion ?? '0')} c/u`
+        : describirPromocion(promocion);
+  return promocion.horaHasta ? `${que} hasta ${horaLegible(promocion.horaHasta)}` : que;
+}
+
+/**
+ * Lo que le falta a la mesa para completar una promoción, o '' si no le falta nada (o si no es
+ * de las que dependen de cuántas se piden): "Con 1 más, 1 sale gratis", "Con 1 más, quedan a
+ * $ 18.000 c/u".
+ * @param {PromocionDeHoy} promocion
+ * @param {number} unidades Las del plato en el pedido que cuentan para la promoción.
+ */
+export function loQueFaltaParaLaPromocion(promocion, unidades) {
+  if (unidades <= 0) return '';
+  if (promocion.tipo === 'lleve_pague' && promocion.lleve && promocion.pague) {
+    const sobran = Math.floor(unidades) % promocion.lleve;
+    if (!sobran) return '';
+    const gratis = promocion.lleve - promocion.pague;
+    return `Con ${promocion.lleve - sobran} más, ${gratis} ${gratis === 1 ? 'sale gratis' : 'salen gratis'}`;
+  }
+  if (promocion.tipo === 'precio_por_cantidad' && promocion.cantidadMinima) {
+    const faltan = aDecimal(promocion.cantidadMinima).minus(unidades);
+    if (!faltan.greaterThan(0)) return '';
+    return `Con ${faltan.toString()} más, quedan a ${formatearPesos(promocion.precioPromocion ?? '0')} c/u`;
+  }
+  return '';
+}
+
+/**
+ * Una promoción como se muestra en la tarjeta de un plato del menú.
+ * @typedef {{ id: string, nombre: string, etiqueta: string, falta: string }} PromocionEnElMenu
+ */
+
+/**
+ * Las promociones que rigen ahora en cada plato del menú, con lo que le falta a la mesa para
+ * completarlas. Para lo que falta cuentan los platos del pedido que se pidieron mientras regía
+ * (como en el backend) y los que van en camino (que se están pidiendo ahora).
+ * @param {PromocionDeHoy[]} promociones Las de hoy (GET /promociones/hoy).
+ * @param {object} pedido
+ * @param {Date} pedido.ahora
+ * @param {Record<string, number>} pedido.cantidades Unidades de cada plato: las del pedido más
+ *   las que van en camino.
+ * @param {{ productoId: string, cantidad: string | number, creadoEn: string }[]} pedido.items
+ *   Los platos del pedido, con la hora en que se pidieron.
+ * @returns {Record<string, PromocionEnElMenu[]>} Por producto; solo los que tienen alguna.
+ */
+export function promocionesDelMenu(promociones, { ahora, cantidades, items }) {
+  /** @type {Record<string, PromocionEnElMenu[]>} */
+  const porProducto = {};
+  for (const promocion of promociones) {
+    if (!rigeEn(promocion, ahora)) continue;
+    // Las del pedido que se pidieron cuando no regía no cuentan para ella.
+    const queNoCuentan = items
+      .filter((item) => item.productoId === promocion.productoId)
+      .filter((item) => !rigeEn(promocion, item.creadoEn))
+      .reduce((total, item) => total + Number(item.cantidad), 0);
+    const unidades = (cantidades[promocion.productoId] ?? 0) - queNoCuentan;
+    (porProducto[promocion.productoId] ??= []).push({
+      id: promocion.id,
+      nombre: promocion.nombre,
+      etiqueta: etiquetaEnElMenu(promocion),
+      falta: loQueFaltaParaLaPromocion(promocion, unidades),
+    });
+  }
+  return porProducto;
 }

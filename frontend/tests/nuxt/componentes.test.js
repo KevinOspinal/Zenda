@@ -89,6 +89,30 @@ describe('TarjetaProducto', () => {
 
     expect(tarjeta.text()).toContain('×2');
   });
+
+  it('muestra sus promociones de ahora y lo que le falta a la mesa, también al lector de pantalla', async () => {
+    const tarjeta = await mountSuspended(TarjetaProducto, {
+      props: {
+        producto,
+        apariencia,
+        cantidad: 1,
+        promociones: [
+          {
+            id: 'p1',
+            nombre: 'Hamburguesa 2x1',
+            etiqueta: '2x1',
+            falta: 'Con 1 más, 1 sale gratis',
+          },
+        ],
+      },
+    });
+
+    expect(tarjeta.text()).toContain('2x1');
+    expect(tarjeta.text()).toContain('Con 1 más, 1 sale gratis');
+    expect(tarjeta.findAll('button')[0]?.attributes('aria-label')).toBe(
+      `Agregar IND Classic Artesanal, ${pesos('12.000')}. Hamburguesa 2x1: 2x1. Con 1 más, 1 sale gratis`,
+    );
+  });
 });
 
 describe('ResumenCuenta', () => {

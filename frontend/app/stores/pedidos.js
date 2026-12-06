@@ -27,6 +27,11 @@ const ESTADOS_ACTIVOS = Object.freeze(['abierto', 'enviado_a_cocina']);
  */
 
 /**
+ * Cómo quedaría una cuenta al dividir (POST /pedidos/:id/dividir/simular).
+ * @typedef {{ total: string, ahorro: string }} CuentaSimulada
+ */
+
+/**
  * @typedef {object} AjustesDeEnvio
  * @property {(reintento: number) => void} [alReintentar] Avisa que la señal falló y se está
  *   repitiendo, para mostrar "Enviando… sin señal".
@@ -319,6 +324,17 @@ export const usePedidosStore = defineStore('pedidos', () => {
     return respuesta;
   }
 
+  /**
+   * La vista previa de dividir: el total y el ahorro con promociones que tendría cada cuenta,
+   * sin dividir nada (cada cuenta calcula sus promociones con sus platos).
+   * @param {string} pedidoId
+   * @param {{ itemId: string, cantidad: string | number }[]} items
+   * @returns {Promise<{ original: CuentaSimulada, nuevo: CuentaSimulada }>}
+   */
+  function simularDivision(pedidoId, items) {
+    return useApi().post(`/pedidos/${pedidoId}/dividir/simular`, { items });
+  }
+
   // ───────────────────────────── Eventos en vivo ─────────────────────────────
 
   /**
@@ -401,6 +417,7 @@ export const usePedidosStore = defineStore('pedidos', () => {
     cobrar,
     anular,
     dividir,
+    simularDivision,
     alCambiarPedido,
     alCambiarEstadoCocina,
     alCambiarEstadoCocinaDelPedido,

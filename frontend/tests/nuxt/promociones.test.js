@@ -1,13 +1,16 @@
 // @ts-check
-// Pruebas del formulario de promociones con un backend simulado: en un restaurante se eligen
-// los días y la franja (la hora feliz) y se mandan al API; en SuperZenda no aparecen.
+// Pruebas de las promociones con un backend simulado:
+// - El formulario: en un restaurante se eligen los días y la franja (la hora feliz) y se mandan
+//   al API; en SuperZenda no aparecen.
+// - Dividir la cuenta: cada cuenta muestra su total con sus promociones (la vista previa del API).
 import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { useNuxtApp } from '#imports';
 import { setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import ModalDividir from '~/components/caja/ModalDividir.vue';
 import FormularioPromocion from '~/components/promociones/FormularioPromocion.vue';
-import { simularBackend } from './ayudantes.js';
+import { montarEnLaApp, simularBackend } from './ayudantes.js';
 
 const { fetchFalso } = vi.hoisted(() => ({ fetchFalso: vi.fn() }));
 mockNuxtImport('$fetch', () => fetchFalso);
@@ -104,5 +107,110 @@ describe('el formulario de promociones', () => {
     expect(formulario.find('button[aria-label="viernes"]').exists()).toBe(false);
     expect(formulario.find('input[type="time"]').exists()).toBe(false);
     expect(formulario.text()).toContain('Lo ve el cliente en la caja y en el recibo');
+  });
+});
+
+describe('dividir la cuenta con promociones', () => {
+  /** Mesa con tres cervezas en 2x1: una gratis. */
+  const PEDIDO = Object.freeze({
+    id: 'p1',
+    total: '16000',
+    items: [
+      {
+        id: 'cervezas',
+        cantidad: '3',
+        precioUnitario: '8000',
+        descuento: '8000',
+        producto: { nombre: 'Cerveza' },
+        opciones: [],
+      },
+    ],
+  });
+  /** El texto de la ventana, sin los espacios que no se parten. */
+  const textoDeLaVentana = () =>
+    (document.querySelector('[role="dialog"]')?.textContent ?? '').replace(/\u00a0/g, ' ');
+
+  it('cada cuenta muestra su total con sus promociones, sin dividir nada', async () => {
+    /** @type {any[]} */
+    const simulaciones = [];
+    simularBackend(fetchFalso, {
+      'POST /pedidos/p1/dividir/simular': (opciones) => {
+        simulaciones.push(opciones.body);
+        // Dos cervezas se quedan (siguen en 2x1) y una pasa sola.
+        return {
+          original: { total: '8000', ahorro: '8000.00' },
+          nuevo: { total: '8000', ahorro: '0.00' },
+        };
+      },
+    });
+    const ventana = await montarEnLaApp(ModalDividir, { abierto: true, pedido: PEDIDO });
+
+    // Sin mover nada: el total del pedido, que ya trae el 2x1.
+    await vi.waitFor(() => expect(textoDeLaVentana()).toMatch(/Cuenta actual\s*\$ 16\.000/));
+    expect(textoDeLaVentana()).toContain('Ahorro con promociones: $ 8.000');
+
+    /** @type {HTMLButtonElement | null} */ (
+      document.querySelector('button[aria-label="Pasar una unidad de Cerveza"]')
+    )?.click();
+
+    // Un momento después del toque llega la vista previa (una sola consulta).
+    await vi.waitFor(() => expect(simulaciones).toHaveLength(1));
+    expect(simulaciones[0]).toEqual({ items: [{ itemId: 'cervezas', cantidad: '1' }] });
+    await vi.waitFor(() => expect(textoDeLaVentana()).toMatch(/Cuenta actual\s*\$ 8\.000/));
+    const texto = textoDeLaVentana();
+    expect(texto).toContain('Ahorro con promociones: $ 8.000');
+    expect(texto).toMatch(/Cuenta nueva\s*\$ 8\.000/);
+    expect(texto).toContain('un 2x1 vale solo si las dos unidades quedan en la misma cuenta');
+    // No dividió nada.
+    expect(fetchFalso.mock.calls.map(([ruta]) => ruta)).not.toContain('/pedidos/p1/dividir');
+    ventana.unmount();
+  });
+
+  it('si la vista previa no llega, muestra la suma sin promociones y lo dice', async () => {
+    simularBackend(fetchFalso, {
+      'POST /pedidos/p1/dividir/simular': () => {
+        throw new Error('sin señal');
+      },
+    });
+    const ventana = await montarEnLaApp(ModalDividir, { abierto: true, pedido: PEDIDO });
+    await vi.waitFor(() => expect(textoDeLaVentana()).toContain('Cuenta actual'));
+
+    /** @type {HTMLButtonElement | null} */ (
+      document.querySelector('button[aria-label="Pasar una unidad de Cerveza"]')
+    )?.click();
+
+    await vi.waitFor(() =>
+      expect(textoDeLaVentana()).toContain('Estos valores van sin promociones'),
+    );
+    // La suma de cada cuenta, sin el 2x1: dos cervezas y una.
+    expect(textoDeLaVentana()).toMatch(/Cuenta actual\s*\$ 16\.000/);
+    expect(textoDeLaVentana()).toMatch(/Cuenta nueva\s*\$ 8\.000/);
+    ventana.unmount();
+  });
+});
+
+describe('las promociones de hoy del menú', () => {
+  it('se traen solo con el módulo, una vez para varias pantallas, y se guardan unos minutos', async () => {
+    const sesion = useSesionStore();
+    sesion.negocio = {
+      id: 'sin-promos',
+      nombre: 'La Fonda',
+      nit: '900000000',
+      tipoNegocio: 'restaurante',
+      modulos: ['reportes'],
+    };
+    simularBackend(fetchFalso, { 'GET /promociones/hoy': () => [{ id: 'cerveza-2x1' }] });
+    const promociones = usePromocionesDeHoyStore();
+
+    // Sin el módulo no se piden.
+    await promociones.cargar();
+    expect(fetchFalso).not.toHaveBeenCalled();
+
+    // Con el módulo: dos pantallas a la vez hacen una sola consulta, y la siguiente usa la guardada.
+    sesion.negocio = { ...sesion.negocio, id: 'con-promos', modulos: ['promociones'] };
+    await Promise.all([promociones.cargar(), promociones.cargar()]);
+    await promociones.cargar();
+    expect(fetchFalso).toHaveBeenCalledTimes(1);
+    expect(promociones.lista).toEqual([{ id: 'cerveza-2x1' }]);
   });
 });

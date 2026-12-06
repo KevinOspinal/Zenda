@@ -4,7 +4,9 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime';
 import { flushPromises } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import { setActivePinia } from 'pinia';
 import { UApp } from '#components';
+import { useNuxtApp } from '#imports';
 import TopProductos from '~/components/reportes/TopProductos.vue';
 import PaginaReportes from '~/pages/reportes.vue';
 import { rangoDePeriodo } from '~/utils/periodos.js';
@@ -99,6 +101,31 @@ const opcionesVendidas = () => ({
   ],
 });
 
+/** Lo descontado con las promociones: el 2x1 y una que se borró. */
+const promocionesUsadas = () => ({
+  rango: RANGO,
+  total: '20000.00',
+  cuentas: 3,
+  promociones: [
+    {
+      promocionId: 'p1',
+      nombre: 'Cerveza 2x1',
+      producto: 'Cerveza',
+      cuentas: 2,
+      descuento: '16000.00',
+    },
+    {
+      promocionId: null,
+      nombre: 'Promoción borrada',
+      producto: 'Hamburguesa',
+      cuentas: 1,
+      descuento: '4000.00',
+    },
+  ],
+});
+/** Sin promociones usadas en el periodo. */
+const sinPromociones = () => ({ rango: RANGO, total: '0.00', cuentas: 0, promociones: [] });
+
 /** Backend con ventas en el periodo. */
 function conVentas() {
   simularBackend(fetchFalso, {
@@ -106,19 +133,23 @@ function conVentas() {
     'GET /reportes/por-producto': () => productosVendidos(),
     'GET /reportes/por-metodo-pago': metodosDePago,
     'GET /reportes/por-opcion': opcionesVendidas,
+    'GET /reportes/promociones': promocionesUsadas,
   });
 }
 
 beforeEach(() => {
+  setActivePinia(useNuxtApp().$pinia);
   fetchFalso.mockReset();
+  // Sin datos del plan, la sesión tiene todos los módulos (también las promociones).
+  useSesionStore().negocio = null;
 });
 
 describe('tablero de reportes', () => {
-  it('pide los cuatro reportes del día de hoy (hora de Colombia)', async () => {
+  it('pide los cinco reportes del día de hoy (hora de Colombia)', async () => {
     conVentas();
     await montarPagina();
 
-    await vi.waitFor(() => expect(fetchFalso).toHaveBeenCalledTimes(4));
+    await vi.waitFor(() => expect(fetchFalso).toHaveBeenCalledTimes(5));
     const [, opciones] = fetchFalso.mock.calls[0];
     expect(opciones.query).toEqual(rangoDePeriodo('hoy'));
   });
@@ -154,6 +185,7 @@ describe('tablero de reportes', () => {
       'GET /reportes/por-producto': () => productosVendidos(),
       'GET /reportes/por-metodo-pago': metodosDePago,
       'GET /reportes/por-opcion': opcionesVendidas,
+      'GET /reportes/promociones': sinPromociones,
     });
     const pagina = await montarPagina();
 
@@ -176,6 +208,37 @@ describe('tablero de reportes', () => {
     expect(texto).toContain('× 5');
   });
 
+  it('muestra lo descontado con cada promoción', async () => {
+    conVentas();
+    const pagina = await montarPagina();
+
+    await vi.waitFor(() => expect(pagina.text()).toContain('Cerveza 2x1'));
+    const texto = pagina.text();
+    expect(texto).toContain(`Se descontaron ${pesos('20.000')} en 3 cuentas`);
+    expect(texto).toContain('Cerveza · 2 cuentas');
+    expect(texto).toContain(`−${pesos('16.000')}`);
+    expect(texto).toContain('Promoción borrada');
+    expect(texto).toContain('Hamburguesa · 1 cuenta');
+  });
+
+  it('sin el módulo de promociones no las pide', async () => {
+    const sesion = useSesionStore();
+    sesion.negocio = {
+      id: 'n1',
+      nombre: 'La Fonda',
+      nit: '900000000',
+      tipoNegocio: 'restaurante',
+      modulos: ['reportes'],
+    };
+    conVentas();
+    const pagina = await montarPagina();
+
+    await vi.waitFor(() => expect(pagina.text()).toContain('IND Classic Artesanal'));
+    expect(fetchFalso).toHaveBeenCalledTimes(4);
+    expect(fetchFalso.mock.calls.map(([ruta]) => ruta)).not.toContain('/reportes/promociones');
+    expect(pagina.text()).not.toContain('Cerveza 2x1');
+  });
+
   it('si el dueño cambia de periodo antes de que llegue la respuesta, muestra solo el último', async () => {
     const hoy = rangoDePeriodo('hoy').desde;
     /** @type {(resumen: object) => void} */
@@ -192,6 +255,7 @@ describe('tablero de reportes', () => {
         productosVendidos(query.desde === hoy ? 'Vendido hoy' : 'Vendido ayer'),
       'GET /reportes/por-metodo-pago': metodosDePago,
       'GET /reportes/por-opcion': opcionesVendidas,
+      'GET /reportes/promociones': sinPromociones,
     });
     const pagina = await montarPagina();
 
@@ -225,6 +289,7 @@ describe('tablero de reportes', () => {
       'GET /reportes/por-producto': () => ({ rango: RANGO, total: '0.00', productos: [] }),
       'GET /reportes/por-metodo-pago': () => ({ rango: RANGO, total: '0.00', metodos: [] }),
       'GET /reportes/por-opcion': () => ({ rango: RANGO, total: '0.00', opciones: [] }),
+      'GET /reportes/promociones': sinPromociones,
     });
     const pagina = await montarPagina();
 

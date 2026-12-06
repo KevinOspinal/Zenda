@@ -2,8 +2,9 @@
   Dividir la cuenta: tocar un producto lo pasa (una unidad a la vez) de la cuenta actual a
   la cuenta nueva, y tocarlo en la nueva lo devuelve. La cuenta actual debe conservar al
   menos un producto (regla del backend).
-  Con promociones, los totales de aquí van sin ellas: al dividir, el backend las calcula de nuevo
-  en cada cuenta (un 2x1 vale si las dos unidades quedan en la misma).
+  Con promociones, cada cuenta las calcula con sus propios platos (un 2x1 vale solo si las dos
+  unidades quedan en la misma): el total y el ahorro de cada una son la vista previa del backend
+  (ver useCuentasDivididas). Mientras llega, o si no llega, muestra la suma sin promociones.
 -->
 <script setup>
 const props = defineProps({
@@ -32,28 +33,18 @@ watch(
   { immediate: true },
 );
 
-const items = computed(() => props.pedido?.items ?? []);
-const conPromociones = computed(() => ahorroConPromociones(items.value).greaterThan(0));
-
-/**
- * Las dos cuentas como se verán: cada ítem con las unidades que quedan o que pasan.
- * @param {'actual' | 'nueva'} cuenta
- */
-function lineas(cuenta) {
-  return items.value
-    .map((/** @type {any} */ item) => {
-      const movidas = aMover.value[item.id] ?? 0;
-      const cantidad = cuenta === 'nueva' ? movidas : Number(item.cantidad) - movidas;
-      return { item, cantidad };
-    })
-    .filter((linea) => linea.cantidad > 0);
-}
-const actual = computed(() => lineas('actual'));
-const nueva = computed(() => lineas('nueva'));
-
-/** @param {{ item: any, cantidad: number }[]} lista */
-const totalDe = (lista) =>
-  sumar(lista.map(({ item, cantidad }) => aDecimal(item.precioUnitario).times(cantidad)));
+// Las dos cuentas y lo que vale cada una (con promociones, la vista previa del backend).
+const {
+  conPromociones,
+  actual,
+  nueva,
+  puedeDividir,
+  movimientos,
+  totalDeLaCuenta,
+  ahorroDeLaCuenta,
+  totalesSinPromociones,
+  fallaLaVistaPrevia,
+} = useCuentasDivididas({ pedido: toRef(props, 'pedido'), aMover, abierto });
 
 /**
  * Pasa una unidad de una cuenta a la otra (o lo que quede, si son fracciones).
@@ -67,17 +58,10 @@ function mover(item, sentido) {
   aMover.value[item.id] = Math.max(0, Math.min(total, movidas + sentido * paso));
 }
 
-const puedeDividir = computed(() => nueva.value.length > 0 && actual.value.length > 0);
-
 async function dividir() {
   dividiendo.value = true;
   try {
-    const cuentas = await pedidos.dividir(
-      props.pedido.id,
-      Object.entries(aMover.value)
-        .filter(([, cantidad]) => cantidad > 0)
-        .map(([itemId, cantidad]) => ({ itemId, cantidad })),
-    );
+    const cuentas = await pedidos.dividir(props.pedido.id, movimientos.value);
     toast.add({
       title: 'Cuenta dividida',
       description: `Cuenta nueva por ${formatearPesos(cuentas.nuevo.total)}`,
@@ -116,11 +100,23 @@ async function dividir() {
           class="flex flex-col gap-2 rounded-xl bg-elevated/50 p-3 ring-1 ring-default"
           :aria-label="cuenta.titulo"
         >
-          <header class="flex items-baseline justify-between px-1">
-            <h3 class="font-semibold text-highlighted">{{ cuenta.titulo }}</h3>
-            <span class="cifra font-bold text-highlighted">
-              {{ formatearPesos(totalDe(cuenta.lineas)) }}
-            </span>
+          <header class="px-1">
+            <div class="flex items-baseline justify-between gap-2">
+              <h3 class="font-semibold text-highlighted">{{ cuenta.titulo }}</h3>
+              <span
+                class="cifra font-bold text-highlighted transition-opacity"
+                :class="totalesSinPromociones && !fallaLaVistaPrevia && 'opacity-60'"
+              >
+                {{ formatearPesos(totalDeLaCuenta(cuenta.id)) }}
+              </span>
+            </div>
+            <p
+              v-if="ahorroDeLaCuenta(cuenta.id).greaterThan(0)"
+              class="cifra flex items-center justify-end gap-1 text-sm font-medium text-success"
+            >
+              <UIcon name="i-lucide-tag" class="size-4 shrink-0" />
+              Ahorro con promociones: {{ formatearPesos(ahorroDeLaCuenta(cuenta.id)) }}
+            </p>
           </header>
           <TransitionGroup tag="ul" class="space-y-2">
             <li v-for="linea in cuenta.lineas" :key="linea.item.id">
@@ -159,7 +155,11 @@ async function dividir() {
       </p>
       <p v-if="conPromociones" class="mt-3 flex items-start gap-1.5 text-sm text-muted">
         <UIcon name="i-lucide-tag" class="mt-0.5 size-4 shrink-0" />
-        Estos valores van sin promociones: al dividir, cada cuenta las calcula de nuevo.
+        {{
+          fallaLaVistaPrevia && totalesSinPromociones
+            ? 'Estos valores van sin promociones: al dividir, cada cuenta las calcula de nuevo.'
+            : 'Cada cuenta calcula sus promociones con sus platos: un 2x1 vale solo si las dos unidades quedan en la misma cuenta.'
+        }}
       </p>
     </template>
 

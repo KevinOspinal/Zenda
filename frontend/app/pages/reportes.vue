@@ -5,8 +5,9 @@
   - SuperZenda: el margen por producto (lo vendido menos lo que costó) y el informe del
     periodo en Excel (planes Super y Super Pro).
   - Ventas por hora (con la hora pico) y, si el periodo tiene varios días, por día.
-  - Productos más vendidos, métodos de pago, ventas por canal (tipo de pedido y origen) y las
-    adiciones y opciones más pedidas (si se vendió alguna).
+  - Productos más vendidos, métodos de pago, ventas por canal (tipo de pedido y origen), las
+    adiciones y opciones más pedidas (si se vendió alguna) y, con el módulo de promociones, lo
+    descontado con cada una (si se usó alguna).
   Las cifras las calcula el backend (GET /reportes/*); aquí solo se muestran.
 -->
 <script setup>
@@ -18,9 +19,12 @@ const porProducto = ref(/** @type {any} */ (null));
 const porMetodo = ref(/** @type {any} */ (null));
 const porOpcion = ref(/** @type {any} */ (null));
 const margen = ref(/** @type {any} */ (null));
+const porPromocion = ref(/** @type {any} */ (null));
 const sesion = useSesionStore();
 /** El margen sale del costo de las compras: es de SuperZenda. */
 const conMargen = computed(() => sesion.tipoNegocio === 'supermercado');
+/** Lo descontado con las promociones: con su módulo (planes Pro, Super y Super Pro). */
+const conPromociones = computed(() => sesion.tiene('promociones'));
 const cargando = ref(true);
 const error = ref('');
 
@@ -41,9 +45,17 @@ async function cargar() {
       api.get('/reportes/por-metodo-pago', consulta),
       api.get('/reportes/por-opcion', consulta),
       conMargen.value ? api.get('/reportes/margen', consulta) : null,
+      conPromociones.value ? api.get('/reportes/promociones', consulta) : null,
     ]);
     if (estaCarga !== ultimaCarga) return;
-    [resumen.value, porProducto.value, porMetodo.value, porOpcion.value, margen.value] = respuestas;
+    [
+      resumen.value,
+      porProducto.value,
+      porMetodo.value,
+      porOpcion.value,
+      margen.value,
+      porPromocion.value,
+    ] = respuestas;
   } catch (fallo) {
     if (estaCarga !== ultimaCarga) return;
     error.value = fallo instanceof ErrorApi ? fallo.message : MENSAJE_ERROR_GENERICO;
@@ -196,6 +208,7 @@ const ANCHO_DE_VENTAS = 'col-span-2 lg:col-span-4 xl:col-span-1';
             :opciones="porOpcion.opciones"
             :total="porOpcion.total"
           />
+          <PromocionesDelPeriodo v-if="porPromocion?.promociones.length" :reporte="porPromocion" />
         </div>
       </template>
     </template>

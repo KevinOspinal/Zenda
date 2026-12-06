@@ -3,6 +3,8 @@
   la cocina. Sirve para un pedido nuevo (se crea con el primer producto) y para uno abierto.
   - Celular: el menú ocupa la pantalla y la cuenta se abre desde una barra fija abajo.
   - Tablet horizontal y PC: el menú a la izquierda y la cuenta fija a la derecha.
+  - Con promociones (plan Pro), cada plato muestra las que rigen ahora y lo que le falta a la
+    mesa para completarlas ("Con 1 más, 1 sale gratis").
   La lógica está en usePedidoEnCurso; aquí solo la pantalla.
 -->
 <script setup>
@@ -48,6 +50,18 @@ const {
   mesaId: toRef(props, 'mesaId'),
   alCrear: (id) => emit('creado', id),
 });
+
+// Las promociones que rigen ahora en cada plato (la hora feliz empieza y termina sola).
+const promocionesDeHoy = usePromocionesDeHoyStore();
+promocionesDeHoy.cargar();
+const ahora = useAhora(30_000);
+const promocionesPorPlato = computed(() =>
+  promocionesDelMenu(promocionesDeHoy.lista, {
+    ahora: ahora.value,
+    cantidades: cantidades.value,
+    items: pedido.value?.items ?? [],
+  }),
+);
 
 /** La caja cobra, salvo un domicilio contra entrega que no ha salido: lo cobra el domiciliario. */
 const puedeCobrar = computed(
@@ -173,6 +187,7 @@ function personalizar(producto) {
       <MenuParaPedir
         class="min-w-0"
         :cantidades="cantidades"
+        :promociones="promocionesPorPlato"
         @agregar="agregar"
         @personalizar="personalizar"
       />

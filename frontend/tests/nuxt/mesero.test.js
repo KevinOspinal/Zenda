@@ -10,6 +10,7 @@ import PaginaAvisos from '~/pages/avisos.vue';
 import PedidoCerrado from '~/components/pedidos/PedidoCerrado.vue';
 import PaginaMesas from '~/pages/mesas/index.vue';
 import { useCajaStore } from '~/stores/caja.js';
+import { useMenuStore } from '~/stores/menu.js';
 import { useSesionStore } from '~/stores/sesion.js';
 import { simularBackend, errorDelApi } from './ayudantes.js';
 
@@ -400,6 +401,89 @@ describe('cuenta de la mesa', () => {
     const [, opciones] =
       fetchFalso.mock.calls.find(([ruta]) => ruta === '/pedidos/p4/cocina') ?? [];
     expect(opciones.body).toEqual({ estadoCocina: 'entregado' });
+  });
+});
+
+describe('promociones en el menú', () => {
+  afterEach(() => {
+    useSesionStore().negocio = null;
+  });
+
+  it('cada plato muestra las que rigen ahora y lo que le falta a la mesa para completarlas', async () => {
+    // Un negocio propio: la lista de hoy se guarda por negocio.
+    useSesionStore().negocio = {
+      id: 'cafe-promos',
+      nombre: 'Café Promos',
+      nit: '900000001',
+      tipoNegocio: 'restaurante',
+    };
+    const pedido = {
+      ...PEDIDO_MESA_4,
+      total: '8000',
+      items: [
+        {
+          id: 'i1',
+          productoId: 'cerveza',
+          cantidad: '1',
+          precioUnitario: '8000',
+          descuento: '0',
+          estadoCocina: 'pendiente',
+          notas: null,
+          creadoEn: AHORA,
+          producto: { nombre: 'Cerveza' },
+        },
+      ],
+    };
+    const producto = (/** @type {string} */ id, /** @type {string} */ nombre) => ({
+      id,
+      nombre,
+      descripcion: null,
+      precio: '8000',
+      grupos: [],
+    });
+    simularBackend(fetchFalso, {
+      'GET /pedidos/p4': () => structuredClone(pedido),
+      'GET /menu': () => [
+        {
+          id: 'bebidas',
+          nombre: 'Bebidas',
+          productos: [producto('cerveza', 'Cerveza'), producto('limonada', 'Limonada')],
+        },
+      ],
+      'GET /mesas': () => [{ id: 'm4', nombre: 'Mesa 4', zona: 'Salón', capacidad: 4 }],
+      'GET /caja/estado': () => ({ abierta: true }),
+      'GET /promociones/hoy': () => [
+        {
+          id: 'promo',
+          productoId: 'cerveza',
+          nombre: 'Cerveza 2x1',
+          tipo: 'lleve_pague',
+          porcentaje: null,
+          lleve: 2,
+          pague: 1,
+          cantidadMinima: null,
+          precioPromocion: null,
+          desde: null,
+          hasta: null,
+          diasSemana: [],
+          horaDesde: null,
+          horaHasta: null,
+        },
+      ],
+    });
+
+    // El menú se guarda para toda la sesión: otra prueba ya trajo uno vacío.
+    await useMenuStore().cargar({ forzar: true });
+    const pantalla = await mountSuspended(TomarPedido, { props: { pedidoId: 'p4' } });
+
+    await vi.waitFor(() => expect(pantalla.text()).toContain('Con 1 más, 1 sale gratis'));
+    const cerveza = pantalla.find('button[aria-label^="Agregar Cerveza"]');
+    expect(cerveza.attributes('aria-label')).toContain(
+      'Cerveza 2x1: 2x1. Con 1 más, 1 sale gratis',
+    );
+    // La limonada no tiene promoción.
+    const limonada = pantalla.find('button[aria-label^="Agregar Limonada"]');
+    expect(limonada.attributes('aria-label')).toBe('Agregar Limonada, $\u00a08.000');
   });
 });
 

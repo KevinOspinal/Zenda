@@ -1,13 +1,20 @@
 <!--
   Menú para tomar pedidos: buscador, categorías con su ícono y las tarjetas de producto.
   Tocar un producto lo agrega; el botón de nota abre cantidad y notas para la cocina.
-  Los datos vienen del store del menú (GET /menu).
+  Los datos vienen del store del menú (GET /menu); las promociones de cada plato, de la pantalla.
 -->
 <script setup>
 defineProps({
   /** Unidades de cada producto que ya van en el pedido: { productoId: cantidad }. */
   cantidades: {
     type: /** @type {import('vue').PropType<Record<string, number>>} */ (Object),
+    default: () => ({}),
+  },
+  /** Las promociones que rigen ahora en cada producto: { productoId: [...] }. */
+  promociones: {
+    type: /** @type {import('vue').PropType<Record<string, import('~/utils/promociones.js').PromocionEnElMenu[]>>} */ (
+      Object
+    ),
     default: () => ({}),
   },
 });
@@ -143,6 +150,7 @@ watch(categoriaActiva, async () => {
           :producto="producto"
           :apariencia="producto.apariencia"
           :cantidad="cantidades[producto.id] ?? 0"
+          :promociones="promociones[producto.id] ?? []"
           @agregar="emit('agregar', producto)"
           @personalizar="emit('personalizar', producto)"
         />

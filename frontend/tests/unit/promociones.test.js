@@ -1,5 +1,6 @@
 // Las promociones en la caja: la misma cuenta del backend (si no coincide, el cobro responde
-// TOTAL_CAMBIO), el formulario de la gerencia y los días y la hora feliz de los restaurantes.
+// TOTAL_CAMBIO), el formulario de la gerencia, los días y la hora feliz de los restaurantes, y
+// cómo se ven en el menú del mesero.
 import { describe, expect, it } from 'vitest';
 import {
   describirDias,
@@ -7,9 +8,13 @@ import {
   describirPromocion,
   descuentoDeLaPromocion,
   ejemploDeLaPromocion,
+  etiquetaEnElMenu,
   formularioDePromocion,
+  loQueFaltaParaLaPromocion,
   problemaDeLaPromocion,
   promocionParaApi,
+  promocionesDelMenu,
+  rigeEn,
   totalConPromociones,
 } from '../../app/utils/promociones.js';
 
@@ -305,5 +310,136 @@ describe('días y hora feliz (restaurantes)', () => {
     expect(sinEspacios(describirHorario({ horaDesde: '22:00', horaHasta: '02:00' }))).toBe(
       'Todos los días, de 10:00 p. m. a 2:00 a. m.',
     );
+  });
+});
+
+describe('en el menú del mesero (restaurantes)', () => {
+  /** Un momento en hora de Colombia (UTC−5). */
+  const enColombia = (/** @type {string} */ fechaHora) => new Date(`${fechaHora}:00-05:00`);
+  const sinEspacios = (/** @type {string} */ texto) => texto.replace(/\s/g, ' ');
+
+  it('rige con las mismas reglas del backend: fechas, días y franja en hora de Colombia', () => {
+    const horaFeliz = { diasSemana: [5], horaDesde: '17:00', horaHasta: '19:00' };
+    // El viernes 4 de diciembre de 2026: incluye la hora de inicio y no la de fin.
+    expect(rigeEn(horaFeliz, enColombia('2026-12-04T16:59'))).toBe(false);
+    expect(rigeEn(horaFeliz, enColombia('2026-12-04T17:00'))).toBe(true);
+    expect(rigeEn(horaFeliz, enColombia('2026-12-04T19:00'))).toBe(false);
+    expect(rigeEn(horaFeliz, enColombia('2026-12-05T17:30'))).toBe(false);
+
+    // Una franja que pasa la medianoche es del día en que empieza.
+    const viernesEnLaNoche = { diasSemana: [5], horaDesde: '22:00', horaHasta: '02:00' };
+    expect(rigeEn(viernesEnLaNoche, enColombia('2026-12-05T01:00'))).toBe(true);
+    expect(rigeEn(viernesEnLaNoche, enColombia('2026-12-04T01:00'))).toBe(false);
+
+    // Las fechas, en hora de Colombia (el 30 a las 11:30 p. m. ya es 1 de diciembre en UTC).
+    const diciembre = { desde: '2026-12-01', hasta: '2026-12-31' };
+    expect(rigeEn(diciembre, enColombia('2026-11-30T23:30'))).toBe(false);
+    expect(rigeEn(diciembre, enColombia('2026-12-31T23:30'))).toBe(true);
+    // Sin horario, rige siempre.
+    expect(rigeEn({}, '2026-12-04T12:00:00.000Z')).toBe(true);
+  });
+
+  it('se lee corto en la tarjeta del plato, con hasta qué hora rige', () => {
+    expect(etiquetaEnElMenu(promocion({ tipo: 'lleve_pague', lleve: 2, pague: 1 }))).toBe('2x1');
+    expect(
+      sinEspacios(
+        etiquetaEnElMenu(promocion({ tipo: 'descuento', porcentaje: '20.00', horaHasta: '19:00' })),
+      ),
+    ).toBe('20 % menos hasta 7:00 p. m.');
+    expect(
+      sinEspacios(
+        etiquetaEnElMenu(
+          promocion({
+            tipo: 'precio_por_cantidad',
+            cantidadMinima: '2',
+            precioPromocion: '18000.00',
+          }),
+        ),
+      ),
+    ).toBe('2 o más a $ 18.000 c/u');
+  });
+
+  it('dice lo que le falta a la mesa para completar la promoción', () => {
+    const dosPorUno = promocion({ tipo: 'lleve_pague', lleve: 2, pague: 1 });
+    const tresPorDos = promocion({ tipo: 'lleve_pague', lleve: 3, pague: 2 });
+    const seisPorTres = promocion({ tipo: 'lleve_pague', lleve: 6, pague: 3 });
+    const porCantidad = promocion({
+      tipo: 'precio_por_cantidad',
+      cantidadMinima: '3',
+      precioPromocion: '18000.00',
+    });
+
+    expect(loQueFaltaParaLaPromocion(dosPorUno, 0)).toBe('');
+    expect(loQueFaltaParaLaPromocion(dosPorUno, 1)).toBe('Con 1 más, 1 sale gratis');
+    expect(loQueFaltaParaLaPromocion(dosPorUno, 2)).toBe('');
+    expect(loQueFaltaParaLaPromocion(dosPorUno, 3)).toBe('Con 1 más, 1 sale gratis');
+    expect(loQueFaltaParaLaPromocion(tresPorDos, 1)).toBe('Con 2 más, 1 sale gratis');
+    expect(loQueFaltaParaLaPromocion(seisPorTres, 4)).toBe('Con 2 más, 3 salen gratis');
+    expect(sinEspacios(loQueFaltaParaLaPromocion(porCantidad, 1))).toBe(
+      'Con 2 más, quedan a $ 18.000 c/u',
+    );
+    expect(loQueFaltaParaLaPromocion(porCantidad, 3)).toBe('');
+    // El porcentaje no depende de cuántas se piden.
+    expect(loQueFaltaParaLaPromocion(promocion({ tipo: 'descuento', porcentaje: '20' }), 1)).toBe(
+      '',
+    );
+  });
+
+  it('las de ahora en cada plato: lo pedido antes de la hora feliz no cuenta para ella', () => {
+    const cervezaDosPorUno = promocion({
+      id: 'p1',
+      productoId: 'cerveza',
+      nombre: 'Cerveza 2x1',
+      tipo: 'lleve_pague',
+      lleve: 2,
+      pague: 1,
+      diasSemana: [5],
+      horaDesde: '17:00',
+      horaHasta: '19:00',
+    });
+    const yaPaso = promocion({
+      id: 'p2',
+      productoId: 'hamburguesa',
+      nombre: 'Almuerzo',
+      tipo: 'descuento',
+      porcentaje: '10',
+      horaDesde: '12:00',
+      horaHasta: '15:00',
+    });
+    // El viernes a las 6:00 p. m.: una cerveza pedida a las 4:30 (antes de la franja) y otra a
+    // las 5:30; ahora se está pidiendo una tercera.
+    const ahora = enColombia('2026-12-04T18:00');
+    const items = [
+      {
+        productoId: 'cerveza',
+        cantidad: '1',
+        creadoEn: enColombia('2026-12-04T16:30').toISOString(),
+      },
+      {
+        productoId: 'cerveza',
+        cantidad: '1',
+        creadoEn: enColombia('2026-12-04T17:30').toISOString(),
+      },
+    ];
+
+    const sinLaTercera = promocionesDelMenu([cervezaDosPorUno, yaPaso], {
+      ahora,
+      cantidades: { cerveza: 2 },
+      items,
+    });
+    const conLaTercera = promocionesDelMenu([cervezaDosPorUno, yaPaso], {
+      ahora,
+      cantidades: { cerveza: 3 },
+      items,
+    });
+
+    // La del almuerzo ya pasó: no aparece.
+    expect(Object.keys(sinLaTercera)).toEqual(['cerveza']);
+    expect(sinLaTercera.cerveza?.[0]).toMatchObject({ id: 'p1', nombre: 'Cerveza 2x1' });
+    expect(sinEspacios(sinLaTercera.cerveza?.[0]?.etiqueta ?? '')).toBe('2x1 hasta 7:00 p. m.');
+    // Solo cuenta la de las 5:30: le falta una.
+    expect(sinLaTercera.cerveza?.[0]?.falta).toBe('Con 1 más, 1 sale gratis');
+    // Con la tercera (que va en camino), el 2x1 ya está completo.
+    expect(conLaTercera.cerveza?.[0]?.falta).toBe('');
   });
 });
