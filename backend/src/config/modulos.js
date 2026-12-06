@@ -73,11 +73,13 @@ export const MODULOS_OPCIONALES = Object.freeze({
     nichos: SOLO_SUPERMERCADOS,
   },
   // Necesita también el tablero del dueño (`reportes`): el Excel se descarga desde ahí.
+  // Cada tipo de negocio tiene su libro (reportes/excel/): el de un restaurante trae meseros,
+  // propinas y domicilios; el de un supermercado, margen y devoluciones.
   reportes_excel: {
     nombre: 'Reportes en Excel',
     descripcion:
-      'El informe del periodo en Excel: ventas, productos, margen, cierres de caja y devoluciones',
-    nichos: SOLO_SUPERMERCADOS,
+      'El informe del periodo en Excel: ventas por día, lo más vendido, cierres de caja y más',
+    nichos: DE_LOS_DOS,
   },
 });
 

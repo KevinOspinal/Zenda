@@ -464,17 +464,13 @@ describe('quién lo descarga', () => {
     expect(conSuperEsencial.body.error.code).toBe('MODULO_NO_INCLUIDO');
   });
 
-  it('la cajera no lo descarga y un restaurante no lo tiene', async () => {
-    const restaurante = await crearNegocioDePrueba('632000004');
-
+  // El libro de un restaurante se prueba en reportesExcelRestaurante.test.js.
+  it('la cajera y la supervisora no lo descargan', async () => {
     const cajera = await llamar('get', '/reportes/excel', superAhorro.encabezados.cajero);
     const supervisora = await llamar('get', '/reportes/excel', superAhorro.encabezados.supervisor);
-    const delRestaurante = await llamar('get', '/reportes/excel', restaurante.encabezados.dueno);
 
     expect(cajera.status).toBe(403);
     expect(supervisora.status).toBe(403);
-    expect(delRestaurante.status).toBe(403);
-    expect(delRestaurante.body.error.code).toBe('NO_DISPONIBLE_EN_ESTE_NEGOCIO');
   });
 
   it('valida el rango de fechas', async () => {

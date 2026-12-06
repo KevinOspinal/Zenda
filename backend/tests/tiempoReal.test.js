@@ -396,8 +396,8 @@ describe('cambios del plan', () => {
     });
 
     const datos = await evento;
-    // Pro trae auditoría e historial de caja; lo que se había quitado sigue quitado.
-    expect(datos.modulos).toEqual(['inventario', 'auditoria', 'historial_caja']);
+    // Pro trae auditoría, historial de caja y el Excel; lo que se había quitado sigue quitado.
+    expect(datos.modulos).toEqual(['inventario', 'auditoria', 'historial_caja', 'reportes_excel']);
     expect(datos.maxUsuarios).toBeNull();
     expect(datos.suscripcion).toMatchObject({ plan: 'pro', enPrueba: false, estado: 'al_dia' });
   });

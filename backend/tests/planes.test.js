@@ -21,7 +21,8 @@ import { crearNegocioDePrueba } from './ayudantes.js';
 const app = createApp();
 
 const RESTAURANTE = ['domicilios', 'avisos_mesero', 'inventario', 'clientes', 'reportes'];
-const PRO = [...RESTAURANTE, 'auditoria', 'historial_caja'];
+// Pro también trae el informe en Excel (migración 20261205090000_reportes_excel_en_zenda).
+const PRO = [...RESTAURANTE, 'auditoria', 'historial_caja', 'reportes_excel'];
 
 /** Un plan del catálogo para las pruebas de las reglas. */
 const PLAN_ESENCIAL = {
@@ -276,7 +277,12 @@ describe('plan personalizado de un negocio', () => {
       ...SIN_AJUSTES,
       modulosQuitados: ['domicilios', 'avisos_mesero', 'clientes', 'reportes'],
     });
-    expect(res.body.modulos).toEqual(['inventario', 'auditoria', 'historial_caja']);
+    expect(res.body.modulos).toEqual([
+      'inventario',
+      'auditoria',
+      'historial_caja',
+      'reportes_excel',
+    ]);
     expect(res.body.maxUsuarios).toBeNull();
   });
 

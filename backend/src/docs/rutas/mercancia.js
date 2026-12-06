@@ -548,10 +548,12 @@ devuelto en el periodo resta su venta y su costo (si llegó dañado, la pérdida
       etiqueta: 'Reportes',
       resumen: 'Descargar el informe del periodo en Excel',
       roles: [...GERENCIA],
-      nicho: 'supermercado',
       modulo: 'reportes_excel',
       descripcion: `
-Un libro \`.xlsx\` listo para imprimir o mandarle al contador, con siete hojas:
+Un libro \`.xlsx\` listo para imprimir o mandarle al contador. Cada tipo de negocio tiene el
+suyo.
+
+**SuperZenda (supermercados)**, con siete hojas:
 
 1. **Resumen**: ventas netas, número de ventas, ticket promedio, margen, devoluciones,
    anulaciones, mermas y diferencias de caja, y las ventas por categoría.
@@ -563,10 +565,25 @@ Un libro \`.xlsx\` listo para imprimir o mandarle al contador, con siete hojas:
 7. **Devoluciones y mermas**: devoluciones, cambios, anulaciones y mermas, con quién las hizo
    y quién las autorizó.
 
+**Zenda (restaurantes y cafeterías)**, con ocho o nueve hojas:
+
+1. **Resumen**: ventas, pedidos, ticket promedio, propinas, anulaciones, mermas, retiros y
+   gastos, y diferencias de caja, y las ventas por categoría del menú.
+2. **Ventas por día**: pedidos, ventas, base, impuesto, propinas y ticket promedio.
+3. **Platos y bebidas**: del más vendido al menos vendido, con su clase ABC.
+4. **Opciones de los platos**: adiciones, término y lo que se quitó, con las veces que se
+   pidieron.
+5. **Meseros y propinas**: lo que vendió cada uno y sus propinas.
+6. **Domicilios** (solo si el negocio tiene domicilios): las entregas de cada domiciliario.
+7. **Cierres de caja**: el arqueo de cada turno que cerró en el periodo.
+8. **Medios de pago**: lo cobrado con cada medio, por día (con las propinas).
+9. **Anulaciones, mermas y gastos**: pedidos anulados, mermas, retiros y gastos de caja, con
+   quién los hizo.
+
 Las cifras son las mismas de los otros reportes (ventas netas: lo devuelto resta en el día en
-que se devolvió). Los totales y el resumen son **fórmulas**: si se corrige una cifra del
-detalle, el resto se recalcula. El archivo se llama \`informe-AAAA-MM-DD-a-AAAA-MM-DD.xlsx\`
-(o \`informe-AAAA-MM-DD.xlsx\` si es de un solo día).`,
+que se devolvió; las propinas no son ventas). Los totales y el resumen son **fórmulas**: si se
+corrige una cifra del detalle, el resto se recalcula. El archivo se llama
+\`informe-AAAA-MM-DD-a-AAAA-MM-DD.xlsx\` (o \`informe-AAAA-MM-DD.xlsx\` si es de un solo día).`,
       parametros: parametros('query', esquemaRangoReporte, {
         desde: { descripcion: 'Primer día (AAAA-MM-DD). Sin fechas: hoy.', ejemplo: RANGO.desde },
         hasta: { descripcion: 'Último día, incluido. Máximo 366 días.', ejemplo: RANGO.hasta },

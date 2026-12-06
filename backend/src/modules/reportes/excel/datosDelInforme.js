@@ -9,6 +9,9 @@
 //
 // Las fechas salen en hora de Colombia "de pared" (como si fueran UTC): así el Excel muestra la
 // hora en que pasó, sin importar la zona horaria del computador que lo abre.
+//
+// El informe de los restaurantes (datosDelRestaurante.js) reutiliza las ventas por día, los
+// cierres de caja y las ayudas de fechas y pesos que se exportan aquí.
 import { aDecimal, redondearMonto } from '../../../lib/dinero.js';
 import { ZONA_HORARIA, diasEnRango, rangoDeDias, sumarDias } from '../../../lib/fechas.js';
 import { ACCIONES } from '../../../lib/auditoria.js';
@@ -24,7 +27,7 @@ import { obtenerVentasPorProducto } from '../reportes.service.js';
 const DESFASE_COLOMBIA_MS = 5 * 60 * 60 * 1000;
 
 /** Cómo se dice la causa de una merma. */
-const CAUSAS_MERMA = Object.freeze({
+export const CAUSAS_MERMA = Object.freeze({
   vencido: 'Vencido',
   danado: 'Dañado',
   consumo_interno: 'Consumo interno',
@@ -35,7 +38,7 @@ const CAUSAS_MERMA = Object.freeze({
  * Un momento como hora de pared de Colombia (para el Excel).
  * @param {Date} momento
  */
-function horaDeColombia(momento) {
+export function horaDeColombia(momento) {
   return new Date(momento.getTime() - DESFASE_COLOMBIA_MS);
 }
 
@@ -52,7 +55,7 @@ function fechaDelDia(dia) {
  * sumas de valores de NUMERIC(14,2): caben de sobra en un número de Excel sin perder centavos.
  * @param {ValorNumerico | null | undefined} valor
  */
-function pesos(valor) {
+export function pesos(valor) {
   return aDecimal(valor ?? 0).toNumber();
 }
 
@@ -61,7 +64,7 @@ function pesos(valor) {
  * @param {ValorNumerico} cantidad
  * @param {string} unidad
  */
-function cantidadConUnidad(cantidad, unidad) {
+export function cantidadConUnidad(cantidad, unidad) {
   const numero = aDecimal(cantidad).toString().replace('.', ',');
   const sufijos = { kilogramo: 'kg', gramo: 'g', libra: 'lb', litro: 'L' };
   const sufijo = sufijos[/** @type {keyof typeof sufijos} */ (unidad)];
@@ -116,20 +119,20 @@ export async function obtenerDatosDelInforme(sesion, rango) {
  */
 
 /**
- * Cada día del rango (también los que no tuvieron ventas): ventas, lo cobrado con cada medio de
- * pago y lo devuelto. La base y el impuesto son de las ventas netas, como en el resumen.
+ * Cada día del rango (también los que no tuvieron ventas): ventas, propinas, lo cobrado con cada
+ * medio de pago y lo devuelto. La base y el impuesto son de las ventas netas, como en el resumen.
  * @param {import('../../../lib/negocio.js').TransaccionPrisma} tx
  * @param {Filtro} filtro
  * @param {Rango} rango
  */
-async function ventasPorDia(tx, { tenantId, inicio, fin }, rango) {
+export async function ventasPorDia(tx, { tenantId, inicio, fin }, rango) {
   // 1. Las ventas cobradas de cada día.
   /** @type {{ fecha: string, ventas: number, brutas: ValorNumerico, base: ValorNumerico,
-   *   impuestos: ValorNumerico }[]} */
+   *   impuestos: ValorNumerico, propinas: ValorNumerico }[]} */
   const ventas = await tx.$queryRaw`
     SELECT to_char(cerrado_en AT TIME ZONE ${ZONA_HORARIA}, 'YYYY-MM-DD') AS fecha,
            count(*)::int AS ventas, sum(total) AS brutas,
-           sum(subtotal) AS base, sum(impuestos) AS impuestos
+           sum(subtotal) AS base, sum(impuestos) AS impuestos, sum(propina) AS propinas
     FROM pedidos
     WHERE tenant_id = ${tenantId}::uuid AND estado = 'pagado'
       AND cerrado_en >= ${inicio} AND cerrado_en < ${fin}
@@ -179,6 +182,8 @@ async function ventasPorDia(tx, { tenantId, inicio, fin }, rango) {
       impuesto: aDecimal(venta?.impuestos ?? 0)
         .minus(devuelto.minus(baseDevuelta))
         .toNumber(),
+      // Las propinas no son ventas del negocio: van aparte (el cliente las paga con la cuenta).
+      propinas: pesos(venta?.propinas),
       pagos: {
         efectivo: delMetodo('efectivo'),
         tarjeta: delMetodo('tarjeta'),
@@ -221,7 +226,7 @@ async function conCodigoYUnidad(tx, filas) {
  * @param {import('../../../lib/negocio.js').TransaccionPrisma} tx
  * @param {Filtro} filtro
  */
-async function cierresDeCaja(tx, { tenantId, inicio, fin }) {
+export async function cierresDeCaja(tx, { tenantId, inicio, fin }) {
   const turnos = await tx.turnoCaja.findMany({
     where: { cerradoEn: { gte: inicio, lt: fin } },
     orderBy: [{ cerradoEn: 'asc' }],
