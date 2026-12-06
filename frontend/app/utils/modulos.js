@@ -30,11 +30,8 @@ export const CLAVES_MODULOS = /** @type {ClaveModulo[]} */ (Object.keys(NOMBRES_
  * ni meseros a quienes avisar.
  */
 const SOLO_RESTAURANTES = Object.freeze(['domicilios', 'avisos_mesero']);
-/**
- * Y los que solo puede tener un supermercado: las promociones que la caja aplica sola y el
- * informe del periodo en Excel.
- */
-const SOLO_SUPERMERCADOS = Object.freeze(['promociones', 'reportes_excel']);
+/** Y los que solo puede tener un supermercado: las promociones que la caja aplica sola. */
+const SOLO_SUPERMERCADOS = Object.freeze(['promociones']);
 
 /**
  * Indica si un módulo lo puede tener un tipo de negocio.

@@ -19,7 +19,7 @@ const porMetodo = ref(/** @type {any} */ (null));
 const porOpcion = ref(/** @type {any} */ (null));
 const margen = ref(/** @type {any} */ (null));
 const sesion = useSesionStore();
-/** El margen sale del costo de las compras: es de SuperZenda (como el informe en Excel). */
+/** El margen sale del costo de las compras: es de SuperZenda. */
 const conMargen = computed(() => sesion.tipoNegocio === 'supermercado');
 const cargando = ref(true);
 const error = ref('');
@@ -84,10 +84,10 @@ const ANCHO_DE_VENTAS = 'col-span-2 lg:col-span-4 xl:col-span-1';
 
 <template>
   <div class="space-y-6">
-    <!-- En SuperZenda, el informe del periodo también se descarga en Excel. -->
+    <!-- El informe del periodo también se descarga en Excel (cada tipo de negocio tiene el suyo). -->
     <div class="flex flex-wrap items-start justify-between gap-3">
       <SelectorPeriodo v-model="rango" />
-      <DescargarInformeExcel v-if="conMargen" :rango="rango" />
+      <DescargarInformeExcel :rango="rango" />
     </div>
 
     <div v-if="cargando && !resumen" class="space-y-4">

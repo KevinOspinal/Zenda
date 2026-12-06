@@ -126,7 +126,7 @@ describe('navegación por tipo de negocio', () => {
 });
 
 describe('módulos y planes por tipo de negocio', () => {
-  it('un supermercado no tiene domicilios (por ahora) ni avisos al mesero; sí promociones y Excel', () => {
+  it('un supermercado no tiene domicilios (por ahora) ni avisos al mesero; sí promociones', () => {
     expect(modulosDelNicho('supermercado')).toEqual([
       'inventario',
       'clientes',
@@ -138,7 +138,8 @@ describe('módulos y planes por tipo de negocio', () => {
     ]);
     expect(modulosDelNicho()).toContain('domicilios');
     expect(modulosDelNicho()).not.toContain('promociones');
-    expect(modulosDelNicho()).not.toContain('reportes_excel');
+    // El informe en Excel es de los dos (cada uno tiene su libro).
+    expect(modulosDelNicho()).toContain('reportes_excel');
     expect(esModuloDelNicho('domicilios', 'supermercado')).toBe(false);
     expect(esModuloDelNicho('domicilios', 'restaurante')).toBe(true);
     expect(esModuloDelNicho('promociones', 'restaurante')).toBe(false);
