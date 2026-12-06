@@ -27,11 +27,10 @@ export const CLAVES_MODULOS = /** @type {ClaveModulo[]} */ (Object.keys(NOMBRES_
 /**
  * Los módulos que solo puede tener un restaurante (Zenda), como en el backend (`nichos` de cada
  * módulo en src/config/modulos.js): un supermercado (SuperZenda) no tiene domicilios por ahora
- * ni meseros a quienes avisar.
+ * ni meseros a quienes avisar. Hoy no hay módulos solo de supermercados: las promociones y el
+ * informe en Excel son de los dos.
  */
 const SOLO_RESTAURANTES = Object.freeze(['domicilios', 'avisos_mesero']);
-/** Y los que solo puede tener un supermercado: las promociones que la caja aplica sola. */
-const SOLO_SUPERMERCADOS = Object.freeze(['promociones']);
 
 /**
  * Indica si un módulo lo puede tener un tipo de negocio.
@@ -39,7 +38,7 @@ const SOLO_SUPERMERCADOS = Object.freeze(['promociones']);
  * @param {string} [tipo] El tipo del negocio (sin él, restaurante).
  */
 export function esModuloDelNicho(clave, tipo = 'restaurante') {
-  if (tipo === 'restaurante') return !SOLO_SUPERMERCADOS.includes(clave);
+  if (tipo === 'restaurante') return true;
   return !SOLO_RESTAURANTES.includes(clave);
 }
 

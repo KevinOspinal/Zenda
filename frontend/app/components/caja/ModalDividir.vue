@@ -2,6 +2,8 @@
   Dividir la cuenta: tocar un producto lo pasa (una unidad a la vez) de la cuenta actual a
   la cuenta nueva, y tocarlo en la nueva lo devuelve. La cuenta actual debe conservar al
   menos un producto (regla del backend).
+  Con promociones, los totales de aquí van sin ellas: al dividir, el backend las calcula de nuevo
+  en cada cuenta (un 2x1 vale si las dos unidades quedan en la misma).
 -->
 <script setup>
 const props = defineProps({
@@ -31,6 +33,7 @@ watch(
 );
 
 const items = computed(() => props.pedido?.items ?? []);
+const conPromociones = computed(() => ahorroConPromociones(items.value).greaterThan(0));
 
 /**
  * Las dos cuentas como se verán: cada ítem con las unidades que quedan o que pasan.
@@ -153,6 +156,10 @@ async function dividir() {
       </div>
       <p v-if="nueva.length && !actual.length" class="mt-3 text-sm font-medium text-error">
         La cuenta actual debe conservar al menos un producto.
+      </p>
+      <p v-if="conPromociones" class="mt-3 flex items-start gap-1.5 text-sm text-muted">
+        <UIcon name="i-lucide-tag" class="mt-0.5 size-4 shrink-0" />
+        Estos valores van sin promociones: al dividir, cada cuenta las calcula de nuevo.
       </p>
     </template>
 

@@ -1,7 +1,8 @@
 <!--
   Una promoción en la lista: su nombre y estado, el producto con su precio, cómo se lee
-  ("Lleve 3 pague 2") y sus fechas. La gerencia la cambia, la pausa o la reanuda y la elimina
-  desde el menú de la fila.
+  ("Lleve 3 pague 2"), sus fechas y, en un restaurante, sus días y su franja ("Viernes, de
+  5:00 p. m. a 7:00 p. m."). La gerencia la cambia, la pausa o la reanuda y la elimina desde el
+  menú de la fila.
 -->
 <script setup>
 const props = defineProps({
@@ -32,6 +33,9 @@ const fechas = computed(() => {
   if (hasta) return `Hasta el ${texto(hasta)}`;
   return 'Sin fecha final';
 });
+
+/** Sus días y su franja; '' si rige todo el día, todos los días. */
+const horario = computed(() => describirHorario(props.promocion));
 
 const acciones = computed(() => [
   [
@@ -68,6 +72,10 @@ const acciones = computed(() => [
         </span>
       </p>
       <p class="text-sm text-muted">{{ fechas }}</p>
+      <p v-if="horario" class="flex items-start gap-1.5 text-sm text-toned">
+        <UIcon name="i-lucide-clock" class="mt-0.5 size-4 shrink-0 text-muted" />
+        {{ horario }}
+      </p>
     </div>
     <UDropdownMenu v-if="gestiona" :items="acciones" :content="{ align: 'end' }">
       <UButton

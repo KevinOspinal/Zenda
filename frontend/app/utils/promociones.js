@@ -1,12 +1,17 @@
 // @ts-check
-// Las promociones de SuperZenda en la caja y en su pantalla, sin Vue ni el API:
-// - La misma cuenta del backend (calculoPromociones.js y aplicarPromociones): a cada producto
-//   de la venta, la promoción que más le descuenta contando toda su cantidad; el descuento se
-//   redondea a pesos enteros y se reparte entre sus líneas en orden. Si la cuenta no coincide,
-//   el API responde TOTAL_CAMBIO y la caja se pone al día.
-// - Cómo se lee cada promoción ("Lleve 3 pague 2") y su estado.
+// Las promociones en la caja y en su pantalla, sin Vue ni el API:
+// - La caja rápida de SuperZenda hace la misma cuenta del backend (calculoPromociones.js y
+//   aplicarPromociones): a cada producto de la venta, la promoción que más le descuenta contando
+//   toda su cantidad; el descuento se redondea a pesos enteros y se reparte entre sus líneas en
+//   orden. Si la cuenta no coincide, el API responde TOTAL_CAMBIO y la caja se pone al día.
+// - En un restaurante (Zenda) el descuento lo calcula solo el backend, con todo el pedido, y
+//   llega en cada plato. Allí una promoción puede ser de ciertos días y de una franja horaria
+//   (la hora feliz).
+// - Cómo se lee cada promoción ("Lleve 3 pague 2", "Viernes, de 5:00 p. m. a 7:00 p. m.") y su
+//   estado, y el formulario de la gerencia.
 // Se prueban en tests/unit/promociones.test.js.
 import { Decimal, aDecimal, formatearPesos, sumar } from './dinero.js';
+import { formatearHora } from './fechas.js';
 import { formatearExistencias, precioConUnidad } from './productos.js';
 
 /**
@@ -140,6 +145,15 @@ export function totalConPromociones(lineas, promociones) {
 }
 
 /**
+ * Lo que se ahorra el cliente con las promociones en un pedido: la suma del descuento de cada
+ * plato, como lo manda el API (solo para mostrarlo; el total ya lo trae descontado).
+ * @param {{ descuento?: string | null }[]} items
+ */
+export function ahorroConPromociones(items) {
+  return sumar(items.map((item) => item.descuento ?? 0));
+}
+
+/**
  * Cómo se lee una promoción: "20 % menos", "Lleve 3 pague 2", "Desde 2 kg a $ 3.000 / kg".
  * @param {Pick<PromocionDeHoy, 'tipo' | 'porcentaje' | 'lleve' | 'pague' | 'cantidadMinima'
  *   | 'precioPromocion'>} promocion
@@ -157,24 +171,85 @@ export function describirPromocion(promocion, unidad = 'unidad') {
   return unidad === 'unidad' ? `Desde ${desde}, a ${precio} c/u` : `Desde ${desde}, a ${precio}`;
 }
 
-/** Los tipos de promoción para el formulario. */
+/**
+ * Los tipos de promoción para el formulario. En un restaurante cambia lo que explica cada uno:
+ * el porcentaje cubre también las adiciones del plato y en un 2x1 sale gratis el más barato.
+ */
 export const TIPOS_PROMOCION = Object.freeze({
   descuento: {
     etiqueta: 'Porcentaje de descuento',
     descripcion: 'Un porcentaje menos sobre el precio.',
+    descripcionRestaurante: 'Un porcentaje menos sobre el plato y sus adiciones.',
     icono: 'i-lucide-percent',
   },
   lleve_pague: {
     etiqueta: 'Lleve y pague',
     descripcion: 'Lleve 3 pague 2. Solo productos por unidad.',
+    descripcionRestaurante: 'Un 2x1 o un 3x2: sale gratis el más barato.',
     icono: 'i-lucide-gift',
   },
   precio_por_cantidad: {
     etiqueta: 'Precio por cantidad',
     descripcion: 'Desde cierta cantidad, cada unidad o kilo vale menos.',
+    descripcionRestaurante: 'Desde cierta cantidad, cada uno vale menos (sin las adiciones).',
     icono: 'i-lucide-layers',
   },
 });
+
+// ───────────────────────────── Días y hora feliz (restaurantes) ─────────────────────────────
+
+/** Los días de la semana para elegir, de lunes a domingo. `valor` es el del API: 0 = domingo. */
+export const DIAS_SEMANA = Object.freeze([
+  { valor: 1, corto: 'Lun', nombre: 'lunes' },
+  { valor: 2, corto: 'Mar', nombre: 'martes' },
+  { valor: 3, corto: 'Mié', nombre: 'miércoles' },
+  { valor: 4, corto: 'Jue', nombre: 'jueves' },
+  { valor: 5, corto: 'Vie', nombre: 'viernes' },
+  { valor: 6, corto: 'Sáb', nombre: 'sábado' },
+  { valor: 0, corto: 'Dom', nombre: 'domingo' },
+]);
+
+/**
+ * Una hora del día como se lee: "17:00" → "5:00 p. m.".
+ * @param {string} hora HH:MM, en hora de Colombia.
+ */
+export function horaLegible(hora) {
+  return formatearHora(`1970-01-01T${hora}:00-05:00`);
+}
+
+/**
+ * Los días elegidos como se leen: "Viernes", "Viernes y sábado", "De lunes a jueves",
+ * "Lunes, miércoles y viernes". '' si son todos (o ninguno, que es lo mismo).
+ * @param {number[]} diasSemana
+ */
+export function describirDias(diasSemana) {
+  const elegidos = DIAS_SEMANA.filter((dia) => diasSemana.includes(dia.valor));
+  if (!elegidos.length || elegidos.length === DIAS_SEMANA.length) return '';
+  const nombres = elegidos.map((dia) => dia.nombre);
+  const posiciones = elegidos.map((dia) => DIAS_SEMANA.indexOf(dia));
+  const seguidos = posiciones.every((posicion, i) => i === 0 || posicion === posiciones[i - 1] + 1);
+  const texto =
+    seguidos && nombres.length >= 3
+      ? `de ${nombres[0]} a ${nombres.at(-1)}`
+      : nombres.length === 1
+        ? nombres[0]
+        : `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`;
+  return `${texto.charAt(0).toUpperCase()}${texto.slice(1)}`;
+}
+
+/**
+ * Cuándo rige una promoción dentro de sus fechas: "Viernes y sábado, de 5:00 p. m. a 7:00 p. m.",
+ * "Todos los días, de 10:00 p. m. a 2:00 a. m.", "De lunes a jueves". '' si rige todo el día,
+ * todos los días (como todas las de SuperZenda).
+ * @param {{ diasSemana?: number[], horaDesde?: string | null, horaHasta?: string | null }} promocion
+ */
+export function describirHorario({ diasSemana = [], horaDesde = null, horaHasta = null }) {
+  const dias = describirDias(diasSemana);
+  const franja =
+    horaDesde && horaHasta ? `de ${horaLegible(horaDesde)} a ${horaLegible(horaHasta)}` : '';
+  if (!franja) return dias;
+  return `${dias || 'Todos los días'}, ${franja}`;
+}
 
 /** El estado de una promoción hoy, como lo manda GET /promociones. */
 export const ESTADOS_PROMOCION = Object.freeze({
@@ -199,15 +274,20 @@ export const ESTADOS_PROMOCION = Object.freeze({
  * @property {string} precioPromocion
  * @property {string} desde AAAA-MM-DD o ''.
  * @property {string} hasta AAAA-MM-DD o ''.
+ * @property {number[]} diasSemana Restaurantes: los días en que rige (0 = domingo); vacío, todos.
+ * @property {string} horaDesde Restaurantes: HH:MM o '' (sin franja, todo el día).
+ * @property {string} horaHasta
  * @property {boolean} activa
  */
 
 /**
  * El formulario de una promoción nueva, o el de una que ya existe para cambiarla.
  * @param {any} [promocion] Como la manda GET /promociones.
+ * @param {{ restaurante?: boolean }} [ajustes] En un restaurante, una nueva de lleve y pague
+ *   arranca en 2x1 (lo más común en una carta); en un supermercado, en 3x2.
  * @returns {FormularioPromocion}
  */
-export function formularioDePromocion(promocion) {
+export function formularioDePromocion(promocion, { restaurante = false } = {}) {
   /** @param {string | null | undefined} valor */
   const texto = (valor) => (valor ? aDecimal(valor).toString() : '');
   return {
@@ -215,12 +295,15 @@ export function formularioDePromocion(promocion) {
     nombre: promocion?.nombre ?? '',
     tipo: promocion?.tipo ?? 'descuento',
     porcentaje: texto(promocion?.porcentaje),
-    lleve: String(promocion?.lleve ?? 3),
-    pague: String(promocion?.pague ?? 2),
+    lleve: String(promocion?.lleve ?? (restaurante ? 2 : 3)),
+    pague: String(promocion?.pague ?? (restaurante ? 1 : 2)),
     cantidadMinima: texto(promocion?.cantidadMinima),
     precioPromocion: texto(promocion?.precioPromocion),
     desde: promocion?.desde ?? '',
     hasta: promocion?.hasta ?? '',
+    diasSemana: [...(promocion?.diasSemana ?? [])],
+    horaDesde: promocion?.horaDesde ?? '',
+    horaHasta: promocion?.horaHasta ?? '',
     activa: promocion?.activa ?? true,
   };
 }
@@ -272,6 +355,14 @@ export function problemaDeLaPromocion(formulario) {
   if (formulario.desde && formulario.hasta && formulario.desde > formulario.hasta) {
     return 'La fecha final no puede ser antes de la inicial';
   }
+  // La franja (hora feliz) va completa o no va; puede pasar la medianoche (de 10 p. m. a 2 a. m.).
+  const { horaDesde = '', horaHasta = '' } = formulario;
+  if (Boolean(horaDesde) !== Boolean(horaHasta)) {
+    return 'Escribe la hora de inicio y la de fin de la franja';
+  }
+  if (horaDesde && horaDesde === horaHasta) {
+    return 'La franja no puede empezar y terminar a la misma hora';
+  }
   return '';
 }
 
@@ -280,11 +371,16 @@ export function problemaDeLaPromocion(formulario) {
  * @param {FormularioPromocion} formulario
  */
 export function promocionParaApi(formulario) {
+  const dias = formulario.diasSemana ?? [];
   const comunes = {
     productoId: formulario.producto?.id ?? '',
     nombre: formulario.nombre.trim(),
     desde: formulario.desde || null,
     hasta: formulario.hasta || null,
+    // Los siete días son lo mismo que ninguno: todos. Así se guarda más simple.
+    diasSemana: dias.length === DIAS_SEMANA.length ? [] : [...dias].sort((a, b) => a - b),
+    horaDesde: formulario.horaDesde || null,
+    horaHasta: formulario.horaHasta || null,
     activa: formulario.activa,
   };
   if (formulario.tipo === 'descuento') {

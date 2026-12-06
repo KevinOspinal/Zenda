@@ -1,7 +1,8 @@
 <!--
   Panel de la cuenta: los productos del pedido, el total, el botón de enviar a cocina y la
   precuenta para llevar a la mesa. En tablet y PC va fijo a la derecha del menú; en el celular,
-  dentro de un panel que sube desde abajo. El total lo calcula el backend: aquí solo se muestra.
+  dentro de un panel que sube desde abajo. El total lo calcula el backend (con las promociones
+  ya descontadas): aquí solo se muestra, con lo que se ahorra el cliente si hay alguna.
   Un supermercado (SuperZenda) no tiene cocina ni mesas: solo se cobra.
 -->
 <script setup>
@@ -41,6 +42,7 @@ const emit = defineEmits({
 
 const sesion = useSesionStore();
 const { preparando, imprimirPrecuenta } = useImpresionDePrecuenta();
+const ahorro = computed(() => ahorroConPromociones(props.items));
 /** La precuenta se imprime cuando el pedido existe y tiene productos (solo en restaurantes). */
 const hayPrecuenta = computed(
   () => sesion.esRestaurante && Boolean(props.pedidoId) && props.items.length > 0,
@@ -74,6 +76,16 @@ const hayPrecuenta = computed(
         description="Lo seguimos intentando solos; no se duplica nada."
         role="status"
       />
+      <div
+        v-if="ahorro.greaterThan(0)"
+        class="cifra -mb-1 flex items-center justify-between gap-3 text-sm font-medium text-success"
+      >
+        <span class="flex items-center gap-1">
+          <UIcon name="i-lucide-tag" class="size-4 shrink-0" />
+          Ahorro con promociones
+        </span>
+        <span>−{{ formatearPesos(ahorro) }}</span>
+      </div>
       <div class="flex items-baseline justify-between gap-3">
         <span class="font-semibold text-toned">Total</span>
         <CifraAnimada

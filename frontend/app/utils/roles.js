@@ -110,7 +110,7 @@ export const PERMISOS = Object.freeze({
   verKardex: GERENCIA, // el kardex lleva el costo de cada movimiento
   contarInventario: AUTORIZAN, // mermas y conteos (en SuperZenda también el supervisor)
   registrarCompras: GERENCIA, // SuperZenda: proveedores, compras y lo que se les debe
-  gestionarPromociones: GERENCIA, // SuperZenda: crearlas, cambiarlas y pausarlas
+  gestionarPromociones: GERENCIA, // crearlas, cambiarlas y pausarlas
   verUsuarios: SOLO_ZENDA,
   gestionarUsuarios: SOLO_ZENDA, // crear, editar y restablecer contraseñas (también del dueño)
   gestionarDomiciliarios: SOLO_ZENDA, // registrarlos y editarlos (la caja los ve al despachar)
@@ -220,10 +220,10 @@ export const SECCIONES = Object.freeze([
     etiqueta: 'Promociones',
     icono: 'i-lucide-tag',
     ruta: '/promociones',
-    // El supervisor las ve (para explicarle al cliente); la gerencia las crea y las cambia.
+    // El supervisor (SuperZenda) las ve para explicarle al cliente; la gerencia las crea y las
+    // cambia. En un restaurante se aplican solas a la cuenta de cada pedido.
     roles: AUTORIZAN,
     modulo: 'promociones',
-    nicho: 'supermercado',
   },
   {
     id: 'etiquetas',

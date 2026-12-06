@@ -1,7 +1,7 @@
 <!--
   La cuenta de un pedido cerrado, como un recibo: cada producto con su cantidad y su valor,
   el domicilio y la propina si los hay, el total y cómo se pagó. Los valores vienen del API;
-  aquí solo se multiplica cantidad por precio (menos el descuento de la promoción, en SuperZenda)
+  aquí solo se multiplica cantidad por precio (menos el descuento de las promociones, si tiene)
   para mostrar cada línea.
 -->
 <script setup>

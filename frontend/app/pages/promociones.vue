@@ -1,10 +1,12 @@
 <!--
-  Promociones (SuperZenda, supervisor y gerencia): las que la caja aplica sola al escanear.
-  - Arriba, cuántas rigen hoy. La lista se filtra por estado (vigente, programada, vencida o
-    pausada) y se busca por nombre o producto.
-  - La gerencia las crea, las cambia, las pausa o las reanuda y las elimina; el supervisor solo
-    las ve (para explicarle al cliente).
-  Si a un producto le aplican varias, la caja usa la que más le descuenta (no se suman).
+  Promociones (con el módulo; supervisor y gerencia):
+  - En SuperZenda, la caja las aplica sola al escanear.
+  - En un restaurante se aplican solas a la cuenta de cada pedido, y pueden ser de ciertos días
+    y de una franja horaria (la hora feliz).
+  Arriba, cuántas están vigentes. La lista se filtra por estado (vigente, programada, vencida o
+  pausada) y se busca por nombre o producto. La gerencia las crea, las cambia, las pausa o las
+  reanuda y las elimina; el supervisor (solo en SuperZenda) las ve para explicarle al cliente.
+  Si a un producto le aplican varias, gana la que más le descuenta (no se suman).
 -->
 <script setup>
 definePageMeta({ seccion: 'promociones' });
@@ -31,6 +33,15 @@ async function cargar() {
 cargar();
 
 const vigentes = computed(() => promociones.value.filter((p) => p.estado === 'vigente').length);
+/**
+ * En un restaurante una vigente puede no regir hoy (si es solo de los viernes): se dice
+ * "vigentes" en vez de "rigen hoy".
+ */
+const textoVigentes = computed(() => {
+  if (sesion.esRestaurante)
+    return `${vigentes.value} ${vigentes.value === 1 ? 'vigente' : 'vigentes'}`;
+  return `${vigentes.value} ${vigentes.value === 1 ? 'rige' : 'rigen'} hoy`;
+});
 
 // ── Filtrar y buscar ──
 const filtro = ref('todas');
@@ -126,11 +137,18 @@ function avisarError(fallo) {
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 class="text-2xl font-bold text-highlighted">Promociones</h1>
-        <p class="text-muted">La caja las aplica sola al escanear. Si hay varias, gana la mejor.</p>
+        <p class="text-muted">
+          {{
+            sesion.esRestaurante
+              ? 'Se aplican solas a la cuenta de cada pedido. Si hay varias, gana la mejor.'
+              : 'La caja las aplica sola al escanear. Si hay varias, gana la mejor.'
+          }}
+        </p>
       </div>
       <div class="flex flex-wrap gap-2">
-        <!-- Las etiquetas de góndola de las promociones de hoy, listas para imprimir. -->
+        <!-- Las etiquetas de góndola de las promociones de hoy, listas para imprimir (SuperZenda). -->
         <UButton
+          v-if="!sesion.esRestaurante"
           size="lg"
           color="neutral"
           variant="outline"
@@ -168,7 +186,9 @@ function avisarError(fallo) {
       title="Aún no hay promociones"
       :description="
         gestiona
-          ? 'Crea la primera: un descuento, un lleve 3 pague 2 o un precio por cantidad.'
+          ? sesion.esRestaurante
+            ? 'Crea la primera: un descuento, un 2x1 o una hora feliz.'
+            : 'Crea la primera: un descuento, un lleve 3 pague 2 o un precio por cantidad.'
           : 'La gerencia las crea; aquí aparecen las que la caja aplica.'
       "
       :actions="
@@ -182,7 +202,7 @@ function avisarError(fallo) {
     <template v-else>
       <p class="flex items-center gap-2 text-sm text-muted">
         <UIcon name="i-lucide-circle-check" class="size-4 text-success" />
-        {{ vigentes }} {{ vigentes === 1 ? 'rige' : 'rigen' }} hoy
+        {{ textoVigentes }}
       </p>
       <div class="flex flex-col gap-3 lg:flex-row lg:items-center">
         <!-- En el celular no caben las pestañas: el filtro va en una lista. -->
@@ -226,7 +246,11 @@ function avisarError(fallo) {
       v-model:open="formularioAbierto"
       :side="pantallaGrande ? 'right' : 'bottom'"
       :title="editando ? 'Cambiar promoción' : 'Nueva promoción'"
-      description="La caja la aplica sola en sus fechas."
+      :description="
+        sesion.esRestaurante
+          ? 'Se aplica sola a la cuenta en sus fechas, días y horas.'
+          : 'La caja la aplica sola en sus fechas.'
+      "
       :ui="{ content: pantallaGrande ? 'max-w-lg' : 'max-h-[92dvh]' }"
     >
       <template #body>

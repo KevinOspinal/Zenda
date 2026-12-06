@@ -1,7 +1,7 @@
 <!--
-  Detalle del pedido elegido en la caja: sus productos, la base y el impuesto, el total y
-  las acciones: cobrar (la principal), dividir la cuenta, agregar productos, imprimir la
-  precuenta y anular.
+  Detalle del pedido elegido en la caja: sus productos (con el descuento de las promociones, si
+  tienen), la base y el impuesto, el total y las acciones: cobrar (la principal), dividir la
+  cuenta, agregar productos, imprimir la precuenta y anular.
 -->
 <script setup>
 const props = defineProps({
@@ -16,6 +16,7 @@ const puedeAnular = computed(() => puede(sesion.rol, 'anularPedidos'));
 const tieneImpuestos = computed(() => !aDecimal(props.pedido.impuestos ?? 0).isZero());
 const tieneDomicilio = computed(() => aDecimal(props.pedido.valorDomicilio ?? 0).greaterThan(0));
 const { preparando, imprimirPrecuenta } = useImpresionDePrecuenta();
+const ahorro = computed(() => ahorroConPromociones(props.pedido.items ?? []));
 const sePuedeDividir = computed(() =>
   sumar(props.pedido.items.map((/** @type {any} */ i) => i.cantidad)).greaterThan(1),
 );
@@ -40,6 +41,10 @@ const sePuedeDividir = computed(() =>
     <ResumenCuenta :items="pedido.items ?? []" solo-lectura />
 
     <dl class="cifra space-y-1 border-t border-default pt-3 text-sm">
+      <div v-if="ahorro.greaterThan(0)" class="flex justify-between font-medium text-success">
+        <dt>Ahorro con promociones (ya descontado)</dt>
+        <dd>−{{ formatearPesos(ahorro) }}</dd>
+      </div>
       <div v-if="tieneDomicilio" class="flex justify-between text-muted">
         <dt>Domicilio (incluido en la base, sin impuesto)</dt>
         <dd>{{ formatearPesos(pedido.valorDomicilio) }}</dd>

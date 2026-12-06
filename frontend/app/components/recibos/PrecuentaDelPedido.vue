@@ -2,7 +2,8 @@
   Precuenta de un pedido abierto, como sale en una impresora térmica (rollo de 80 o 58 mm, ver
   estiloDelPapel) o en PDF: la cuenta que se lleva a la mesa antes de cobrar. Lleva los datos
   del negocio, quién atendió, los productos, el total, la propina sugerida (voluntaria, Ley 1935
-  de 2018) y cómo pagar por Bre-B: el QR del banco y, debajo, la llave (BreBEnPapel). Siempre
+  de 2018) y cómo pagar por Bre-B: el QR del banco y, debajo, la llave (BreBEnPapel). Si una
+  promoción le descuenta a un plato, va debajo de él en negativo, como en el recibo. Siempre
   negro sobre blanco: es papel, no depende del tema.
   No es un recibo ni una factura: así lo dice al final, para que nadie la presente como pago.
   ⚠️ Pendiente de validar con un contador: el contenido y las leyendas.
@@ -26,6 +27,8 @@ const NOMBRES_IMPUESTO = Object.freeze({
 });
 
 const lineas = computed(() => lineasDelRecibo(props.pedido));
+/** Lo que se ahorra el cliente con las promociones. */
+const ahorro = computed(() => sumar(lineas.value.map((linea) => linea.descuento)));
 const tipo = computed(() => tipoDelPedido(props.pedido));
 const valorDomicilio = computed(() => aDecimal(props.pedido.valorDomicilio ?? 0));
 const tieneImpuestos = computed(() => !aDecimal(props.pedido.impuestos ?? 0).isZero());
@@ -75,6 +78,10 @@ const conBreB = computed(() => tieneCobroBreB(props.negocio));
         </p>
         <p v-if="linea.opciones" class="ps-3">{{ linea.opciones }}</p>
         <p v-if="linea.notas" class="ps-3">{{ linea.notas }}</p>
+        <p v-if="linea.descuento.greaterThan(0)" class="flex justify-between gap-2 ps-3">
+          <span>{{ linea.promocion ?? 'Promoción' }}</span>
+          <span class="shrink-0">−{{ formatearPesos(linea.descuento) }}</span>
+        </p>
       </div>
       <p v-if="valorDomicilio.greaterThan(0)" class="flex justify-between gap-2">
         <span>Domicilio</span>
@@ -83,6 +90,10 @@ const conBreB = computed(() => tieneCobroBreB(props.negocio));
     </section>
 
     <section class="space-y-0.5 border-t border-dashed border-black pt-2">
+      <p v-if="ahorro.greaterThan(0)" class="flex justify-between gap-2">
+        <span>Ahorro con promociones</span>
+        <span>−{{ formatearPesos(ahorro) }}</span>
+      </p>
       <template v-if="tieneImpuestos">
         <p class="flex justify-between gap-2">
           <span>Base</span>

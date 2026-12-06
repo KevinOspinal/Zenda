@@ -1,7 +1,9 @@
 // Las promociones en la caja: la misma cuenta del backend (si no coincide, el cobro responde
-// TOTAL_CAMBIO) y el formulario de la gerencia.
+// TOTAL_CAMBIO), el formulario de la gerencia y los días y la hora feliz de los restaurantes.
 import { describe, expect, it } from 'vitest';
 import {
+  describirDias,
+  describirHorario,
   describirPromocion,
   descuentoDeLaPromocion,
   ejemploDeLaPromocion,
@@ -194,6 +196,9 @@ describe('el formulario de la gerencia', () => {
       pague: 2,
       desde: null,
       hasta: null,
+      diasSemana: [],
+      horaDesde: null,
+      horaHasta: null,
       activa: true,
     });
   });
@@ -226,5 +231,79 @@ describe('el formulario de la gerencia', () => {
     expect(formulario.precioPromocion).toBe('3000');
     expect(formulario.hasta).toBe('');
     expect(formulario.activa).toBe(false);
+  });
+});
+
+describe('días y hora feliz (restaurantes)', () => {
+  const cerveza = { id: 'cerveza', nombre: 'Cerveza', precio: '8000.00', unidad: 'unidad' };
+  const base = () => ({
+    ...formularioDePromocion(null, { restaurante: true }),
+    producto: cerveza,
+    nombre: 'Cerveza 2x1',
+    tipo: /** @type {const} */ ('lleve_pague'),
+  });
+
+  it('en un restaurante, una nueva de lleve y pague arranca en 2x1', () => {
+    const formulario = base();
+    expect([formulario.lleve, formulario.pague]).toEqual(['2', '1']);
+    expect(formulario.diasSemana).toEqual([]);
+    expect(problemaDeLaPromocion(formulario)).toBe('');
+  });
+
+  it('la franja va completa y no empieza y termina a la misma hora', () => {
+    expect(problemaDeLaPromocion({ ...base(), horaDesde: '17:00' })).toMatch(/inicio y la de fin/);
+    expect(problemaDeLaPromocion({ ...base(), horaHasta: '19:00' })).toMatch(/inicio y la de fin/);
+    expect(problemaDeLaPromocion({ ...base(), horaDesde: '17:00', horaHasta: '17:00' })).toMatch(
+      /misma hora/,
+    );
+    // Puede pasar la medianoche.
+    expect(problemaDeLaPromocion({ ...base(), horaDesde: '22:00', horaHasta: '02:00' })).toBe('');
+  });
+
+  it('manda los días en orden y los siete como ninguno (todos)', () => {
+    const conDias = promocionParaApi({
+      ...base(),
+      diasSemana: [6, 5],
+      horaDesde: '17:00',
+      horaHasta: '19:00',
+    });
+    expect(conDias).toMatchObject({ diasSemana: [5, 6], horaDesde: '17:00', horaHasta: '19:00' });
+    const todos = promocionParaApi({ ...base(), diasSemana: [0, 1, 2, 3, 4, 5, 6] });
+    expect(todos.diasSemana).toEqual([]);
+  });
+
+  it('una guardada vuelve al formulario con sus días y su franja', () => {
+    const formulario = formularioDePromocion({
+      producto: cerveza,
+      nombre: 'Hora feliz',
+      tipo: 'descuento',
+      porcentaje: '30.00',
+      diasSemana: [5],
+      horaDesde: '17:00',
+      horaHasta: '19:00',
+      activa: true,
+    });
+    expect(formulario).toMatchObject({ diasSemana: [5], horaDesde: '17:00', horaHasta: '19:00' });
+  });
+
+  it('se lee cuándo rige', () => {
+    expect(describirDias([])).toBe('');
+    expect(describirDias([0, 1, 2, 3, 4, 5, 6])).toBe('');
+    expect(describirDias([5])).toBe('Viernes');
+    expect(describirDias([6, 5])).toBe('Viernes y sábado');
+    expect(describirDias([1, 2, 3, 4])).toBe('De lunes a jueves');
+    expect(describirDias([1, 3, 5])).toBe('Lunes, miércoles y viernes');
+    // El domingo va al final de la semana.
+    expect(describirDias([0, 6])).toBe('Sábado y domingo');
+
+    const sinEspacios = (/** @type {string} */ texto) => texto.replace(/\s/g, ' ');
+    expect(describirHorario({ diasSemana: [] })).toBe('');
+    expect(describirHorario({ diasSemana: [5, 6] })).toBe('Viernes y sábado');
+    expect(
+      sinEspacios(describirHorario({ diasSemana: [5], horaDesde: '17:00', horaHasta: '19:00' })),
+    ).toBe('Viernes, de 5:00 p. m. a 7:00 p. m.');
+    expect(sinEspacios(describirHorario({ horaDesde: '22:00', horaHasta: '02:00' }))).toBe(
+      'Todos los días, de 10:00 p. m. a 2:00 a. m.',
+    );
   });
 });

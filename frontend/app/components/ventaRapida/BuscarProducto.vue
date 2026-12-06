@@ -2,9 +2,15 @@
   Buscar un producto por nombre en la caja rápida (F2): para lo que no trae código o cuyo
   código no se deja leer. Busca en el API mientras se escribe (sin importar tildes), solo
   entre los productos disponibles. ↑ ↓ eligen y Enter lo agrega.
+  También elige el producto de una promoción (en SuperZenda y en un restaurante).
 -->
 <script setup>
 const abierto = defineModel('abierto', { type: Boolean, default: false });
+
+defineProps({
+  /** El ejemplo del campo de búsqueda; el de un supermercado si no se da. */
+  placeholder: { type: String, default: 'Nombre o marca: arroz, leche alpina…' },
+});
 
 const emit = defineEmits({
   /** @param {any} _producto */
@@ -84,7 +90,7 @@ function elegir(producto) {
           autofocus
           size="xl"
           icon="i-lucide-search"
-          placeholder="Nombre o marca: arroz, leche alpina…"
+          :placeholder="placeholder"
           aria-label="Buscar producto por nombre"
           autocomplete="off"
           class="w-full"

@@ -1,12 +1,14 @@
 // @ts-check
 // Pruebas de los componentes que usarán las pantallas reales: tarjetas de mesa y de
-// producto, la cuenta y el valor animado.
+// producto, la cuenta (también con promociones), la precuenta con promociones y el valor
+// animado.
 import { mountSuspended } from '@nuxt/test-utils/runtime';
 import { describe, expect, it } from 'vitest';
 import CifraAnimada from '~/components/comunes/CifraAnimada.vue';
 import TarjetaMesa from '~/components/mesas/TarjetaMesa.vue';
 import ResumenCuenta from '~/components/pedidos/ResumenCuenta.vue';
 import TarjetaProducto from '~/components/pedidos/TarjetaProducto.vue';
+import PrecuentaDelPedido from '~/components/recibos/PrecuentaDelPedido.vue';
 
 // Intl separa el signo $ del número con un espacio que no se parte entre líneas.
 const ESPACIO_FIJO = '\u00a0';
@@ -125,6 +127,66 @@ describe('ResumenCuenta', () => {
     expect(botonesQuitar).toHaveLength(1);
     await botonesQuitar[0]?.trigger('click');
     expect(cuenta.emitted('quitar')?.[0]).toEqual([items[0]]);
+  });
+
+  it('con una promoción, dice cuál y cuánto, y el valor sale descontado con el de antes tachado', async () => {
+    const conPromocion = [
+      {
+        ...items[0],
+        descuento: '12000.00',
+        promocion: { nombre: 'Hamburguesa 2x1' },
+      },
+    ];
+    const cuenta = await mountSuspended(ResumenCuenta, { props: { items: conPromocion } });
+
+    expect(cuenta.text()).toContain(`Hamburguesa 2x1 · −${pesos('12.000')}`);
+    // 2 × 12.000 − 12.000.
+    expect(cuenta.text()).toContain(pesos('12.000'));
+    expect(cuenta.find('.line-through').text()).toBe(pesos('24.000'));
+  });
+});
+
+describe('PrecuentaDelPedido con promociones', () => {
+  it('cada descuento va debajo de su plato, en negativo, y al final lo que se ahorra', async () => {
+    const pedido = {
+      id: 'p1',
+      mesa: { nombre: 'Mesa 2' },
+      items: [
+        {
+          id: 'i1',
+          cantidad: '1',
+          precioUnitario: '8000',
+          producto: { nombre: 'Cerveza' },
+          descuento: '0.00',
+          promocion: null,
+        },
+        {
+          id: 'i2',
+          cantidad: '1',
+          precioUnitario: '8000',
+          producto: { nombre: 'Cerveza' },
+          descuento: '8000.00',
+          promocion: { nombre: 'Cerveza 2x1' },
+        },
+      ],
+      subtotal: '7407.41',
+      impuestos: '592.59',
+      total: '8000.00',
+      propinaSugerida: '0.00',
+    };
+    const precuenta = await mountSuspended(PrecuentaDelPedido, {
+      props: {
+        pedido,
+        negocio: { nombre: 'Café de prueba', nit: '900000000' },
+        fecha: '2026-12-05T22:00:00.000Z',
+      },
+    });
+
+    const texto = precuenta.text();
+    expect(texto).toContain('Cerveza 2x1');
+    expect(texto).toContain(`−${pesos('8.000')}`);
+    expect(texto).toContain('Ahorro con promociones');
+    expect(texto).toContain(pesos('8.000'));
   });
 });
 

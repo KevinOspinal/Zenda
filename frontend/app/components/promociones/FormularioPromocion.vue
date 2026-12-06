@@ -1,8 +1,9 @@
 <!--
-  Crear o cambiar una promoción (gerencia de SuperZenda): el producto, el nombre que ve el
-  cliente en la caja y en el recibo, el tipo con sus datos y, si se quiere, desde y hasta cuándo
-  rige. Abajo, un ejemplo de lo que paga el cliente con ella, para revisarla antes de guardar.
-  Las cuentas del ejemplo son las de la caja (utils/promociones.js).
+  Crear o cambiar una promoción (gerencia): el producto, el nombre que ve el cliente, el tipo
+  con sus datos y, si se quiere, desde y hasta cuándo rige. En un restaurante también los días
+  de la semana y una franja horaria (la hora feliz), que cuenta la hora en que se pidió cada
+  plato. Abajo, un ejemplo de lo que paga el cliente con ella, para revisarla antes de guardar.
+  Las cuentas del ejemplo son las de utils/promociones.js; las de verdad, las del backend.
 -->
 <script setup>
 const props = defineProps({
@@ -16,7 +17,10 @@ const emit = defineEmits({
 });
 
 const toast = useToast();
-const formulario = ref(formularioDePromocion(props.promocion));
+const sesion = useSesionStore();
+const formulario = ref(
+  formularioDePromocion(props.promocion, { restaurante: sesion.esRestaurante }),
+);
 const problema = computed(() => problemaDeLaPromocion(formulario.value));
 const ejemplo = computed(() => ejemploDeLaPromocion(formulario.value));
 const unidad = computed(() => formulario.value.producto?.unidad ?? 'unidad');
@@ -29,10 +33,24 @@ const tipos = computed(() =>
   Object.entries(TIPOS_PROMOCION).map(([valor, tipo]) => ({
     value: valor,
     label: tipo.etiqueta,
-    description: tipo.descripcion,
+    description: sesion.esRestaurante ? tipo.descripcionRestaurante : tipo.descripcion,
     disabled: valor === 'lleve_pague' && !porUnidad.value,
   })),
 );
+
+// ── Días y hora feliz (solo restaurantes) ──
+const horario = computed(() => describirHorario(formulario.value));
+/** @param {number} dia 0 = domingo. */
+const diaElegido = (dia) => formulario.value.diasSemana.includes(dia);
+/** @param {number} dia */
+function alternarDia(dia) {
+  const dias = formulario.value.diasSemana;
+  formulario.value.diasSemana = diaElegido(dia) ? dias.filter((d) => d !== dia) : [...dias, dia];
+}
+function quitarFranja() {
+  formulario.value.horaDesde = '';
+  formulario.value.horaHasta = '';
+}
 
 // ── El producto ──
 const buscando = ref(false);
@@ -100,13 +118,21 @@ async function guardar() {
       </button>
     </UFormField>
 
-    <UFormField label="Nombre" hint="Lo ve el cliente en la caja y en el recibo" required>
+    <UFormField
+      label="Nombre"
+      :hint="
+        sesion.esRestaurante
+          ? 'Sale en la cuenta, la precuenta y el recibo'
+          : 'Lo ve el cliente en la caja y en el recibo'
+      "
+      required
+    >
       <UInput
         v-model="formulario.nombre"
         size="lg"
         class="w-full"
         maxlength="80"
-        placeholder="Gaseosa 3x2"
+        :placeholder="sesion.esRestaurante ? 'Cerveza 2x1' : 'Gaseosa 3x2'"
       />
     </UFormField>
 
@@ -174,10 +200,64 @@ async function guardar() {
       </UFormField>
     </div>
 
+    <!-- Restaurantes: los días y la franja (hora feliz). -->
+    <template v-if="sesion.esRestaurante">
+      <UFormField label="Días" hint="Sin elegir ninguno, todos">
+        <div class="grid grid-cols-7 gap-1.5" role="group" aria-label="Días en que rige">
+          <UButton
+            v-for="dia in DIAS_SEMANA"
+            :key="dia.valor"
+            :label="dia.corto"
+            :color="diaElegido(dia.valor) ? 'primary' : 'neutral'"
+            :variant="diaElegido(dia.valor) ? 'solid' : 'outline'"
+            size="lg"
+            class="h-11 justify-center px-0"
+            :aria-label="dia.nombre"
+            :aria-pressed="diaElegido(dia.valor)"
+            @click="alternarDia(dia.valor)"
+          />
+        </div>
+      </UFormField>
+
+      <div class="space-y-2">
+        <div class="grid grid-cols-2 gap-4">
+          <UFormField label="Hora feliz desde" hint="Opcional">
+            <UInput v-model="formulario.horaDesde" type="time" size="lg" class="w-full" />
+          </UFormField>
+          <UFormField label="Hasta">
+            <UInput v-model="formulario.horaHasta" type="time" size="lg" class="w-full" />
+          </UFormField>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p class="text-sm text-muted">
+            Cuenta la hora en que se pidió cada plato. Puede pasar la medianoche.
+          </p>
+          <UButton
+            v-if="formulario.horaDesde || formulario.horaHasta"
+            color="neutral"
+            variant="link"
+            size="sm"
+            class="px-0"
+            label="Quitar la franja"
+            @click="quitarFranja"
+          />
+        </div>
+      </div>
+
+      <p v-if="horario" class="flex items-start gap-2 text-sm text-toned">
+        <UIcon name="i-lucide-clock" class="mt-0.5 size-4 shrink-0 text-muted" />
+        Rige: {{ horario }}
+      </p>
+    </template>
+
     <USwitch
       v-model="formulario.activa"
       label="Activa"
-      description="Pausada, la caja no la aplica aunque esté en sus fechas."
+      :description="
+        sesion.esRestaurante
+          ? 'Pausada, no se aplica aunque esté en sus fechas y horas.'
+          : 'Pausada, la caja no la aplica aunque esté en sus fechas.'
+      "
     />
 
     <!-- El ejemplo: lo justo para que aplique. -->
@@ -206,6 +286,10 @@ async function guardar() {
       :loading="guardando"
     />
 
-    <BuscarProducto v-model:abierto="buscando" @elegir="elegirProducto" />
+    <BuscarProducto
+      v-model:abierto="buscando"
+      :placeholder="sesion.esRestaurante ? 'Plato o bebida: cerveza, hamburguesa…' : undefined"
+      @elegir="elegirProducto"
+    />
   </form>
 </template>
