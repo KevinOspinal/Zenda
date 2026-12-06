@@ -8,9 +8,10 @@
   - Tocar un producto abre al lado una vista rápida en tablet horizontal y PC (PanelInventario)
     y una hoja desde abajo en el celular: su stock, la gráfica de cómo ha cambiado y el historial.
   - Las acciones están en cada tarjeta y en la vista rápida, según el rol y el negocio (ver
-    accionesDeInventario): «Compra» y «Ajustar» en un restaurante; «Merma» y «Ajustar» en un
-    supermercado, donde las compras se registran en Compras (con proveedor y costo) y arriba
-    están «Contar inventario» y «Registrar compra». La gerencia ve además el kardex.
+    accionesDeInventario): «Compra», «Merma» y «Ajustar» en un restaurante; «Merma» y «Ajustar»
+    en un supermercado, donde las compras se registran en Compras (con proveedor y costo) y
+    arriba está «Registrar compra». Arriba está también «Contar inventario» (los dos negocios).
+    La gerencia ve además el kardex.
   - En vivo: cobrar descuenta del inventario y anular lo devuelve; los productos que cambian se
     resaltan y su número cuenta hasta el nuevo.
   - Movimiento: las tarjetas entran en cascada y, al filtrar o al cambiar de estado, se
@@ -111,7 +112,7 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
             : 'Productos que descuentan inventario al cobrarse (actívalo en cada producto del menú).'
         }}
       </p>
-      <div v-if="esSupermercado" class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2">
         <UButton
           v-if="puede(sesion.rol, 'contarInventario')"
           to="/admin/inventario/conteo"
@@ -121,7 +122,7 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
           label="Contar inventario"
         />
         <UButton
-          v-if="puede(sesion.rol, 'registrarCompras')"
+          v-if="esSupermercado && puede(sesion.rol, 'registrarCompras')"
           to="/compras/nueva"
           icon="i-lucide-truck"
           label="Registrar compra"
@@ -303,7 +304,7 @@ const retraso = (/** @type {number} */ indice) => `${Math.min(indice, 11) * 30}m
           <div
             v-if="acciones.length"
             class="grid gap-2"
-            :class="acciones.length > 1 && 'grid-cols-2'"
+            :class="['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3'][acciones.length]"
           >
             <UButton
               v-for="(accion, posicion) in acciones"

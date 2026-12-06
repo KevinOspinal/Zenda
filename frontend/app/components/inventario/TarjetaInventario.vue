@@ -5,8 +5,8 @@
     nombre y la categoría (o «Inactivo», si ya no se vende).
   - En el centro, el stock en grande con el chip de su estado: por revisar (negativo), agotado,
     bajo o con stock. Si quedó negativo, cuántas se vendieron sin stock registrado.
-  - Abajo, sus acciones según el rol y el negocio (ver accionesDeInventario): «Compra» y
-    «Ajustar» en un restaurante; «Merma» y «Ajustar» en un supermercado.
+  - Abajo, sus acciones según el rol y el negocio (ver accionesDeInventario): «Compra», «Merma»
+    y «Ajustar» en un restaurante; «Merma» y «Ajustar» en un supermercado.
 
   Toda la tarjeta abre la vista rápida (el nombre es un botón que la cubre entera), menos los
   botones de abajo, que van por encima. Movimiento: se eleva un poco al pasar el mouse y, cuando
@@ -169,7 +169,7 @@ function tocar() {
     <div
       v-if="acciones.length"
       class="relative z-10 mt-auto grid gap-2"
-      :class="acciones.length > 1 ? 'grid-cols-2' : 'grid-cols-1'"
+      :class="['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3'][acciones.length]"
     >
       <!-- La primera va con más peso: la compra cuando falta stock, o la merma. -->
       <UButton

@@ -1,6 +1,7 @@
 <!--
-  Registrar una merma (SuperZenda): lo que se pierde de un producto. Sale del inventario y queda
-  en la auditoría con su valor al costo del producto. La causa se elige con botones grandes;
+  Registrar una merma: lo que se pierde de un producto (lo vencido, la botella que se rompió, la
+  gaseosa del almuerzo del personal). Sale del inventario y queda en la auditoría con su valor
+  al costo del producto. La causa se elige con botones grandes;
   "Otro" pide explicar qué pasó (el API también lo exige).
   Lo que se pesa admite decimales (0,750 kg); lo que va por unidades, no.
 -->

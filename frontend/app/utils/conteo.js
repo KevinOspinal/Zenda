@@ -1,5 +1,6 @@
 // @ts-check
-// Lógica del conteo físico de inventario (SuperZenda) que no depende de la pantalla:
+// Lógica del conteo físico de inventario que no depende de la pantalla (en SuperZenda se
+// escanea; en un restaurante se escribe en una lista):
 // - Las líneas del conteo mientras se escanea: agregar un producto (escanearlo otra vez suma
 //   uno), cambiar lo contado y revisar que todo esté bien antes de enviarlo.
 // - El resumen de lo que respondió el API: cuántos coincidieron, cuántos faltaron o sobraron.

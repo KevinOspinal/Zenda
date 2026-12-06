@@ -1,6 +1,8 @@
 <!--
-  Contar el inventario (SuperZenda: gerencia y supervisor). Se recorre una góndola o la bodega
-  y se escanea lo que hay:
+  Contar el inventario (la gerencia; en SuperZenda también el supervisor).
+  En un restaurante es una lista de los productos que controlan inventario donde se escribe
+  cuántos hay (ListaParaContar): casi nunca tienen códigos de barras.
+  En SuperZenda se recorre una góndola o la bodega y se escanea lo que hay:
   - Con la pistola, la cámara del celular o escribiendo el código (ver useEscaneoDeProductos).
     Escanear otra vez un producto le suma uno; "12*" antes del código suma 12 de una vez; lo que
     se pesa se escribe. Lo contado se corrige a mano en la línea. F2 busca por nombre.
@@ -11,7 +13,22 @@
 -->
 <script setup>
 const sonidos = useSonidos();
+const sesion = useSesionStore();
+const enRestaurante = computed(() => sesion.tipoNegocio !== 'supermercado');
 const { conteo, agregar, cambiarContado, quitar, vaciar } = useConteoEnCurso();
+
+/**
+ * Restaurante: lo escrito en la lista. Vacío lo saca del conteo (no se ajusta).
+ * @param {import('~/utils/inventario.js').ProductoDeInventario} producto
+ * @param {string} contado
+ */
+function alEscribir(producto, contado) {
+  if (!contado.trim()) return quitar(producto.id);
+  if (!lineas.value.some((linea) => linea.productoId === producto.id)) {
+    agregar({ ...producto, controlaStock: true });
+  }
+  cambiarContado(producto.id, contado);
+}
 
 const campoEscaneo = useTemplateRef('campoEscaneo');
 const enfocar = () => campoEscaneo.value?.enfocar();
@@ -28,7 +45,9 @@ const { aviso, cantidadPendiente, alEscanear, agregarProducto, limpiar } = useEs
   },
 });
 const buscarAbierto = ref(false);
-defineShortcuts({ f2: { usingInput: true, handler: () => (buscarAbierto.value = true) } });
+defineShortcuts({
+  f2: { usingInput: true, handler: () => (buscarAbierto.value = !enRestaurante.value) },
+});
 watch(buscarAbierto, (abierto) => !abierto && enfocar());
 
 const listo = computed(() => conteoListo(lineas.value));
@@ -85,7 +104,11 @@ function empezarDeNuevo() {
   <ResultadoDelConteo v-if="resultado" :resultado="resultado" @otro="otro" />
 
   <div v-else class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-    <section class="min-w-0 space-y-4" aria-label="Productos contados">
+    <section v-if="enRestaurante" class="min-w-0" aria-label="Productos para contar">
+      <ListaParaContar :lineas="lineas" @cambiar="alEscribir" />
+    </section>
+
+    <section v-else class="min-w-0 space-y-4" aria-label="Productos contados">
       <div class="flex items-start gap-2">
         <CampoDeEscaneo
           ref="campoEscaneo"
@@ -144,7 +167,7 @@ function empezarDeNuevo() {
           size="lg"
           class="w-full"
           maxlength="300"
-          placeholder="Ej.: Góndola de aseo"
+          :placeholder="enRestaurante ? 'Ej.: Cierre del sábado' : 'Ej.: Góndola de aseo'"
         />
       </UFormField>
       <UButton
@@ -157,6 +180,9 @@ function empezarDeNuevo() {
       />
       <p v-if="lineas.length && !listo" class="text-center text-sm text-muted">
         Escribe cuánto hay en las líneas marcadas
+      </p>
+      <p v-else-if="enRestaurante" class="text-center text-sm text-muted">
+        Lo que dejes vacío no se cuenta ni cambia.
       </p>
 
       <div v-if="lineas.length" class="text-center">
@@ -183,6 +209,7 @@ function empezarDeNuevo() {
     </aside>
 
     <BuscarProducto
+      v-if="!enRestaurante"
       v-model:abierto="buscarAbierto"
       @elegir="(producto) => agregarProducto(producto)"
     />

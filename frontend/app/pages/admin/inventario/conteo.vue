@@ -1,15 +1,13 @@
 <!--
-  Contar el inventario (SuperZenda: gerencia y supervisor). La pantalla está en
+  Contar el inventario (la gerencia; en SuperZenda también el supervisor). La pantalla está en
   ContarInventario; aquí solo va el regreso al inventario.
 -->
 <script setup>
 definePageMeta({ seccion: 'inventario' });
 
 const sesion = useSesionStore();
-// Contar es de SuperZenda y de quienes autorizan (utils/roles.js).
-const puedeContar = computed(
-  () => sesion.tipoNegocio === 'supermercado' && puede(sesion.rol, 'contarInventario'),
-);
+// Cuentan la gerencia y, en SuperZenda, el supervisor (utils/roles.js).
+const puedeContar = computed(() => puede(sesion.rol, 'contarInventario'));
 </script>
 
 <template>
@@ -29,8 +27,8 @@ const puedeContar = computed(
     <UEmpty
       v-else
       icon="i-lucide-lock"
-      title="Contar el inventario es de SuperZenda"
-      description="Lo hacen la gerencia y el supervisor."
+      title="Contar el inventario lo hace la gerencia"
+      description="El dueño o el administrador."
       :actions="[{ label: 'Ver el inventario', icon: 'i-lucide-boxes', to: '/admin/inventario' }]"
     />
   </div>

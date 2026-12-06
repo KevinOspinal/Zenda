@@ -89,7 +89,11 @@ const detalle = computed(() =>
         label="Ver kardex"
         @click="emit('kardex')"
       />
-      <div v-if="acciones.length" class="grid gap-2" :class="acciones.length > 1 && 'grid-cols-2'">
+      <div
+        v-if="acciones.length"
+        class="grid gap-2"
+        :class="['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3'][acciones.length]"
+      >
         <UButton
           v-for="(accion, posicion) in acciones"
           :key="accion"

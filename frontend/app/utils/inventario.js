@@ -309,8 +309,8 @@ export const ACCIONES_DE_INVENTARIO = Object.freeze({
 
 /**
  * Las acciones que un rol tiene sobre cada producto, en orden. En un supermercado la compra no
- * va aquí: se registra en Compras, con el proveedor y el costo. Allí la merma (también para el
- * supervisor) reemplaza a la compra.
+ * va aquí: se registra en Compras, con el proveedor y el costo. La merma (en SuperZenda también
+ * para el supervisor) va en los dos: la botella que se rompió o lo que se venció.
  * @param {import('./roles.js').Rol | null | undefined} rol
  * @param {string} [tipoNegocio] Sin él, restaurante.
  * @returns {AccionDeInventario[]}
@@ -323,6 +323,8 @@ export function accionesDeInventario(rol, tipoNegocio = 'restaurante') {
     if (puede(rol, 'registrarInventario')) acciones.push('ajuste');
     return acciones;
   }
-  if (puede(rol, 'registrarInventario')) acciones.push('compra', 'ajuste');
+  if (puede(rol, 'registrarInventario')) acciones.push('compra');
+  if (puede(rol, 'contarInventario')) acciones.push('merma');
+  if (puede(rol, 'registrarInventario')) acciones.push('ajuste');
   return acciones;
 }

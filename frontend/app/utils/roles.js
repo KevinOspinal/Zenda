@@ -108,7 +108,7 @@ export const PERMISOS = Object.freeze({
   verInventario: CAJA,
   registrarInventario: GERENCIA, // compras y ajustes
   verKardex: GERENCIA, // el kardex lleva el costo de cada movimiento
-  contarInventario: AUTORIZAN, // SuperZenda: mermas y conteos (también el supervisor)
+  contarInventario: AUTORIZAN, // mermas y conteos (en SuperZenda también el supervisor)
   registrarCompras: GERENCIA, // SuperZenda: proveedores, compras y lo que se les debe
   gestionarPromociones: GERENCIA, // SuperZenda: crearlas, cambiarlas y pausarlas
   verUsuarios: SOLO_ZENDA,

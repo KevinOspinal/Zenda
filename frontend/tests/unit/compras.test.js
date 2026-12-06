@@ -121,7 +121,8 @@ describe('accionesDeInventario', () => {
     expect(accionesDeInventario('supervisor', 'supermercado')).toEqual(['merma']);
   });
 
-  it('en un restaurante siguen la compra y el ajuste', () => {
-    expect(accionesDeInventario('dueno', 'restaurante')).toEqual(['compra', 'ajuste']);
+  it('en un restaurante van la compra, la merma y el ajuste; el cajero solo ve', () => {
+    expect(accionesDeInventario('dueno', 'restaurante')).toEqual(['compra', 'merma', 'ajuste']);
+    expect(accionesDeInventario('cajero', 'restaurante')).toEqual([]);
   });
 });

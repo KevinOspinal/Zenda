@@ -1,5 +1,5 @@
 // @ts-check
-// El conteo de inventario que se está haciendo (SuperZenda). Queda guardado en el equipo
+// El conteo de inventario que se está haciendo. Queda guardado en el equipo
 // mientras se cuenta: contar una góndola grande toma rato y, si se cierra la pantalla o se va la
 // luz, al volver sigue ahí. Es de un negocio: si en el equipo entra otro, empieza vacío.
 //
