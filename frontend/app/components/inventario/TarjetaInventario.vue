@@ -6,7 +6,8 @@
   - En el centro, el stock en grande con el chip de su estado: por revisar (negativo), agotado,
     bajo o con stock. Si quedó negativo, cuántas se vendieron sin stock registrado.
   - Abajo, sus acciones según el rol y el negocio (ver accionesDeInventario): «Compra», «Merma»
-    y «Ajustar» en un restaurante; «Merma» y «Ajustar» en un supermercado.
+    y «Ajustar» en un restaurante; «Merma» y «Ajustar» en un supermercado. Con tres, el ícono va
+    sobre el texto para que quepan en la tarjeta sin cortarse.
 
   Toda la tarjeta abre la vista rápida (el nombre es un botón que la cubre entera), menos los
   botones de abajo, que van por encima. Movimiento: se eleva un poco al pasar el mouse y, cuando
@@ -182,7 +183,11 @@ function tocar() {
         :variant="posicion === 0 ? 'soft' : 'ghost'"
         :icon="ACCIONES_DE_INVENTARIO[accion].icono"
         :label="ACCIONES_DE_INVENTARIO[accion].etiqueta"
-        class="min-h-11 justify-center"
+        :class="
+          acciones.length > 2
+            ? 'min-h-14 flex-col justify-center gap-1 px-1 text-xs'
+            : 'min-h-11 justify-center'
+        "
         :aria-label="`${ACCIONES_DE_INVENTARIO[accion].para} ${producto.nombre}`"
         @click="emit('registrar', producto, accion)"
       />
